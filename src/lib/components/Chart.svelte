@@ -13,8 +13,8 @@
 
 	const MOBILE_QUERY = '(max-width: 700px)';
 	const CHART_TUNING = {
-		mobile: { fontSize: 8, priceScaleWidth: 42, rightOffset: 1 },
-		desktop: { fontSize: 9, priceScaleWidth: 62, rightOffset: 1 }
+		mobile: { fontSize: 8, priceScaleWidth: 42, rightOffset: 1, historyBars: 30 },
+		desktop: { fontSize: 9, priceScaleWidth: 62, rightOffset: 1, historyBars: 50 }
 	};
 
 	let host = $state<HTMLDivElement | null>(null);
@@ -25,16 +25,20 @@
 	let follow = true;
 	let initialized = false;
 	let rightOffset = CHART_TUNING.desktop.rightOffset;
+	let historyBars = CHART_TUNING.desktop.historyBars;
 
 	onMount(() => {
 		let disposed = false;
 		const mobileQuery = window.matchMedia(MOBILE_QUERY);
 		const tuningFor = (mobile: boolean) => (mobile ? CHART_TUNING.mobile : CHART_TUNING.desktop);
-		rightOffset = tuningFor(mobileQuery.matches).rightOffset;
+		const initialTuning = tuningFor(mobileQuery.matches);
+		rightOffset = initialTuning.rightOffset;
+		historyBars = initialTuning.historyBars;
 
 		const onViewportChange = (event: MediaQueryListEvent): void => {
 			const next = tuningFor(event.matches);
 			rightOffset = next.rightOffset;
+			historyBars = next.historyBars;
 			chart?.applyOptions({
 				layout: { fontSize: next.fontSize },
 				rightPriceScale: { minimumWidth: next.priceScaleWidth },
@@ -140,7 +144,7 @@
 		series.setData(data);
 		if (!initialized) {
 			initialized = true;
-			const visible = Math.max(45, Math.min(110, Math.floor((host?.clientWidth ?? 600) / 7)));
+			const visible = Math.min(historyBars, data.length);
 			const from = Math.max(0, data.length + rightOffset - visible);
 			chart.timeScale().setVisibleLogicalRange({ from, to: data.length + rightOffset });
 		} else if (follow) {
