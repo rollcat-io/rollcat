@@ -165,6 +165,10 @@ This crops circular WebP faces, encodes Ogg Opus audio, and generates the logo, 
 Set `SOLANA_NETWORK` to `mainnet`, `testnet`, or `localnet` in `wrangler.jsonc` (or the dashboard)
 before deploying. Test with small amounts on testnet first.
 
+Workers Builds must use the same npm major as the committed `package-lock.json`, otherwise its
+`npm ci` step rejects the lockfile. `packageManager` in `package.json` pins the build npm
+(Cloudflare's default is npm 10). If you bump the local npm, bump that field in the same commit.
+
 ## Scripts
 
 | Script               | Purpose                                              |
