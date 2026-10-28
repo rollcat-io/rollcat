@@ -441,6 +441,7 @@ export class GameStore {
 		this.lastResult = {
 			status,
 			direction: bet.direction,
+			stakeLamports: bet.stakeLamports,
 			payoutLamports: payout,
 			debitLamports: bet.debitLamports,
 			startPrice: bet.entryPrice,

@@ -82,6 +82,7 @@ export interface GameResponse {
 export interface ResultFlash {
 	status: GameStatus;
 	direction: Direction;
+	stakeLamports: number;
 	payoutLamports: number;
 	debitLamports: number;
 	startPrice: number;

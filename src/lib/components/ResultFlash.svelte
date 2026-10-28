@@ -1,12 +1,18 @@
 <script lang="ts">
-	import { calcNetLamports, formatSol } from '#lib/game/economics';
+	import { formatSol } from '#lib/game/economics';
 	import { useGameContext } from '#lib/game/context';
 
 	const { game } = useGameContext();
 	const result = $derived(game.lastResult);
 
 	const net = $derived(
-		result ? calcNetLamports(result.status, result.payoutLamports, result.debitLamports) : 0
+		result
+			? result.status === 'won'
+				? result.stakeLamports
+				: result.status === 'lost'
+					? -result.stakeLamports
+					: 0
+			: 0
 	);
 	const title = $derived(
 		result
