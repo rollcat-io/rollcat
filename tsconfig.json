@@ -7,15 +7,14 @@
 			"#lib": ["./src/lib/index.ts"],
 			"#lib/*": ["./src/lib/*"]
 		},
-		"types": ["$app/types", "node", "./worker-configuration.d.ts"]
+		"types": ["$app/types", "node"]
 	},
 	"include": ["src", "vite.config.ts", "playwright.config.ts"],
 	"exclude": [
 		"node_modules",
 		".svelte-kit/output",
-		".svelte-kit/cloudflare",
-		".svelte-kit/cloudflare-tmp",
 		".svelte-kit/generated",
+		"build",
 		"test-results"
 	]
 }

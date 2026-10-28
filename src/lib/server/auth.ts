@@ -2,6 +2,7 @@ import bs58 from 'bs58';
 import nacl from 'tweetnacl';
 
 import { nowSec } from '#lib/game/time';
+import type { Db } from './db';
 
 const encoder = new TextEncoder();
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30;
@@ -148,7 +149,7 @@ export function buildLoginMessage(
 }
 
 export async function createNonce(
-	db: D1Database,
+	db: Db,
 	wallet: string,
 	host: string
 ): Promise<{ nonce: string; message: string; expiresAt: number }> {
@@ -159,16 +160,14 @@ export async function createNonce(
 	const expiresAt = issuedAt + NONCE_TTL_SECONDS;
 	const message = buildLoginMessage(wallet, nonce, host, issuedAt, expiresAt);
 
-	await db.batch([
-		db
-			.prepare('DELETE FROM nonces WHERE wallet = ? AND (used = 1 OR expires_at < ?)')
-			.bind(wallet, issuedAt - 3600),
-		db
-			.prepare(
-				'INSERT INTO nonces (nonce, wallet, message, expires_at, used, created_at) VALUES (?, ?, ?, ?, 0, ?)'
-			)
-			.bind(nonce, wallet, message, expiresAt, issuedAt)
-	]);
+	db.transaction(() => {
+		db.prepare<[string, number], unknown>(
+			'DELETE FROM nonces WHERE wallet = ? AND (used = 1 OR expires_at < ?)'
+		).run(wallet, issuedAt - 3600);
+		db.prepare<[string, string, string, number, number], unknown>(
+			'INSERT INTO nonces (nonce, wallet, message, expires_at, used, created_at) VALUES (?, ?, ?, ?, 0, ?)'
+		).run(nonce, wallet, message, expiresAt, issuedAt);
+	})();
 
 	return { nonce, message, expiresAt };
 }
@@ -177,21 +176,19 @@ export async function createNonce(
  * One-time use: a nonce is burned before its signature is checked. A failed
  * signature therefore requires a fresh nonce.
  */
-export async function consumeNonce(
-	db: D1Database,
-	nonce: string,
-	wallet: string
-): Promise<string | null> {
-	const row = await db
-		.prepare('SELECT message, expires_at, used FROM nonces WHERE nonce = ? AND wallet = ?')
-		.bind(nonce, wallet)
-		.first<{ message: string; expires_at: number; used: number }>();
+export async function consumeNonce(db: Db, nonce: string, wallet: string): Promise<string | null> {
+	const row = db
+		.prepare<[string, string], { message: string; expires_at: number; used: number }>(
+			'SELECT message, expires_at, used FROM nonces WHERE nonce = ? AND wallet = ?'
+		)
+		.get(nonce, wallet);
 	if (!row || row.used || row.expires_at <= nowSec()) return null;
 
-	const result = await db
-		.prepare('UPDATE nonces SET used = 1 WHERE nonce = ? AND used = 0 AND expires_at > ?')
-		.bind(nonce, nowSec())
-		.run();
-	if (Number(result.meta.changes ?? 0) === 0) return null;
+	const result = db
+		.prepare<[string, number], unknown>(
+			'UPDATE nonces SET used = 1 WHERE nonce = ? AND used = 0 AND expires_at > ?'
+		)
+		.run(nonce, nowSec());
+	if (result.changes === 0) return null;
 	return row.message;
 }

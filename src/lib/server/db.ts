@@ -1,9 +1,17 @@
+import { mkdirSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+
+import Database from 'better-sqlite3';
+
+import { DATABASE_PATH } from '$app/env/private';
+
 import type { GameStatus, GameView, Leaderboard, SessionUser } from '#lib/game/types';
-import { SCHEMA_STATEMENTS } from './schema';
-import { getRuntimeEnv } from './env';
 import { nowSec } from '#lib/game/time';
+import { SCHEMA_STATEMENTS } from './schema';
 
 export { nowSec } from '#lib/game/time';
+
+export type Db = Database.Database;
 
 export interface UserRow {
 	id: number;
@@ -91,28 +99,25 @@ export interface AdminSnapshot {
 	recentWithdrawals: AdminWithdrawalRow[];
 }
 
-let schemaReady: Promise<void> | null = null;
+const DEFAULT_DB_PATH = 'data/upupgo.db';
 
-export function getDb(platform: App.Platform | undefined): D1Database {
-	const runtimeEnv = getRuntimeEnv(platform) as { DB?: D1Database };
-	const db = runtimeEnv.DB;
-	if (!db) {
-		throw new Error('D1 binding "DB" is missing. Check wrangler.jsonc and run npm run db:migrate.');
-	}
+// A global cache keeps a single connection alive across Vite HMR reloads in dev.
+const globalForDb = globalThis as typeof globalThis & { __upupgoDb?: Database.Database };
+
+export function getDb(): Db {
+	if (globalForDb.__upupgoDb) return globalForDb.__upupgoDb;
+
+	const path = resolve(DATABASE_PATH || DEFAULT_DB_PATH);
+	mkdirSync(dirname(path), { recursive: true });
+	const db = new Database(path);
+	db.pragma('journal_mode = WAL');
+	db.pragma('busy_timeout = 5000');
+	db.pragma('foreign_keys = ON');
+	db.transaction(() => {
+		for (const statement of SCHEMA_STATEMENTS) db.exec(statement);
+	})();
+	globalForDb.__upupgoDb = db;
 	return db;
-}
-
-export async function ensureSchema(db: D1Database): Promise<void> {
-	if (!schemaReady) {
-		schemaReady = db
-			.batch(SCHEMA_STATEMENTS.map((statement) => db.prepare(statement)))
-			.then(() => undefined)
-			.catch((error) => {
-				schemaReady = null;
-				throw error;
-			});
-	}
-	await schemaReady;
 }
 
 export function toSessionUser(row: UserRow): SessionUser {
@@ -141,81 +146,75 @@ export function mapGame(row: GameRow): GameView {
 	};
 }
 
-export async function getUserByWallet(db: D1Database, wallet: string): Promise<UserRow | null> {
-	const row = await db
-		.prepare('SELECT * FROM users WHERE wallet = ?')
-		.bind(wallet)
-		.first<UserRow>();
+export async function getUserByWallet(db: Db, wallet: string): Promise<UserRow | null> {
+	const row = db.prepare<[string], UserRow>('SELECT * FROM users WHERE wallet = ?').get(wallet);
 	return row ?? null;
 }
 
-export async function getUserById(db: D1Database, id: number): Promise<UserRow | null> {
-	const row = await db.prepare('SELECT * FROM users WHERE id = ?').bind(id).first<UserRow>();
+export async function getUserById(db: Db, id: number): Promise<UserRow | null> {
+	const row = db.prepare<[number], UserRow>('SELECT * FROM users WHERE id = ?').get(id);
 	return row ?? null;
 }
 
-export async function getOrCreateUser(db: D1Database, wallet: string): Promise<UserRow> {
+export async function getOrCreateUser(db: Db, wallet: string): Promise<UserRow> {
 	const now = nowSec();
-	await db
-		.prepare(
-			`INSERT INTO users (wallet, created_at, updated_at) VALUES (?, ?, ?)
-			 ON CONFLICT(wallet) DO NOTHING`
-		)
-		.bind(wallet, now, now)
-		.run();
+	db.prepare<[string, number, number], unknown>(
+		`INSERT INTO users (wallet, created_at, updated_at) VALUES (?, ?, ?)
+		 ON CONFLICT(wallet) DO NOTHING`
+	).run(wallet, now, now);
 	const user = await getUserByWallet(db, wallet);
 	if (!user) throw new Error('Failed to create user');
 	return user;
 }
 
-export async function getGameRow(db: D1Database, id: string): Promise<GameRow | null> {
-	const row = await db.prepare('SELECT * FROM games WHERE id = ?').bind(id).first<GameRow>();
+export async function getGameRow(db: Db, id: string): Promise<GameRow | null> {
+	const row = db.prepare<[string], GameRow>('SELECT * FROM games WHERE id = ?').get(id);
 	return row ?? null;
 }
 
-export async function getPendingGameForUser(
-	db: D1Database,
-	userId: number
-): Promise<GameRow | null> {
-	const row = await db
-		.prepare(
+export async function getPendingGameForUser(db: Db, userId: number): Promise<GameRow | null> {
+	const row = db
+		.prepare<[number], GameRow>(
 			`SELECT * FROM games WHERE user_id = ? AND status = 'pending'
 			 ORDER BY created_at DESC LIMIT 1`
 		)
-		.bind(userId)
-		.first<GameRow>();
+		.get(userId);
 	return row ?? null;
 }
 
-export async function getLeaderboard(db: D1Database): Promise<Leaderboard> {
-	const [winnersResult, losersResult] = await Promise.all([
-		db
-			.prepare(
-				`SELECT wallet, (total_won_lamports - total_spent_lamports) AS net, games_played AS games
-				 FROM users
-				 WHERE games_played > 0
-				 ORDER BY net DESC, games DESC, wallet ASC
-				 LIMIT 5`
-			)
-			.all<{ wallet: string; net: number; games: number }>(),
-		db
-			.prepare(
-				`SELECT wallet, (total_won_lamports - total_spent_lamports) AS net, games_played AS games
-				 FROM users
-				 WHERE games_played > 0
-				 ORDER BY net ASC, games DESC, wallet ASC
-				 LIMIT 8`
-			)
-			.all<{ wallet: string; net: number; games: number }>()
-	]);
+interface LeaderboardRow {
+	wallet: string;
+	net: number;
+	games: number;
+}
 
-	const winners = (winnersResult.results ?? []).map((row) => ({
+export async function getLeaderboard(db: Db): Promise<Leaderboard> {
+	const winnersResult = db
+		.prepare<[], LeaderboardRow>(
+			`SELECT wallet, (total_won_lamports - total_spent_lamports) AS net, games_played AS games
+			 FROM users
+			 WHERE games_played > 0
+			 ORDER BY net DESC, games DESC, wallet ASC
+			 LIMIT 5`
+		)
+		.all();
+	const losersResult = db
+		.prepare<[], LeaderboardRow>(
+			`SELECT wallet, (total_won_lamports - total_spent_lamports) AS net, games_played AS games
+			 FROM users
+			 WHERE games_played > 0
+			 ORDER BY net ASC, games DESC, wallet ASC
+			 LIMIT 8`
+		)
+		.all();
+
+	const winners = winnersResult.map((row) => ({
 		wallet: row.wallet,
 		netLamports: Number(row.net),
 		games: Number(row.games)
 	}));
 	const winnerWallets = new Set(winners.map((entry) => entry.wallet));
-	const losers = (losersResult.results ?? [])
+	const losers = losersResult
 		.filter((row) => !winnerWallets.has(row.wallet))
 		.slice(0, 5)
 		.map((row) => ({
@@ -228,43 +227,39 @@ export async function getLeaderboard(db: D1Database): Promise<Leaderboard> {
 }
 
 export async function getSolvencyNumbers(
-	db: D1Database
+	db: Db
 ): Promise<{ liabilities: number; pendingPotential: number }> {
-	const row = await db
-		.prepare(
+	const row = db
+		.prepare<[], { liabilities: number; pending_potential: number }>(
 			`SELECT
 				(SELECT COALESCE(SUM(balance_lamports), 0) FROM users) AS liabilities,
 				(SELECT COALESCE(SUM(stake_lamports * 2), 0) FROM games WHERE status = 'pending') AS pending_potential`
 		)
-		.first<{ liabilities: number; pending_potential: number }>();
+		.get();
 	return {
 		liabilities: Number(row?.liabilities ?? 0),
 		pendingPotential: Number(row?.pending_potential ?? 0)
 	};
 }
 
-export async function getSetting(db: D1Database, key: string, fallback: string): Promise<string> {
-	const row = await db
-		.prepare('SELECT value FROM settings WHERE key = ?')
-		.bind(key)
-		.first<{ value: string }>();
+export async function getSetting(db: Db, key: string, fallback: string): Promise<string> {
+	const row = db
+		.prepare<[string], { value: string }>('SELECT value FROM settings WHERE key = ?')
+		.get(key);
 	return row?.value ?? fallback;
 }
 
-export async function setSetting(db: D1Database, key: string, value: string): Promise<void> {
-	await db
-		.prepare(
-			`INSERT INTO settings (key, value) VALUES (?, ?)
-			 ON CONFLICT(key) DO UPDATE SET value = excluded.value`
-		)
-		.bind(key, value)
-		.run();
+export async function setSetting(db: Db, key: string, value: string): Promise<void> {
+	db.prepare<[string, string], unknown>(
+		`INSERT INTO settings (key, value) VALUES (?, ?)
+		 ON CONFLICT(key) DO UPDATE SET value = excluded.value`
+	).run(key, value);
 }
 
-export async function getAdminSnapshot(db: D1Database): Promise<AdminSnapshot> {
-	const [totalsRow, recentGames, recentDeposits, recentWithdrawals] = await Promise.all([
+export async function getAdminSnapshot(db: Db): Promise<AdminSnapshot> {
+	const row =
 		db
-			.prepare(
+			.prepare<[], Record<string, number>>(
 				`SELECT
 					(SELECT COUNT(*) FROM users) AS users,
 					(SELECT COUNT(*) FROM games) AS games,
@@ -282,29 +277,27 @@ export async function getAdminSnapshot(db: D1Database): Promise<AdminSnapshot> {
 					(SELECT COALESCE(SUM(balance_lamports), 0) FROM users) AS user_liability,
 					(SELECT COALESCE(SUM(stake_lamports * 2), 0) FROM games WHERE status = 'pending') AS pending_potential`
 			)
-			.first<Record<string, number>>(),
-		db
-			.prepare(
-				`SELECT id, wallet, direction, stake_lamports, fee_lamports, start_price, end_price,
-					status, payout_lamports, created_at, settled_at
-				 FROM games ORDER BY created_at DESC LIMIT 25`
-			)
-			.all<AdminGameRow>(),
-		db
-			.prepare(
-				`SELECT signature, wallet, lamports, block_time, created_at
-				 FROM deposits ORDER BY created_at DESC LIMIT 12`
-			)
-			.all<AdminDepositRow>(),
-		db
-			.prepare(
-				`SELECT id, wallet, lamports, signature, status, created_at, error
-				 FROM withdrawals ORDER BY created_at DESC LIMIT 12`
-			)
-			.all<AdminWithdrawalRow>()
-	]);
+			.get() ?? {};
+	const recentGames = db
+		.prepare<[], AdminGameRow>(
+			`SELECT id, wallet, direction, stake_lamports, fee_lamports, start_price, end_price,
+				status, payout_lamports, created_at, settled_at
+			 FROM games ORDER BY created_at DESC LIMIT 25`
+		)
+		.all();
+	const recentDeposits = db
+		.prepare<[], AdminDepositRow>(
+			`SELECT signature, wallet, lamports, block_time, created_at
+			 FROM deposits ORDER BY created_at DESC LIMIT 12`
+		)
+		.all();
+	const recentWithdrawals = db
+		.prepare<[], AdminWithdrawalRow>(
+			`SELECT id, wallet, lamports, signature, status, created_at, error
+			 FROM withdrawals ORDER BY created_at DESC LIMIT 12`
+		)
+		.all();
 
-	const row = totalsRow ?? {};
 	return {
 		totals: {
 			users: Number(row.users ?? 0),
@@ -323,8 +316,8 @@ export async function getAdminSnapshot(db: D1Database): Promise<AdminSnapshot> {
 			userLiabilityLamports: Number(row.user_liability ?? 0),
 			pendingPotentialLamports: Number(row.pending_potential ?? 0)
 		},
-		recentGames: recentGames.results ?? [],
-		recentDeposits: recentDeposits.results ?? [],
-		recentWithdrawals: recentWithdrawals.results ?? []
+		recentGames,
+		recentDeposits,
+		recentWithdrawals
 	};
 }

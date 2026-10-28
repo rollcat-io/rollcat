@@ -7,7 +7,7 @@ import {
 } from '#lib/game/economics';
 import { ApiError } from './api';
 import type { ServerConfig } from './config';
-import { getUserById, mapGame, nowSec, type GameRow, type UserRow } from './db';
+import { getUserById, mapGame, nowSec, type Db, type GameRow, type UserRow } from './db';
 import { getPriceAt } from './price';
 
 export const SETTLE_BUFFER_MS = 2_000;
@@ -19,15 +19,16 @@ export interface CreatedGame {
 }
 
 export async function createGame(
-	db: D1Database,
+	db: Db,
 	config: ServerConfig,
 	user: UserRow,
 	direction: Direction
 ): Promise<CreatedGame> {
-	const pending = await db
-		.prepare(`SELECT * FROM games WHERE user_id = ? AND status = 'pending' LIMIT 1`)
-		.bind(user.id)
-		.first<GameRow>();
+	const pending = db
+		.prepare<[number], GameRow>(
+			`SELECT * FROM games WHERE user_id = ? AND status = 'pending' LIMIT 1`
+		)
+		.get(user.id);
 	if (pending) {
 		throw new ApiError(409, 'Finish your current round first', { game: mapGame(pending) });
 	}
@@ -54,58 +55,63 @@ export async function createGame(
 	const now = Date.now();
 	const nowSeconds = Math.floor(now / 1000);
 
-	const results = await db
-		.batch([
-			db
-				.prepare(
+	let created: boolean;
+	try {
+		created = db.transaction(() => {
+			const debit = db
+				.prepare<[number, number, number, number, number], unknown>(
 					`UPDATE users
-				 SET balance_lamports = balance_lamports - ?,
+					 SET balance_lamports = balance_lamports - ?,
 					total_spent_lamports = total_spent_lamports + ?,
 					updated_at = ?
-				 WHERE id = ? AND balance_lamports >= ?`
+					 WHERE id = ? AND balance_lamports >= ?`
 				)
-				.bind(debitLamports, debitLamports, nowSeconds, user.id, debitLamports),
-			db
-				.prepare(
-					`INSERT INTO games (
+				.run(debitLamports, debitLamports, nowSeconds, user.id, debitLamports);
+			if (debit.changes === 0) return false;
+
+			db.prepare<
+				[string, number, string, string, number, number, number, number, number, string, number],
+				unknown
+			>(
+				`INSERT INTO games (
 					id, user_id, wallet, direction, stake_lamports, fee_lamports,
 					start_ts, end_ts, start_price, price_source, status, payout_lamports, created_at
 				)
-				SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 0, ?
-				WHERE changes() > 0`
-				)
-				.bind(
-					id,
-					user.id,
-					user.wallet,
-					direction,
-					config.stakeLamports,
-					feeLamports,
-					startTs,
-					endTs,
-					startPrice,
-					'binance',
-					nowSeconds
-				)
-		])
-		.catch(async (error: unknown) => {
-			const racePending = await db
-				.prepare(`SELECT * FROM games WHERE user_id = ? AND status = 'pending' LIMIT 1`)
-				.bind(user.id)
-				.first<GameRow>();
-			if (racePending) {
-				throw new ApiError(409, 'Finish your current round first', {
-					game: mapGame(racePending)
-				});
-			}
-			throw error;
-		});
+				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 0, ?)`
+			).run(
+				id,
+				user.id,
+				user.wallet,
+				direction,
+				config.stakeLamports,
+				feeLamports,
+				startTs,
+				endTs,
+				startPrice,
+				'binance',
+				nowSeconds
+			);
+			return true;
+		})();
+	} catch (error) {
+		const racePending = db
+			.prepare<[number], GameRow>(
+				`SELECT * FROM games WHERE user_id = ? AND status = 'pending' LIMIT 1`
+			)
+			.get(user.id);
+		if (racePending) {
+			throw new ApiError(409, 'Finish your current round first', {
+				game: mapGame(racePending)
+			});
+		}
+		throw error;
+	}
 
-	if (Number(results[1]?.meta.changes ?? 0) === 0) {
+	if (!created) {
 		throw new ApiError(400, 'Not enough balance for that round');
 	}
 
-	const game = await db.prepare('SELECT * FROM games WHERE id = ?').bind(id).first<GameRow>();
+	const game = db.prepare<[string], GameRow>('SELECT * FROM games WHERE id = ?').get(id);
 	const updatedUser = await getUserById(db, user.id);
 	if (!game || !updatedUser) throw new Error('Game creation failed');
 	return { game, user: updatedUser };
@@ -121,7 +127,7 @@ export interface SettlementResult {
  * Called whenever a game is read. Settlement is idempotent: the ledger insert
  * gates the balance update, so concurrent requests cannot double-credit.
  */
-export async function settleGameIfDue(db: D1Database, game: GameRow): Promise<SettlementResult> {
+export async function settleGameIfDue(db: Db, game: GameRow): Promise<SettlementResult> {
 	if (game.status !== 'pending') {
 		return { game, settled: true };
 	}
@@ -157,69 +163,59 @@ export async function settleGameIfDue(db: D1Database, game: GameRow): Promise<Se
 	const nowSecValue = Math.floor(now / 1000);
 	const ledgerKind = status === 'won' ? 'win' : 'loss';
 
-	await db.batch([
-		db
-			.prepare(
-				`UPDATE games
-				 SET status = ?, end_price = ?, payout_lamports = ?, settled_at = ?
-				 WHERE id = ? AND status = 'pending'`
-			)
-			.bind(status, endPrice, payoutLamports, nowSecValue, game.id),
-		db
-			.prepare(
+	db.transaction(() => {
+		db.prepare<[string, number, number, number, string], unknown>(
+			`UPDATE games
+			 SET status = ?, end_price = ?, payout_lamports = ?, settled_at = ?
+			 WHERE id = ? AND status = 'pending'`
+		).run(status, endPrice, payoutLamports, nowSecValue, game.id);
+		const credited = db
+			.prepare<[string, number, string, number, string, number], unknown>(
 				`INSERT OR IGNORE INTO ledger (ref, user_id, kind, amount_lamports, game_id, created_at)
 				 VALUES (?, ?, ?, ?, ?, ?)`
 			)
-			.bind(`settle:${game.id}`, game.user_id, ledgerKind, payoutLamports, game.id, nowSecValue),
-		db
-			.prepare(
+			.run(`settle:${game.id}`, game.user_id, ledgerKind, payoutLamports, game.id, nowSecValue);
+		if (credited.changes > 0) {
+			db.prepare<[number, number, number, number], unknown>(
 				`UPDATE users
 				 SET balance_lamports = balance_lamports + ?,
 					total_won_lamports = total_won_lamports + ?,
 					games_played = games_played + 1,
 					updated_at = ?
-				 WHERE id = ? AND changes() > 0`
-			)
-			.bind(payoutLamports, payoutLamports, nowSecValue, game.user_id)
-	]);
+				 WHERE id = ?`
+			).run(payoutLamports, payoutLamports, nowSecValue, game.user_id);
+		}
+	})();
 
-	const updated = await db
-		.prepare('SELECT * FROM games WHERE id = ?')
-		.bind(game.id)
-		.first<GameRow>();
+	const updated = db.prepare<[string], GameRow>('SELECT * FROM games WHERE id = ?').get(game.id);
 	if (!updated) throw new Error('Game disappeared during settlement');
 	return { game: updated, settled: true };
 }
 
-async function voidGame(db: D1Database, game: GameRow): Promise<GameRow> {
+async function voidGame(db: Db, game: GameRow): Promise<GameRow> {
 	const refund = game.stake_lamports + game.fee_lamports;
 	const now = nowSec();
-	await db.batch([
-		db
-			.prepare(
-				`UPDATE games SET status = 'void', settled_at = ? WHERE id = ? AND status = 'pending'`
-			)
-			.bind(now, game.id),
-		db
-			.prepare(
+	db.transaction(() => {
+		db.prepare<[number, string], unknown>(
+			`UPDATE games SET status = 'void', settled_at = ? WHERE id = ? AND status = 'pending'`
+		).run(now, game.id);
+		const credited = db
+			.prepare<[string, number, number, string, number], unknown>(
 				`INSERT OR IGNORE INTO ledger (ref, user_id, kind, amount_lamports, game_id, created_at)
 				 VALUES (?, ?, 'void-refund', ?, ?, ?)`
 			)
-			.bind(`void:${game.id}`, game.user_id, refund, game.id, now),
-		db
-			.prepare(
+			.run(`void:${game.id}`, game.user_id, refund, game.id, now);
+		if (credited.changes > 0) {
+			db.prepare<[number, number, number, number], unknown>(
 				`UPDATE users
 				 SET balance_lamports = balance_lamports + ?,
 					total_spent_lamports = total_spent_lamports - ?,
 					updated_at = ?
-				 WHERE id = ? AND changes() > 0`
-			)
-			.bind(refund, refund, now, game.user_id)
-	]);
-	const updated = await db
-		.prepare('SELECT * FROM games WHERE id = ?')
-		.bind(game.id)
-		.first<GameRow>();
+				 WHERE id = ?`
+			).run(refund, refund, now, game.user_id);
+		}
+	})();
+	const updated = db.prepare<[string], GameRow>('SELECT * FROM games WHERE id = ?').get(game.id);
 	if (!updated) throw new Error('Game disappeared during void');
 	return updated;
 }

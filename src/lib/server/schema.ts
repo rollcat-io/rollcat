@@ -1,7 +1,7 @@
 /**
- * Runtime schema bootstrap. Mirrors migrations/0001_init.sql so a fresh local
- * instance works without an explicit migration step. Deployments should still
- * run `npm run db:migrate:remote`.
+ * Runtime schema bootstrap. Mirrors migrations/0001_init.sql and 0002_one_pending_game.sql so a
+ * fresh instance works without an explicit migration step. Deployments can also run
+ * `npm run db:migrate`.
  */
 export const SCHEMA_STATEMENTS = [
 	`CREATE TABLE IF NOT EXISTS users (

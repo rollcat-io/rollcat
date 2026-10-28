@@ -10,9 +10,9 @@ import {
 import { getMarket } from '#lib/server/price';
 import { getTreasuryStatus } from '#lib/server/treasury';
 
-export const load: PageServerLoad = async ({ locals, platform }) => {
-	const config = getServerConfig(platform);
-	const db = getDb(platform);
+export const load: PageServerLoad = async ({ locals }) => {
+	const config = getServerConfig();
+	const db = getDb();
 
 	const [leaderboard, treasury, market, pendingGame] = await Promise.all([
 		getLeaderboard(db),

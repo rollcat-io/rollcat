@@ -37,7 +37,7 @@ Display top winners and losers on top left size in small font overlaid on the ch
 
 ## Tech stack
 
-- SQL on cloudflare
+- SQLite on Node.js
 - Solana
 - Log in by signing message in wallet
 - Use pyth, coinbase or some reliable price feed with time based lookup. We also need timestamp based verification. For each game, the start and end time should be recorded. For a time T, this pricing API should return the price at that point. Since a game lasts for 5 seconds, we want data for small ticks.

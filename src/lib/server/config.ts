@@ -1,6 +1,19 @@
+import {
+	ADMIN_WALLET,
+	AUTH_SECRET,
+	FEE_BPS,
+	GAME_DURATION_SECONDS,
+	PUBLIC_RPC_URL,
+	RPC_URL,
+	SOLANA_NETWORK,
+	SOLVENCY_BUFFER_LAMPORTS,
+	STAKE_LAMPORTS,
+	TREASURY_ADDRESS,
+	TREASURY_PRIVATE_KEY
+} from '$app/env/private';
+
 import { LAMPORTS_PER_SOL } from '#lib/game/economics';
 import type { PlayDisabledReason, PublicConfig } from '#lib/game/types';
-import { getRuntimeEnv } from './env';
 
 export type SolanaNetwork = PublicConfig['network'];
 
@@ -36,12 +49,6 @@ const NETWORKS: Record<SolanaNetwork, { rpc: string; publicRpc: string }> = {
 
 const DEV_SECRET = 'upupgo-development-secret-do-not-use-in-production';
 
-function envValue(platform: App.Platform | undefined, key: string): string {
-	const env = getRuntimeEnv(platform);
-	const value = env[key];
-	return typeof value === 'string' ? value.trim() : '';
-}
-
 function intValue(raw: string, fallback: number, min: number, max: number): number {
 	const parsed = Number.parseInt(raw, 10);
 	if (!Number.isFinite(parsed)) return fallback;
@@ -55,30 +62,30 @@ export function normalizeNetwork(raw: string): SolanaNetwork {
 	return 'mainnet';
 }
 
-export function getServerConfig(platform: App.Platform | undefined): ServerConfig {
-	const network = normalizeNetwork(envValue(platform, 'SOLANA_NETWORK'));
+export function getServerConfig(): ServerConfig {
+	const network = normalizeNetwork(SOLANA_NETWORK);
 	const defaults = NETWORKS[network];
-	const authSecret = envValue(platform, 'AUTH_SECRET');
+	const authSecret = AUTH_SECRET;
 
 	return {
 		network,
-		rpcUrl: envValue(platform, 'RPC_URL') || defaults.rpc,
-		publicRpcUrl: envValue(platform, 'PUBLIC_RPC_URL') || defaults.publicRpc,
-		durationSeconds: intValue(envValue(platform, 'GAME_DURATION_SECONDS'), 5, 1, 120),
-		feeBps: intValue(envValue(platform, 'FEE_BPS'), 100, 0, 2000),
+		rpcUrl: RPC_URL || defaults.rpc,
+		publicRpcUrl: PUBLIC_RPC_URL || defaults.publicRpc,
+		durationSeconds: intValue(GAME_DURATION_SECONDS, 5, 1, 120),
+		feeBps: intValue(FEE_BPS, 100, 0, 2000),
 		stakeLamports: intValue(
-			envValue(platform, 'STAKE_LAMPORTS'),
+			STAKE_LAMPORTS,
 			Math.round(0.1 * LAMPORTS_PER_SOL),
 			100_000,
 			1_000 * LAMPORTS_PER_SOL
 		),
-		treasuryAddress: envValue(platform, 'TREASURY_ADDRESS'),
-		treasuryPrivateKey: envValue(platform, 'TREASURY_PRIVATE_KEY'),
-		adminWallet: envValue(platform, 'ADMIN_WALLET'),
+		treasuryAddress: TREASURY_ADDRESS,
+		treasuryPrivateKey: TREASURY_PRIVATE_KEY,
+		adminWallet: ADMIN_WALLET,
 		authSecret: authSecret || DEV_SECRET,
 		usingDefaultSecret: !authSecret,
 		solvencyBufferLamports: intValue(
-			envValue(platform, 'SOLVENCY_BUFFER_LAMPORTS'),
+			SOLVENCY_BUFFER_LAMPORTS,
 			Math.round(0.05 * LAMPORTS_PER_SOL),
 			0,
 			1_000 * LAMPORTS_PER_SOL

@@ -9,8 +9,8 @@ needs no wallet and no funds.
 
 ## Stack
 
-- **SvelteKit 3 + Svelte 5 (runes)** on **Cloudflare Workers**
-- **Cloudflare D1** (SQLite) for balances, rounds, deposits, withdrawals, sessions/nonces
+- **SvelteKit 3 + Svelte 5 (runes)** on **Node.js** (`@sveltejs/adapter-node`)
+- **SQLite** via `better-sqlite3` for balances, rounds, deposits, withdrawals, sessions/nonces
 - **Solana** wallet adapters (Phantom, Solflare) via
   `@solana/wallet-adapter-*` + `@solana/web3.js`
 - **Binance 1-second klines** as the time-indexed SOL/USDT price feed
@@ -22,7 +22,7 @@ needs no wallet and no funds.
 
 1. The client posts a direction (`up` or `down`) to `POST /api/play`.
 2. The server snapshots `start_ts` and resolves `start_price` from the 1-second candle feed.
-3. The server debits `stake + fee` from the player's balance in one atomic D1 batch and stores the round.
+3. The server debits `stake + fee` from the player's balance in one atomic SQLite transaction and stores the round.
 4. At `end_ts + 2s`, the client asks for the result. The server resolves `end_price` for the recorded
    timestamp, settles **once**, and credits `2x stake` on a win.
 5. A flat price is a loss for both sides. The round does not pay out without a strict move.
@@ -36,45 +36,46 @@ Wagers are fixed at **0.1 SOL** and the entry fee is **1%** by default. Both are
 
 ```sh
 npm install
-cp .dev.vars.example .dev.vars
+cp .env.example .env
 
 # Optional: generate a treasury/admin keypair for local testing
 npm run wallet:new
 
-npm run db:migrate
 npm run dev
 ```
 
-Open http://localhost:5173. **Demo** works immediately. Fill `.dev.vars` with the generated
+Open http://localhost:5173. **Demo** works immediately. Fill `.env` with the generated
 `TREASURY_ADDRESS`, `TREASURY_PRIVATE_KEY`, and `ADMIN_WALLET` to try live mode locally.
 
 Live play is disabled unless the treasury can cover all player balances, pending payouts, and the
 configured buffer. Fund the treasury or lower `SOLVENCY_BUFFER_LAMPORTS` for local testing.
 
-### Local D1
+### Local SQLite
 
-`npm run db:migrate` applies `migrations/0001_init.sql` to the local D1 database used by
-`vite dev` (through the Cloudflare platform proxy). The runtime also bootstraps a missing schema,
-so a fresh instance still renders before migrations are run.
+The server creates the database file and bootstraps the schema on first use. It defaults to
+`data/upupgo.db`; set `DATABASE_PATH` to use a different location. `npm run db:migrate` applies the
+SQL files in `migrations/` to that database if you prefer to set it up ahead of time.
 
 ## Environment
 
-Non-secret defaults live in `wrangler.jsonc` under `vars`. Secrets belong in `.dev.vars` locally and
-`wrangler secret put` in production.
+Non-secret defaults live in the code. Secrets belong in `.env` locally and in the process
+environment in production. SvelteKit loads `.env` automatically in `dev`; use
+`node --env-file=.env build` for a production preview that reads the same file.
 
-| Name                       | Default         | Notes                                                          |
-| -------------------------- | --------------- | -------------------------------------------------------------- |
-| `SOLANA_NETWORK`           | `mainnet`       | `mainnet`, `testnet`, or `localnet`                            |
-| `GAME_DURATION_SECONDS`    | `5`             | Clamped 1–120                                                  |
-| `FEE_BPS`                  | `100`           | 1%. Clamped 0–2000                                             |
-| `STAKE_LAMPORTS`           | `100000000`     | 0.1 SOL                                                        |
-| `TREASURY_ADDRESS`         | —               | Deposit address; derived from the key if omitted               |
-| `TREASURY_PRIVATE_KEY`     | —               | Base58 secret key or JSON byte array. Required for withdrawals |
-| `ADMIN_WALLET`             | —               | Wallet address allowed into `/admin`                           |
-| `AUTH_SECRET`              | dev fallback    | HMAC secret for session cookies. **Set in production**         |
-| `RPC_URL`                  | network default | Server-side Solana RPC. Can contain an API key                 |
-| `PUBLIC_RPC_URL`           | network default | Exposed to the browser for wallet-sent deposits                |
-| `SOLVENCY_BUFFER_LAMPORTS` | `50000000`      | Extra house buffer above liabilities                           |
+| Name                       | Default          | Notes                                                          |
+| -------------------------- | ---------------- | -------------------------------------------------------------- |
+| `SOLANA_NETWORK`           | `mainnet`        | `mainnet`, `testnet`, or `localnet`                            |
+| `GAME_DURATION_SECONDS`    | `5`              | Clamped 1–120                                                  |
+| `FEE_BPS`                  | `100`            | 1%. Clamped 0–2000                                             |
+| `STAKE_LAMPORTS`           | `100000000`      | 0.1 SOL                                                        |
+| `TREASURY_ADDRESS`         | —                | Deposit address; derived from the key if omitted               |
+| `TREASURY_PRIVATE_KEY`     | —                | Base58 secret key or JSON byte array. Required for withdrawals |
+| `ADMIN_WALLET`             | —                | Wallet address allowed into `/admin`                           |
+| `AUTH_SECRET`              | dev fallback     | HMAC secret for session cookies. **Set in production**         |
+| `RPC_URL`                  | network default  | Server-side Solana RPC. Can contain an API key                 |
+| `PUBLIC_RPC_URL`           | network default  | Exposed to the browser for wallet-sent deposits                |
+| `SOLVENCY_BUFFER_LAMPORTS` | `50000000`       | Extra house buffer above liabilities                           |
+| `DATABASE_PATH`            | `data/upupgo.db` | SQLite database file. Relative to the working directory        |
 
 The admin panel warns when `AUTH_SECRET`, the treasury key, or the admin wallet is missing.
 
@@ -137,62 +138,53 @@ npm run assets
 This crops circular WebP faces, encodes Ogg Opus audio, and generates the logo, PWA icons, and
 `static/og.png` with Playwright. Override the sources with `ASSET_DIR` / `SOUND_DIR`.
 
-## Deploying to Cloudflare
+## Deploying to Node.js
 
-1. Create the D1 database:
+The build produces a standalone Node server in `build/`. Node.js 22.17 or newer is required.
+
+1. Install production dependencies and build:
    ```sh
-   npx wrangler d1 create upupgo-db
-   ```
-2. Put the returned `database_id` into `wrangler.jsonc` (the committed UUID is a local placeholder).
-3. Apply migrations:
-   ```sh
-   npm run db:migrate:remote
-   ```
-4. Set secrets:
-   ```sh
-   npx wrangler secret put AUTH_SECRET
-   npx wrangler secret put ADMIN_WALLET
-   npx wrangler secret put TREASURY_ADDRESS
-   npx wrangler secret put TREASURY_PRIVATE_KEY
-   npx wrangler secret put RPC_URL
-   ```
-5. Deploy:
-   ```sh
+   npm ci
    npm run build
-   npx wrangler deploy
+   ```
+2. Start the server with the environment variables set. Either export them or point Node at a file:
+   ```sh
+   DATABASE_PATH=/var/lib/upupgo/upupgo.db node --env-file=.env build
    ```
 
-Set `SOLANA_NETWORK` to `mainnet`, `testnet`, or `localnet` in `wrangler.jsonc` (or the dashboard)
-before deploying. Test with small amounts on testnet first.
+The server listens on `PORT` (default `3000`) and `HOST` (default `0.0.0.0`). Set `ORIGIN` when
+behind a proxy if you need SvelteKit's CSRF protection to accept the public URL. Put the SQLite file
+on persistent storage and back it up together with its `-wal` file, or run `sqlite3 db '.backup copy.db'`.
 
-Workers Builds must use the same npm major as the committed `package-lock.json`, otherwise its
-`npm ci` step rejects the lockfile. `packageManager` in `package.json` pins the build npm
-(Cloudflare's default is npm 10). If you bump the local npm, bump that field in the same commit.
+Set `SOLANA_NETWORK` to `mainnet`, `testnet`, or `localnet` before deploying. Test with small amounts
+on testnet first.
+
+`better-sqlite3` is a native module. `npm ci` downloads a prebuilt binary or compiles it, so the
+deployment host needs a supported Node version and, when no prebuilt binary exists, a C++ toolchain.
 
 ## Scripts
 
-| Script               | Purpose                                              |
-| -------------------- | ---------------------------------------------------- |
-| `npm run dev`        | Vite + Cloudflare platform proxy (D1, env)           |
-| `npm run build`      | Regenerate Worker binding types and build the Worker |
-| `npm run preview`    | Run the built Worker locally with Wrangler           |
-| `npm run check`      | Regenerate types + Svelte/TS diagnostics             |
-| `npm run lint`       | Prettier check + ESLint                              |
-| `npm run test`       | Vitest + Playwright                                  |
-| `npm run db:migrate` | Apply D1 migrations locally                          |
-| `npm run assets`     | Rebuild static art, icons, and audio                 |
-| `npm run wallet:new` | Generate a base58 treasury/admin keypair             |
+| Script               | Purpose                                     |
+| -------------------- | ------------------------------------------- |
+| `npm run dev`        | Vite dev server                             |
+| `npm run build`      | Build the Node server into `build/`         |
+| `npm run preview`    | Run the built Node server locally           |
+| `npm run check`      | Svelte/TS diagnostics                       |
+| `npm run lint`       | Prettier check + ESLint                     |
+| `npm run test`       | Vitest + Playwright                         |
+| `npm run db:migrate` | Apply SQL migrations to the SQLite database |
+| `npm run assets`     | Rebuild static art, icons, and audio        |
+| `npm run wallet:new` | Generate a base58 treasury/admin keypair    |
 
 ## Security notes
 
-- This is custodial. Player balances live in D1; the treasury hot wallet is the backing reserve.
-- Never commit `.dev.vars`, treasury keys, or RPC API keys. Use Cloudflare secrets.
+- This is custodial. Player balances live in SQLite; the treasury hot wallet is the backing reserve.
+- Never commit `.env`, treasury keys, or RPC API keys. Use environment secrets in production.
 - `AUTH_SECRET` must be a long random value in production. The fallback is for local development.
 - Sessions are HMAC-signed HttpOnly cookies. Login nonces are single-use and expire in five minutes.
 - The app trusts the configured RPC and price feed. Use dedicated endpoints in production.
-  Some public Solana RPC endpoints block Cloudflare egress IPs; the mainnet public endpoint is
-  one of them. Configure `RPC_URL` (and `PUBLIC_RPC_URL`) with a provider such as Helius or
-  QuickNode before enabling live play. When RPC balance checks fail, live play is disabled but demo
-  mode continues to work.
+  Public Solana RPC endpoints are often rate-limited. Configure `RPC_URL` (and `PUBLIC_RPC_URL`)
+  with a provider such as Helius or QuickNode before enabling live play. When RPC balance checks
+  fail, live play is disabled but demo mode continues to work.
 - Payouts are not guaranteed if the house wallet is drained; the game fails closed when solvency
   checks fail.

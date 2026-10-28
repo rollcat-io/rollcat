@@ -13,7 +13,7 @@ import {
 import { getServerConfig } from '#lib/server/config';
 import { getDb, getOrCreateUser, toSessionUser } from '#lib/server/db';
 
-export const POST: RequestHandler = async ({ request, platform, cookies, url }) => {
+export const POST: RequestHandler = async ({ request, cookies, url }) => {
 	try {
 		const body = await readJson<{ wallet?: string; nonce?: string; signature?: string }>(request);
 		const wallet = requireString(body.wallet, 'Wallet', 64);
@@ -21,7 +21,7 @@ export const POST: RequestHandler = async ({ request, platform, cookies, url }) 
 		const signature = requireString(body.signature, 'Signature', 256);
 		if (!isValidWallet(wallet)) throw new ApiError(400, 'Invalid Solana wallet address');
 
-		const db = getDb(platform);
+		const db = getDb();
 		const message = await consumeNonce(db, nonce, wallet);
 		if (!message) throw new ApiError(401, 'Login challenge expired. Try again.');
 
@@ -29,7 +29,7 @@ export const POST: RequestHandler = async ({ request, platform, cookies, url }) 
 			throw new ApiError(401, 'Wallet signature verification failed');
 		}
 
-		const config = getServerConfig(platform);
+		const config = getServerConfig();
 		const user = await getOrCreateUser(db, wallet);
 		const token = await createSessionToken(wallet, config.authSecret);
 		cookies.set(SESSION_COOKIE, token, sessionCookieOptions(url.protocol === 'https:'));

@@ -2,13 +2,12 @@ import type { Handle } from '@sveltejs/kit/hooks';
 
 import { SESSION_COOKIE, sessionCookieOptions, verifySessionToken } from '#lib/server/auth';
 import { getServerConfig } from '#lib/server/config';
-import { ensureSchema, getDb, getOrCreateUser, getUserByWallet } from '#lib/server/db';
+import { getDb, getOrCreateUser, getUserByWallet } from '#lib/server/db';
 
 export const handle: Handle = async ({ event, resolve }) => {
-	const db = getDb(event.platform);
-	await ensureSchema(db);
+	const db = getDb();
 
-	const config = getServerConfig(event.platform);
+	const config = getServerConfig();
 	const token = event.cookies.get(SESSION_COOKIE);
 	const wallet = await verifySessionToken(token, config.authSecret);
 

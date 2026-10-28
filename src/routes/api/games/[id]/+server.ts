@@ -5,14 +5,13 @@ import { ApiError, apiError } from '#lib/server/api';
 import { getDb, getUserById, mapGame, type GameRow } from '#lib/server/db';
 import { settleGameIfDue } from '#lib/server/games';
 
-export const GET: RequestHandler = async ({ params, platform, locals }) => {
+export const GET: RequestHandler = async ({ params, locals }) => {
 	try {
 		if (!locals.user) throw new ApiError(401, 'Log in to play');
-		const db = getDb(platform);
-		const game = await db
-			.prepare('SELECT * FROM games WHERE id = ? AND user_id = ?')
-			.bind(params.id, locals.user.id)
-			.first<GameRow>();
+		const db = getDb();
+		const game = db
+			.prepare<[string, number], GameRow>('SELECT * FROM games WHERE id = ? AND user_id = ?')
+			.get(params.id, locals.user.id);
 		if (!game) throw new ApiError(404, 'Game not found');
 
 		const result = await settleGameIfDue(db, game);

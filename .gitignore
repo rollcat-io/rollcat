@@ -4,9 +4,14 @@ node_modules
 .output
 .vercel
 .netlify
-.wrangler
 /.svelte-kit
 /build
+
+# Local SQLite database
+/data
+*.db
+*.db-shm
+*.db-wal
 
 # OS
 .DS_Store
@@ -15,11 +20,8 @@ Thumbs.db
 # Env
 .env
 .env.*
-.dev.vars
-.dev.vars.*
 !.env.example
 !.env.test
-!.dev.vars.example
 
 # Vite
 vite.config.js.timestamp-*

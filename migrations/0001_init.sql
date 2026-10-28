@@ -1,4 +1,4 @@
--- UPUPGO schema. Kept in sync with src/lib/server/db.ts (runtime bootstrap).
+-- UPUPGO schema. Kept in sync with src/lib/server/schema.ts (runtime bootstrap).
 
 CREATE TABLE IF NOT EXISTS users (
 	id INTEGER PRIMARY KEY AUTOINCREMENT,

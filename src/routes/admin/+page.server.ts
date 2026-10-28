@@ -3,8 +3,8 @@ import { getServerConfig } from '#lib/server/config';
 import { getAdminSnapshot, getDb } from '#lib/server/db';
 import { getTreasuryStatus } from '#lib/server/treasury';
 
-export const load: PageServerLoad = async ({ locals, platform }) => {
-	const config = getServerConfig(platform);
+export const load: PageServerLoad = async ({ locals }) => {
+	const config = getServerConfig();
 	const base = {
 		signedIn: Boolean(locals.user),
 		wallet: locals.user?.wallet ?? null,
@@ -34,7 +34,7 @@ export const load: PageServerLoad = async ({ locals, platform }) => {
 		};
 	}
 
-	const db = getDb(platform);
+	const db = getDb();
 	const [snapshot, treasury] = await Promise.all([
 		getAdminSnapshot(db),
 		getTreasuryStatus(db, config)

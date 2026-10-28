@@ -1,6 +1,6 @@
 import type { PlayDisabledReason } from '#lib/game/types';
 import type { ServerConfig } from './config';
-import { getSetting, getSolvencyNumbers } from './db';
+import { getSetting, getSolvencyNumbers, type Db } from './db';
 import { getSolanaBalance, resolveTreasuryAddress, treasuryKeyMatchesAddress } from './solana';
 
 export interface TreasuryStatus {
@@ -19,7 +19,7 @@ export interface TreasuryStatus {
 }
 
 export async function getTreasuryStatus(
-	db: D1Database,
+	db: Db,
 	config: ServerConfig,
 	options: { prospectiveOutcomeLamports?: number } = {}
 ): Promise<TreasuryStatus> {

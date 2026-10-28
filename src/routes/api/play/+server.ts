@@ -8,7 +8,7 @@ import { getDb, mapGame } from '#lib/server/db';
 import { createGame } from '#lib/server/games';
 import { describeDisabledReason, getTreasuryStatus } from '#lib/server/treasury';
 
-export const POST: RequestHandler = async ({ request, platform, locals }) => {
+export const POST: RequestHandler = async ({ request, locals }) => {
 	try {
 		if (!locals.user) throw new ApiError(401, 'Log in to play');
 		const body = await readJson<{ direction?: string }>(request);
@@ -17,8 +17,8 @@ export const POST: RequestHandler = async ({ request, platform, locals }) => {
 			throw new ApiError(400, 'Choose up or down');
 		}
 
-		const config = getServerConfig(platform);
-		const db = getDb(platform);
+		const config = getServerConfig();
+		const db = getDb();
 		const treasury = await getTreasuryStatus(db, config, {
 			prospectiveOutcomeLamports: config.stakeLamports * 2
 		});
