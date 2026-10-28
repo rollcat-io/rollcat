@@ -15,7 +15,7 @@
 		{
 			"binding": "DB",
 			"database_name": "upupgo-db",
-			"database_id": "00000000-0000-0000-0000-000000000000",
+			"database_id": "f95cd781-dc13-44bf-8630-7400203403f9",
 			"migrations_dir": "migrations"
 		}
 	],
