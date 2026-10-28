@@ -51,13 +51,20 @@
 	});
 </script>
 
-<main class="shell" onpointerdown={() => sound.unlock()}>
+<main
+	class="fixed inset-0 touch-manipulation overflow-hidden bg-ink"
+	onpointerdown={() => sound.unlock()}
+>
 	<h1 class="sr-only">UPUPGO — 5 second SOL up or down prediction game</h1>
-	<div class="backdrop" aria-hidden="true">
-		<div class="top-glow"></div>
-		<div class="grid"></div>
-		<div class="scan"></div>
-		<div class="vignette"></div>
+	<div class="pointer-events-none absolute inset-0 z-0 stage-backdrop" aria-hidden="true">
+		<div
+			class="absolute inset-x-[10%] -top-[20%] h-[55%] bg-[radial-gradient(ellipse_at_50%_30%,rgba(164,92,255,0.16),transparent_65%)] blur-[40px]"
+		></div>
+		<div class="absolute inset-0 stage-grid opacity-50"></div>
+		<div
+			class="absolute inset-0 opacity-[0.045] mix-blend-overlay scanlines motion-reduce:hidden"
+		></div>
+		<div class="absolute inset-0 stage-vignette"></div>
 	</div>
 
 	<Chart />
@@ -78,65 +85,3 @@
 		<WithdrawModal />
 	{/if}
 </main>
-
-<style>
-	.shell {
-		position: fixed;
-		inset: 0;
-		overflow: hidden;
-		background: #05030c;
-		touch-action: manipulation;
-	}
-	.backdrop {
-		position: absolute;
-		inset: 0;
-		z-index: 0;
-		pointer-events: none;
-		background:
-			radial-gradient(ellipse at 50% 0%, rgba(40, 19, 84, 0.5), transparent 55%),
-			radial-gradient(ellipse at 12% 88%, rgba(255, 46, 136, 0.07), transparent 45%),
-			radial-gradient(ellipse at 90% 82%, rgba(34, 232, 255, 0.06), transparent 45%), #05030c;
-	}
-	.top-glow {
-		position: absolute;
-		inset: -20% 10% auto;
-		height: 55%;
-		background: radial-gradient(ellipse at 50% 30%, rgba(164, 92, 255, 0.16), transparent 65%);
-		filter: blur(40px);
-	}
-	.grid {
-		position: absolute;
-		inset: 0;
-		opacity: 0.5;
-		background-image:
-			linear-gradient(rgba(34, 232, 255, 0.028) 1px, transparent 1px),
-			linear-gradient(90deg, rgba(255, 46, 136, 0.022) 1px, transparent 1px);
-		background-size: 72px 72px;
-		mask-image: radial-gradient(ellipse at 50% 55%, #000 10%, transparent 76%);
-	}
-	.scan {
-		position: absolute;
-		inset: 0;
-		opacity: 0.045;
-		background: repeating-linear-gradient(180deg, #fff 0 1px, transparent 1px 3px);
-		mix-blend-mode: overlay;
-	}
-	.vignette {
-		position: absolute;
-		inset: 0;
-		background:
-			linear-gradient(
-				180deg,
-				rgba(5, 3, 12, 0.3),
-				transparent 16%,
-				transparent 76%,
-				rgba(5, 3, 12, 0.9)
-			),
-			radial-gradient(ellipse at 50% 50%, transparent 45%, rgba(2, 1, 6, 0.6) 100%);
-	}
-	@media (prefers-reduced-motion: reduce) {
-		.scan {
-			display: none;
-		}
-	}
-</style>

@@ -29,6 +29,24 @@
 	let toggling = $state(false);
 	let toggleError = $state<string | null>(null);
 
+	const cardClass = 'rounded-[14px] border bg-[#0a0716]/[0.72]';
+	const cellClass = 'border-b border-white/[0.035] px-3 py-2';
+	const headCellClass =
+		'border-b border-white/[0.05] px-3 py-[9px] text-left text-[7px] font-medium tracking-[0.16em] text-muted';
+	const monoClass = 'font-mono text-[8.5px]';
+	const ghostClass =
+		'cursor-pointer rounded-[7px] border border-white/10 bg-transparent px-[10px] py-[7px] text-[8px] tracking-[0.16em] text-muted-strong no-underline hover:border-ice/35 hover:text-white';
+	const primaryClass =
+		'inline-block cursor-pointer rounded-[9px] border border-neon/45 bg-neon/10 px-[18px] py-[11px] text-[9px] font-bold tracking-[0.16em] text-neon no-underline';
+	const ghostPrimaryClass =
+		'inline-block cursor-pointer rounded-[9px] border border-white/[0.14] bg-transparent px-[18px] py-[11px] text-[9px] font-bold tracking-[0.16em] text-muted-strong no-underline';
+	const tableClass = 'w-full border-collapse whitespace-nowrap text-[9px]';
+	const gateClass =
+		'mx-auto mt-[12vh] w-[min(560px,100%)] rounded-[18px] border border-violet/[0.22] bg-[#090614]/[0.85] p-8 text-center shadow-[0_30px_90px_rgba(0,0,0,0.6),0_0_60px_rgba(164,92,255,0.07)] max-sm:mt-[8vh] max-sm:p-[22px]';
+	const gateTitleClass =
+		'mt-0 mb-2.5 font-display text-[clamp(20px,4vw,30px)] font-extrabold tracking-[0.08em] text-[#f2f4ff]';
+	const gateCopyClass = 'mt-0 mb-5 text-[11px] leading-[1.6] text-muted-strong';
+
 	const totals = $derived(data.snapshot?.totals ?? null);
 	const treasury = $derived(data.treasury);
 	const houseNet = $derived(
@@ -68,41 +86,56 @@
 	}
 
 	function netClass(value: number): string {
-		return value > 0 ? 'positive' : value < 0 ? 'negative' : '';
+		return value > 0 ? 'text-neon' : value < 0 ? 'text-hot' : 'text-[#dfe4ff]';
 	}
 
 	function statusClass(status: string): string {
-		if (status === 'won') return 'positive';
-		if (status === 'lost') return 'negative';
-		if (status === 'void') return 'muted';
-		return 'pending';
+		if (status === 'won') return 'text-neon';
+		if (status === 'lost') return 'text-hot';
+		if (status === 'void') return 'text-muted';
+		return 'text-warn';
 	}
 </script>
 
-<main class="admin">
-	<header class="bar">
-		<a href={resolve('/')} class="brand-link" aria-label="Back to game"><Logo /></a>
-		<span class="admin-tag">ADMIN</span>
-		<div class="spacer"></div>
-		<span class="network">{data.network.toUpperCase()}</span>
+<main
+	class="fixed inset-0 overflow-y-auto bg-ink bg-[radial-gradient(ellipse_at_75%_-10%,rgba(164,92,255,0.13),transparent_55%)]"
+>
+	<header
+		class="sticky top-0 z-10 flex items-center gap-3 border-b border-white/[0.06] bg-ink/90 px-5 pt-[calc(14px_+_env(safe-area-inset-top,0px))] pb-3.5 backdrop-blur-[12px] max-sm:gap-2 max-sm:px-3 max-sm:pt-[calc(10px_+_env(safe-area-inset-top,0px))] max-sm:pb-2.5"
+	>
+		<a href={resolve('/')} class="no-underline" aria-label="Back to game"><Logo /></a>
+		<span
+			class="rounded-full border border-ice/[0.28] px-[7px] py-1 font-display text-[8px] font-bold tracking-[0.24em] text-ice"
+			>ADMIN</span
+		>
+		<div class="flex-1"></div>
+		<span class="text-[8px] tracking-[0.16em] text-muted max-sm:hidden"
+			>{data.network.toUpperCase()}</span
+		>
 		{#if data.wallet}
-			<span class="wallet">{shortWallet(data.wallet, 4, 4)}</span>
+			<span class="text-[8px] tracking-[0.16em] text-muted max-sm:hidden"
+				>{shortWallet(data.wallet, 4, 4)}</span
+			>
 		{/if}
-		<button type="button" class="ghost" onclick={refresh}>REFRESH</button>
-		<a class="ghost" href={resolve('/')}>GAME</a>
+		<button type="button" class={ghostClass} onclick={refresh}>REFRESH</button>
+		<a class={ghostClass} href={resolve('/')}>GAME</a>
 	</header>
 
-	<div class="content">
+	<div
+		class="mx-auto w-[min(1240px,100%)] px-5 pt-7 pb-[60px] max-sm:px-3 max-sm:pt-[18px] max-sm:pb-[50px]"
+	>
 		{#if !data.signedIn}
-			<section class="gate">
-				<div class="gate-kicker">GATED</div>
-				<h1>ADMIN CONSOLE</h1>
-				<p>Connect the admin wallet and sign a message to continue.</p>
-				<button type="button" class="primary" onclick={() => auth.openModal()}
+			<section class={gateClass}>
+				<div class="mb-3 text-[8px] tracking-[0.32em] text-hot">GATED</div>
+				<h1 class={gateTitleClass}>ADMIN CONSOLE</h1>
+				<p class={gateCopyClass}>Connect the admin wallet and sign a message to continue.</p>
+				<button type="button" class={primaryClass} onclick={() => auth.openModal()}
 					>CONNECT WALLET</button
 				>
 				{#if data.configWarnings.length}
-					<ul class="warnings">
+					<ul
+						class="m-0 mt-[22px] list-none rounded-[10px] border border-warn/20 bg-warn/[0.04] p-3.5 text-left text-[9px] leading-[1.7] text-[#e7c79c]"
+					>
 						{#each data.configWarnings as warning (warning)}
 							<li>{warning}</li>
 						{/each}
@@ -110,27 +143,35 @@
 				{/if}
 			</section>
 		{:else if !data.authorized}
-			<section class="gate">
-				<div class="gate-kicker">DENIED</div>
-				<h1>WALLET NOT AUTHORIZED</h1>
-				<p>
+			<section class={gateClass}>
+				<div class="mb-3 text-[8px] tracking-[0.32em] text-hot">DENIED</div>
+				<h1 class={gateTitleClass}>WALLET NOT AUTHORIZED</h1>
+				<p class={gateCopyClass}>
 					{shortWallet(data.wallet ?? '', 6, 6)} is not the configured admin wallet.
 					{#if !data.adminWalletConfigured}
-						Set <code>ADMIN_WALLET</code> on the server first.{/if}
+						Set <code class="text-ice">ADMIN_WALLET</code> on the server first.{/if}
 				</p>
-				<div class="gate-actions">
-					<button type="button" class="primary" onclick={switchWallet}>SWITCH WALLET</button>
-					<a class="primary ghost-primary" href={resolve('/')}>BACK TO GAME</a>
+				<div class="flex justify-center gap-2.5">
+					<button type="button" class={primaryClass} onclick={switchWallet}>SWITCH WALLET</button>
+					<a class={ghostPrimaryClass} href={resolve('/')}>BACK TO GAME</a>
 				</div>
 			</section>
 		{:else if totals && treasury}
-			<section class="overview">
-				<div class="status-card" class:offline={!treasury.playEnabled}>
-					<div class="status-top">
-						<span class="status-dot"></span>
+			<section class="grid grid-cols-[1fr_1.35fr] gap-3.5 max-[900px]:grid-cols-1">
+				<div
+					class="{cardClass} flex flex-col gap-2.5 p-5 {treasury.playEnabled
+						? 'border-neon/[0.22]'
+						: 'border-warn/[0.28]'}"
+				>
+					<div
+						class="flex items-center gap-2 font-display text-[11px] font-bold tracking-[0.12em] {treasury.playEnabled
+							? 'text-neon'
+							: 'text-warn'}"
+					>
+						<span class="size-[7px] rounded-full bg-current shadow-[0_0_12px_currentColor]"></span>
 						<span>{treasury.playEnabled ? 'LIVE PLAY ENABLED' : 'LIVE PLAY DISABLED'}</span>
 					</div>
-					<div class="status-reason">
+					<div class="min-h-4 text-[10px] text-muted">
 						{#if treasury.paused}
 							Paused by admin
 						{:else if treasury.reason === 'treasury_low'}
@@ -143,37 +184,67 @@
 							Payouts are fully covered
 						{/if}
 					</div>
-					<button type="button" class="toggle" onclick={toggleGame} disabled={toggling}>
+					<button
+						type="button"
+						class="mt-1.5 cursor-pointer self-start rounded-lg border border-white/[0.14] bg-white/[0.03] px-3 py-[9px] text-[8px] tracking-[0.15em] text-muted-strong hover:enabled:border-white/30 hover:enabled:text-white disabled:cursor-wait disabled:opacity-55"
+						onclick={toggleGame}
+						disabled={toggling}
+					>
 						{toggling ? 'SAVING…' : treasury.paused ? 'RESUME LIVE PLAY' : 'PAUSE LIVE PLAY'}
 					</button>
-					{#if toggleError}<div class="inline-error">{toggleError}</div>{/if}
+					{#if toggleError}<div class="text-[9px] text-hot">{toggleError}</div>{/if}
 				</div>
 
-				<div class="treasury-card">
-					<div class="card-label">TREASURY</div>
-					<div class="treasury-balance">{formatSol(treasury.balanceLamports ?? 0)} SOL</div>
-					<div class="treasury-address">{treasury.address ?? 'NOT CONFIGURED'}</div>
-					<div class="treasury-grid">
-						<div><span>LIABILITIES</span><b>{formatSol(treasury.liabilitiesLamports)}</b></div>
-						<div>
-							<span>PENDING PAYOUTS</span><b>{formatSol(treasury.pendingPotentialLamports)}</b>
+				<div class="{cardClass} border-white/[0.07] px-5 py-[18px]">
+					<div class="text-[8px] tracking-[0.22em] text-muted">TREASURY</div>
+					<div
+						class="mt-1 font-display text-[clamp(24px,4vw,36px)] font-bold text-[#f3f8ff] tabular-nums"
+					>
+						{formatSol(treasury.balanceLamports ?? 0)} SOL
+					</div>
+					<div class="mt-[3px] font-mono text-[9px] [overflow-wrap:anywhere] text-muted">
+						{treasury.address ?? 'NOT CONFIGURED'}
+					</div>
+					<div class="mt-3.5 grid grid-cols-4 gap-2 max-[900px]:grid-cols-2">
+						<div class="flex flex-col gap-[3px]">
+							<span class="text-[7.5px] tracking-[0.14em] text-muted">LIABILITIES</span>
+							<b class="font-display text-xs font-semibold text-[#dfe4ff] tabular-nums"
+								>{formatSol(treasury.liabilitiesLamports)}</b
+							>
 						</div>
-						<div><span>BUFFER</span><b>{formatSol(treasury.bufferLamports)}</b></div>
-						<div>
-							<span>SURPLUS</span>
-							<b class={netClass(treasury.surplusLamports ?? 0)}>
+						<div class="flex flex-col gap-[3px]">
+							<span class="text-[7.5px] tracking-[0.14em] text-muted">PENDING PAYOUTS</span>
+							<b class="font-display text-xs font-semibold text-[#dfe4ff] tabular-nums"
+								>{formatSol(treasury.pendingPotentialLamports)}</b
+							>
+						</div>
+						<div class="flex flex-col gap-[3px]">
+							<span class="text-[7.5px] tracking-[0.14em] text-muted">BUFFER</span>
+							<b class="font-display text-xs font-semibold text-[#dfe4ff] tabular-nums"
+								>{formatSol(treasury.bufferLamports)}</b
+							>
+						</div>
+						<div class="flex flex-col gap-[3px]">
+							<span class="text-[7.5px] tracking-[0.14em] text-muted">SURPLUS</span>
+							<b
+								class="font-display text-xs font-semibold tabular-nums {netClass(
+									treasury.surplusLamports ?? 0
+								)}"
+							>
 								{treasury.surplusLamports === null ? '—' : formatSol(treasury.surplusLamports)}
 							</b>
 						</div>
 					</div>
-					<div class="key-row">
+					<div
+						class="mt-3 flex justify-between border-t border-white/[0.06] pt-2.5 text-[8px] tracking-[0.14em] text-muted"
+					>
 						<span>Signing key</span>
 						<b
 							class={treasury.keyConfigured
 								? treasury.keyMatchesAddress === false
-									? 'negative'
-									: 'positive'
-								: 'negative'}
+									? 'text-hot'
+									: 'text-neon'
+								: 'text-hot'}
 						>
 							{treasury.keyConfigured
 								? treasury.keyMatchesAddress === false
@@ -186,145 +257,187 @@
 			</section>
 
 			{#if data.configWarnings.length}
-				<div class="banner">
+				<div
+					class="mt-3.5 rounded-[10px] border border-warn/20 bg-warn/[0.04] px-[13px] py-2.5 text-[9px] leading-[1.7] text-[#e7c79c]"
+				>
 					{#each data.configWarnings as warning (warning)}
 						<div>{warning}</div>
 					{/each}
 				</div>
 			{/if}
 
-			<section class="stats">
-				<div class="stat">
-					<span>PLAYERS</span>
-					<b>{totals.users}</b>
+			<section class="mt-3.5 grid grid-cols-4 gap-2.5 max-[900px]:grid-cols-2">
+				<div class="{cardClass} flex flex-col gap-1 border-white/[0.07] p-3.5">
+					<span class="text-[7.5px] tracking-[0.2em] text-muted">PLAYERS</span>
+					<b class="font-display text-[19px] font-semibold text-[#eef1ff] tabular-nums"
+						>{totals.users}</b
+					>
 				</div>
-				<div class="stat">
-					<span>ROUNDS</span>
-					<b>{totals.games}</b>
-					<i>{totals.pendingGames} pending</i>
+				<div class="{cardClass} flex flex-col gap-1 border-white/[0.07] p-3.5">
+					<span class="text-[7.5px] tracking-[0.2em] text-muted">ROUNDS</span>
+					<b class="font-display text-[19px] font-semibold text-[#eef1ff] tabular-nums"
+						>{totals.games}</b
+					>
+					<i class="text-[8px] text-muted not-italic">{totals.pendingGames} pending</i>
 				</div>
-				<div class="stat">
-					<span>WAGERED</span>
-					<b>{formatSol(totals.totalStakeLamports)}</b>
+				<div class="{cardClass} flex flex-col gap-1 border-white/[0.07] p-3.5">
+					<span class="text-[7.5px] tracking-[0.2em] text-muted">WAGERED</span>
+					<b class="font-display text-[19px] font-semibold text-[#eef1ff] tabular-nums"
+						>{formatSol(totals.totalStakeLamports)}</b
+					>
 				</div>
-				<div class="stat">
-					<span>FEES</span>
-					<b>{formatSol(totals.totalFeeLamports)}</b>
+				<div class="{cardClass} flex flex-col gap-1 border-white/[0.07] p-3.5">
+					<span class="text-[7.5px] tracking-[0.2em] text-muted">FEES</span>
+					<b class="font-display text-[19px] font-semibold text-[#eef1ff] tabular-nums"
+						>{formatSol(totals.totalFeeLamports)}</b
+					>
 				</div>
-				<div class="stat">
-					<span>PAYOUTS</span>
-					<b>{formatSol(totals.totalPayoutLamports)}</b>
+				<div class="{cardClass} flex flex-col gap-1 border-white/[0.07] p-3.5">
+					<span class="text-[7.5px] tracking-[0.2em] text-muted">PAYOUTS</span>
+					<b class="font-display text-[19px] font-semibold text-[#eef1ff] tabular-nums"
+						>{formatSol(totals.totalPayoutLamports)}</b
+					>
 				</div>
-				<div class="stat">
-					<span>HOUSE NET</span>
-					<b class={netClass(houseNet)}>{formatSol(houseNet)}</b>
-					<i>settled rounds</i>
+				<div class="{cardClass} flex flex-col gap-1 border-white/[0.07] p-3.5">
+					<span class="text-[7.5px] tracking-[0.2em] text-muted">HOUSE NET</span>
+					<b class="font-display text-[19px] font-semibold tabular-nums {netClass(houseNet)}"
+						>{formatSol(houseNet)}</b
+					>
+					<i class="text-[8px] text-muted not-italic">settled rounds</i>
 				</div>
-				<div class="stat">
-					<span>DEPOSITS</span>
-					<b>{formatSol(totals.depositsLamports)}</b>
-					<i>{totals.depositsCount} tx</i>
+				<div class="{cardClass} flex flex-col gap-1 border-white/[0.07] p-3.5">
+					<span class="text-[7.5px] tracking-[0.2em] text-muted">DEPOSITS</span>
+					<b class="font-display text-[19px] font-semibold text-[#eef1ff] tabular-nums"
+						>{formatSol(totals.depositsLamports)}</b
+					>
+					<i class="text-[8px] text-muted not-italic">{totals.depositsCount} tx</i>
 				</div>
-				<div class="stat">
-					<span>WITHDRAWALS</span>
-					<b>{totals.withdrawalsCount}</b>
-					<i>{totals.pendingWithdrawals} pending</i>
+				<div class="{cardClass} flex flex-col gap-1 border-white/[0.07] p-3.5">
+					<span class="text-[7.5px] tracking-[0.2em] text-muted">WITHDRAWALS</span>
+					<b class="font-display text-[19px] font-semibold text-[#eef1ff] tabular-nums"
+						>{totals.withdrawalsCount}</b
+					>
+					<i class="text-[8px] text-muted not-italic">{totals.pendingWithdrawals} pending</i>
 				</div>
 			</section>
 
-			<section class="table-card">
-				<div class="table-head">
-					<h2>RECENT ROUNDS</h2>
-					<span
+			<section class="{cardClass} mt-3.5 overflow-hidden border-white/[0.07]">
+				<div
+					class="flex items-baseline justify-between gap-2.5 border-b border-white/[0.06] px-[15px] py-[13px]"
+				>
+					<h2 class="m-0 font-display text-[10px] font-bold tracking-[0.2em] text-[#dfe3ff]">
+						RECENT ROUNDS
+					</h2>
+					<span class="text-[8px] text-muted"
 						>{data.durationSeconds}s · {formatSol(data.stakeLamports)} SOL · {(
 							data.feeBps / 100
 						).toFixed(2)}% fee</span
 					>
 				</div>
-				<div class="scroll">
-					<table>
+				<div class="overflow-x-auto">
+					<table class={tableClass}>
 						<thead>
 							<tr>
-								<th>TIME</th>
-								<th>WALLET</th>
-								<th>SIDE</th>
-								<th>START</th>
-								<th>END</th>
-								<th>STAKE</th>
-								<th>RESULT</th>
-								<th>PAYOUT</th>
+								<th class={headCellClass}>TIME</th>
+								<th class={headCellClass}>WALLET</th>
+								<th class={headCellClass}>SIDE</th>
+								<th class={headCellClass}>START</th>
+								<th class={headCellClass}>END</th>
+								<th class={headCellClass}>STAKE</th>
+								<th class={headCellClass}>RESULT</th>
+								<th class={headCellClass}>PAYOUT</th>
 							</tr>
 						</thead>
-						<tbody>
+						<tbody class="text-[#b9bed9] [&>tr:last-child>td]:border-b-0">
 							{#each data.snapshot?.recentGames ?? [] as row (row.id)}
 								<tr>
-									<td class="mono">{formatUtcTime(row.created_at)}</td>
-									<td class="mono">{shortWallet(row.wallet)}</td>
-									<td
-										class:positive={row.direction === 'up'}
-										class:negative={row.direction === 'down'}
-									>
+									<td class="{cellClass} {monoClass}">{formatUtcTime(row.created_at)}</td>
+									<td class="{cellClass} {monoClass}">{shortWallet(row.wallet)}</td>
+									<td class="{cellClass} {row.direction === 'up' ? 'text-neon' : 'text-hot'}">
 										{row.direction.toUpperCase()}
 									</td>
-									<td class="mono">{row.start_price?.toFixed(2) ?? '—'}</td>
-									<td class="mono">{row.end_price?.toFixed(2) ?? '—'}</td>
-									<td class="mono">{formatSol(row.stake_lamports)}</td>
-									<td class={statusClass(row.status)}>{row.status.toUpperCase()}</td>
-									<td class="mono">{formatSol(row.payout_lamports)}</td>
+									<td class="{cellClass} {monoClass}">{row.start_price?.toFixed(2) ?? '—'}</td>
+									<td class="{cellClass} {monoClass}">{row.end_price?.toFixed(2) ?? '—'}</td>
+									<td class="{cellClass} {monoClass}">{formatSol(row.stake_lamports)}</td>
+									<td class="{cellClass} {statusClass(row.status)}">{row.status.toUpperCase()}</td>
+									<td class="{cellClass} {monoClass}">{formatSol(row.payout_lamports)}</td>
 								</tr>
 							{:else}
-								<tr><td colspan="8" class="empty">No rounds yet</td></tr>
+								<tr><td colspan="8" class="p-5 text-center text-muted">No rounds yet</td></tr>
 							{/each}
 						</tbody>
 					</table>
 				</div>
 			</section>
 
-			<div class="split">
-				<section class="table-card">
-					<div class="table-head"><h2>DEPOSITS</h2></div>
-					<div class="scroll">
-						<table>
-							<thead><tr><th>TIME</th><th>WALLET</th><th>AMOUNT</th><th>SIGNATURE</th></tr></thead>
-							<tbody>
+			<div class="grid grid-cols-2 gap-3.5 max-[900px]:grid-cols-1">
+				<section class="{cardClass} mt-3.5 min-w-0 overflow-hidden border-white/[0.07]">
+					<div class="border-b border-white/[0.06] px-[15px] py-[13px]">
+						<h2 class="m-0 font-display text-[10px] font-bold tracking-[0.2em] text-[#dfe3ff]">
+							DEPOSITS
+						</h2>
+					</div>
+					<div class="overflow-x-auto">
+						<table class={tableClass}>
+							<thead>
+								<tr>
+									<th class={headCellClass}>TIME</th>
+									<th class={headCellClass}>WALLET</th>
+									<th class={headCellClass}>AMOUNT</th>
+									<th class={headCellClass}>SIGNATURE</th>
+								</tr>
+							</thead>
+							<tbody class="text-[#b9bed9] [&>tr:last-child>td]:border-b-0">
 								{#each data.snapshot?.recentDeposits ?? [] as row (row.signature)}
 									<tr>
-										<td class="mono">{formatUtcTime(row.created_at)}</td>
-										<td class="mono">{shortWallet(row.wallet)}</td>
-										<td class="mono positive">{formatSol(row.lamports)}</td>
-										<td class="mono">{shortWallet(row.signature, 5, 5)}</td>
+										<td class="{cellClass} {monoClass}">{formatUtcTime(row.created_at)}</td>
+										<td class="{cellClass} {monoClass}">{shortWallet(row.wallet)}</td>
+										<td class="{cellClass} {monoClass} text-neon">{formatSol(row.lamports)}</td>
+										<td class="{cellClass} {monoClass}">{shortWallet(row.signature, 5, 5)}</td>
 									</tr>
 								{:else}
-									<tr><td colspan="4" class="empty">No deposits yet</td></tr>
+									<tr><td colspan="4" class="p-5 text-center text-muted">No deposits yet</td></tr>
 								{/each}
 							</tbody>
 						</table>
 					</div>
 				</section>
 
-				<section class="table-card">
-					<div class="table-head"><h2>WITHDRAWALS</h2></div>
-					<div class="scroll">
-						<table>
-							<thead><tr><th>TIME</th><th>WALLET</th><th>AMOUNT</th><th>STATUS</th></tr></thead>
-							<tbody>
+				<section class="{cardClass} mt-3.5 min-w-0 overflow-hidden border-white/[0.07]">
+					<div class="border-b border-white/[0.06] px-[15px] py-[13px]">
+						<h2 class="m-0 font-display text-[10px] font-bold tracking-[0.2em] text-[#dfe3ff]">
+							WITHDRAWALS
+						</h2>
+					</div>
+					<div class="overflow-x-auto">
+						<table class={tableClass}>
+							<thead>
+								<tr>
+									<th class={headCellClass}>TIME</th>
+									<th class={headCellClass}>WALLET</th>
+									<th class={headCellClass}>AMOUNT</th>
+									<th class={headCellClass}>STATUS</th>
+								</tr>
+							</thead>
+							<tbody class="text-[#b9bed9] [&>tr:last-child>td]:border-b-0">
 								{#each data.snapshot?.recentWithdrawals ?? [] as row (row.id)}
 									<tr>
-										<td class="mono">{formatUtcTime(row.created_at)}</td>
-										<td class="mono">{shortWallet(row.wallet)}</td>
-										<td class="mono">{formatSol(row.lamports)}</td>
+										<td class="{cellClass} {monoClass}">{formatUtcTime(row.created_at)}</td>
+										<td class="{cellClass} {monoClass}">{shortWallet(row.wallet)}</td>
+										<td class="{cellClass} {monoClass}">{formatSol(row.lamports)}</td>
 										<td
-											class={row.status === 'confirmed'
-												? 'positive'
+											class="{cellClass} {row.status === 'confirmed'
+												? 'text-neon'
 												: row.status === 'failed'
-													? 'negative'
-													: 'pending'}
+													? 'text-hot'
+													: 'text-warn'}"
 										>
 											{row.status.toUpperCase()}
 										</td>
 									</tr>
 								{:else}
-									<tr><td colspan="4" class="empty">No withdrawals yet</td></tr>
+									<tr><td colspan="4" class="p-5 text-center text-muted">No withdrawals yet</td></tr
+									>
 								{/each}
 							</tbody>
 						</table>
@@ -338,408 +451,3 @@
 		<LoginModal {auth} onAuthenticated={refresh} />
 	{/if}
 </main>
-
-<style>
-	.admin {
-		position: fixed;
-		inset: 0;
-		overflow-y: auto;
-		background:
-			radial-gradient(ellipse at 75% -10%, rgba(164, 92, 255, 0.13), transparent 55%), #05030c;
-	}
-	.bar {
-		position: sticky;
-		top: 0;
-		z-index: 10;
-		display: flex;
-		align-items: center;
-		gap: 12px;
-		padding: calc(14px + env(safe-area-inset-top, 0px)) 20px 14px;
-		border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-		background: rgba(5, 3, 12, 0.9);
-		backdrop-filter: blur(12px);
-	}
-	.brand-link {
-		text-decoration: none;
-	}
-	.admin-tag {
-		font-family: var(--font-display);
-		font-size: 8px;
-		font-weight: 700;
-		letter-spacing: 0.24em;
-		color: var(--ice);
-		border: 1px solid rgba(34, 232, 255, 0.28);
-		border-radius: 999px;
-		padding: 4px 7px;
-	}
-	.spacer {
-		flex: 1;
-	}
-	.network,
-	.wallet {
-		font-size: 8px;
-		letter-spacing: 0.16em;
-		color: var(--muted);
-	}
-	.ghost {
-		padding: 7px 10px;
-		border-radius: 7px;
-		border: 1px solid rgba(255, 255, 255, 0.1);
-		background: transparent;
-		color: var(--muted-strong);
-		font-size: 8px;
-		letter-spacing: 0.16em;
-		text-decoration: none;
-		cursor: pointer;
-	}
-	.ghost:hover {
-		border-color: rgba(34, 232, 255, 0.35);
-		color: #fff;
-	}
-	.content {
-		width: min(1240px, 100%);
-		margin: 0 auto;
-		padding: 28px 20px 60px;
-	}
-	.gate {
-		width: min(560px, 100%);
-		margin: 12vh auto 0;
-		padding: 32px;
-		border-radius: 18px;
-		border: 1px solid rgba(164, 92, 255, 0.22);
-		background: rgba(9, 6, 20, 0.85);
-		box-shadow:
-			0 30px 90px rgba(0, 0, 0, 0.6),
-			0 0 60px rgba(164, 92, 255, 0.07);
-		text-align: center;
-	}
-	.gate-kicker {
-		font-size: 8px;
-		letter-spacing: 0.32em;
-		color: var(--hot);
-		margin-bottom: 12px;
-	}
-	h1 {
-		margin: 0 0 10px;
-		font-family: var(--font-display);
-		font-size: clamp(20px, 4vw, 30px);
-		font-weight: 800;
-		letter-spacing: 0.08em;
-		color: #f2f4ff;
-	}
-	.gate p {
-		margin: 0 0 20px;
-		font-size: 11px;
-		line-height: 1.6;
-		color: var(--muted-strong);
-	}
-	.gate code {
-		color: var(--ice);
-	}
-	.primary {
-		display: inline-block;
-		padding: 11px 18px;
-		border-radius: 9px;
-		border: 1px solid rgba(61, 255, 192, 0.45);
-		background: rgba(61, 255, 192, 0.08);
-		color: var(--neon);
-		font-size: 9px;
-		font-weight: 700;
-		letter-spacing: 0.16em;
-		text-decoration: none;
-		cursor: pointer;
-	}
-	.ghost-primary {
-		border-color: rgba(255, 255, 255, 0.14);
-		background: transparent;
-		color: var(--muted-strong);
-	}
-	.gate-actions {
-		display: flex;
-		gap: 10px;
-		justify-content: center;
-	}
-	.warnings {
-		margin: 22px 0 0;
-		padding: 14px;
-		list-style: none;
-		border-radius: 10px;
-		border: 1px solid rgba(255, 179, 71, 0.2);
-		background: rgba(255, 179, 71, 0.04);
-		font-size: 9px;
-		line-height: 1.7;
-		color: #e7c79c;
-		text-align: left;
-	}
-	.overview {
-		display: grid;
-		grid-template-columns: 1fr 1.35fr;
-		gap: 14px;
-	}
-	.status-card,
-	.treasury-card,
-	.stat,
-	.table-card {
-		border: 1px solid rgba(255, 255, 255, 0.07);
-		background: rgba(10, 7, 22, 0.72);
-		border-radius: 14px;
-	}
-	.status-card {
-		padding: 20px;
-		display: flex;
-		flex-direction: column;
-		gap: 10px;
-		border-color: rgba(61, 255, 192, 0.22);
-	}
-	.status-card.offline {
-		border-color: rgba(255, 179, 71, 0.28);
-	}
-	.status-top {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		font-family: var(--font-display);
-		font-size: 11px;
-		font-weight: 700;
-		letter-spacing: 0.12em;
-		color: var(--neon);
-	}
-	.offline .status-top {
-		color: #ffb347;
-	}
-	.status-dot {
-		width: 7px;
-		height: 7px;
-		border-radius: 999px;
-		background: currentColor;
-		box-shadow: 0 0 12px currentColor;
-	}
-	.status-reason {
-		font-size: 10px;
-		color: var(--muted);
-		min-height: 16px;
-	}
-	.toggle {
-		align-self: flex-start;
-		margin-top: 6px;
-		padding: 9px 12px;
-		border-radius: 8px;
-		border: 1px solid rgba(255, 255, 255, 0.14);
-		background: rgba(255, 255, 255, 0.03);
-		color: var(--muted-strong);
-		font-size: 8px;
-		letter-spacing: 0.15em;
-		cursor: pointer;
-	}
-	.toggle:hover:not(:disabled) {
-		color: #fff;
-		border-color: rgba(255, 255, 255, 0.3);
-	}
-	.inline-error {
-		font-size: 9px;
-		color: var(--hot);
-	}
-	.treasury-card {
-		padding: 18px 20px;
-	}
-	.card-label {
-		font-size: 8px;
-		letter-spacing: 0.22em;
-		color: var(--muted);
-	}
-	.treasury-balance {
-		margin-top: 4px;
-		font-family: var(--font-display);
-		font-size: clamp(24px, 4vw, 36px);
-		font-weight: 700;
-		color: #f3f8ff;
-		font-variant-numeric: tabular-nums;
-	}
-	.treasury-address {
-		margin-top: 3px;
-		font-family: ui-monospace, monospace;
-		font-size: 9px;
-		color: var(--muted);
-		overflow-wrap: anywhere;
-	}
-	.treasury-grid {
-		display: grid;
-		grid-template-columns: repeat(4, 1fr);
-		gap: 8px;
-		margin-top: 14px;
-	}
-	.treasury-grid div {
-		display: flex;
-		flex-direction: column;
-		gap: 3px;
-	}
-	.treasury-grid span {
-		font-size: 7.5px;
-		letter-spacing: 0.14em;
-		color: var(--muted);
-	}
-	.treasury-grid b {
-		font-family: var(--font-display);
-		font-size: 12px;
-		font-weight: 600;
-		color: #dfe4ff;
-		font-variant-numeric: tabular-nums;
-	}
-	.key-row {
-		margin-top: 12px;
-		padding-top: 10px;
-		border-top: 1px solid rgba(255, 255, 255, 0.06);
-		display: flex;
-		justify-content: space-between;
-		font-size: 8px;
-		letter-spacing: 0.14em;
-		color: var(--muted);
-	}
-	.banner {
-		margin-top: 14px;
-		padding: 10px 13px;
-		border-radius: 10px;
-		border: 1px solid rgba(255, 179, 71, 0.2);
-		background: rgba(255, 179, 71, 0.04);
-		font-size: 9px;
-		line-height: 1.7;
-		color: #e7c79c;
-	}
-	.stats {
-		margin-top: 14px;
-		display: grid;
-		grid-template-columns: repeat(4, 1fr);
-		gap: 10px;
-	}
-	.stat {
-		padding: 14px 15px;
-		display: flex;
-		flex-direction: column;
-		gap: 4px;
-	}
-	.stat span {
-		font-size: 7.5px;
-		letter-spacing: 0.2em;
-		color: var(--muted);
-	}
-	.stat b {
-		font-family: var(--font-display);
-		font-size: 19px;
-		font-weight: 600;
-		color: #eef1ff;
-		font-variant-numeric: tabular-nums;
-	}
-	.stat i {
-		font-style: normal;
-		font-size: 8px;
-		color: var(--muted);
-	}
-	.table-card {
-		margin-top: 14px;
-		overflow: hidden;
-	}
-	.table-head {
-		display: flex;
-		align-items: baseline;
-		justify-content: space-between;
-		gap: 10px;
-		padding: 13px 15px;
-		border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-	}
-	.table-head h2 {
-		margin: 0;
-		font-family: var(--font-display);
-		font-size: 10px;
-		font-weight: 700;
-		letter-spacing: 0.2em;
-		color: #dfe3ff;
-	}
-	.table-head span {
-		font-size: 8px;
-		color: var(--muted);
-	}
-	.scroll {
-		overflow-x: auto;
-	}
-	table {
-		width: 100%;
-		border-collapse: collapse;
-		font-size: 9px;
-		white-space: nowrap;
-	}
-	th {
-		padding: 9px 12px;
-		text-align: left;
-		font-size: 7px;
-		font-weight: 500;
-		letter-spacing: 0.16em;
-		color: var(--muted);
-		border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-	}
-	td {
-		padding: 8px 12px;
-		color: #b9bed9;
-		border-bottom: 1px solid rgba(255, 255, 255, 0.035);
-	}
-	tr:last-child td {
-		border-bottom: 0;
-	}
-	.mono {
-		font-family: ui-monospace, monospace;
-		font-size: 8.5px;
-	}
-	.positive {
-		color: var(--neon) !important;
-	}
-	.negative {
-		color: var(--hot) !important;
-	}
-	.pending {
-		color: #ffb347 !important;
-	}
-	.muted {
-		color: var(--muted) !important;
-	}
-	.empty {
-		padding: 20px;
-		text-align: center;
-		color: var(--muted);
-	}
-	.split {
-		display: grid;
-		grid-template-columns: 1fr 1fr;
-		gap: 14px;
-	}
-	.split .table-card {
-		min-width: 0;
-	}
-	@media (max-width: 900px) {
-		.overview,
-		.split {
-			grid-template-columns: 1fr;
-		}
-		.stats {
-			grid-template-columns: repeat(2, 1fr);
-		}
-		.treasury-grid {
-			grid-template-columns: repeat(2, 1fr);
-		}
-	}
-	@media (max-width: 640px) {
-		.bar {
-			padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 10px;
-			gap: 8px;
-		}
-		.network,
-		.wallet {
-			display: none;
-		}
-		.content {
-			padding: 18px 12px 50px;
-		}
-		.gate {
-			padding: 22px;
-			margin-top: 8vh;
-		}
-	}
-</style>

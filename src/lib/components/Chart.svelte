@@ -142,32 +142,12 @@
 	});
 </script>
 
-<div class="chart-wrap" aria-hidden="true">
-	<div class="grid-glow"></div>
-	<div class="host" bind:this={host}></div>
+<div
+	class="pointer-events-auto absolute inset-x-0 top-[calc(52px_+_env(safe-area-inset-top,0px))] bottom-[92px] z-[5] max-[700px]:top-[calc(46px_+_env(safe-area-inset-top,0px))] max-[700px]:bottom-[172px]"
+	aria-hidden="true"
+>
+	<div
+		class="pointer-events-none absolute inset-[10%_8%] bg-[radial-gradient(ellipse_at_50%_55%,rgba(34,232,255,0.045),transparent_62%)] blur-[20px]"
+	></div>
+	<div class="absolute inset-0" bind:this={host}></div>
 </div>
-
-<style>
-	.chart-wrap {
-		position: absolute;
-		inset: calc(52px + env(safe-area-inset-top, 0px)) 0 92px 0;
-		z-index: 5;
-		pointer-events: auto;
-	}
-	.host {
-		position: absolute;
-		inset: 0;
-	}
-	.grid-glow {
-		position: absolute;
-		inset: 10% 8%;
-		background: radial-gradient(ellipse at 50% 55%, rgba(34, 232, 255, 0.045), transparent 62%);
-		filter: blur(20px);
-		pointer-events: none;
-	}
-	@media (max-width: 700px) {
-		.chart-wrap {
-			inset: calc(46px + env(safe-area-inset-top, 0px)) 0 172px 0;
-		}
-	}
-</style>

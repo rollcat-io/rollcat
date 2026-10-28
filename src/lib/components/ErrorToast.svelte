@@ -7,12 +7,15 @@
 </script>
 
 {#if message}
-	<div class="toast" role="alert">
-		<span class="text">{message}</span>
+	<div
+		class="absolute top-[calc(146px_+_env(safe-area-inset-top,0px))] left-1/2 z-40 flex max-w-[min(92vw,480px)] -translate-x-1/2 animate-toast-in items-center gap-2.5 rounded-[10px] border border-warn/35 bg-[#0e0816]/[0.94] py-[9px] pr-2.5 pl-3.5 shadow-[0_12px_40px_rgba(0,0,0,0.55),0_0_30px_rgba(255,179,71,0.07)] max-[760px]:top-[calc(190px_+_env(safe-area-inset-top,0px))]"
+		role="alert"
+	>
+		<span class="text-[10px] leading-[1.4] tracking-[0.08em] text-[#f2e9dc]">{message}</span>
 		{#if showDeposit}
 			<button
 				type="button"
-				class="action"
+				class="flex-none cursor-pointer rounded-md border border-neon/40 bg-neon/10 px-[9px] py-1.5 text-[8px] tracking-[0.14em] text-neon"
 				onclick={() => {
 					game.error = null;
 					game.openDeposit();
@@ -21,73 +24,11 @@
 				DEPOSIT
 			</button>
 		{/if}
-		<button type="button" class="close" aria-label="Dismiss" onclick={() => (game.error = null)}
-			>×</button
+		<button
+			type="button"
+			class="size-6 flex-none cursor-pointer rounded-full border-0 bg-transparent text-base leading-none text-muted hover:text-white"
+			aria-label="Dismiss"
+			onclick={() => (game.error = null)}>×</button
 		>
 	</div>
 {/if}
-
-<style>
-	.toast {
-		position: absolute;
-		top: calc(146px + env(safe-area-inset-top, 0px));
-		left: 50%;
-		transform: translateX(-50%);
-		z-index: 40;
-		display: flex;
-		align-items: center;
-		gap: 10px;
-		max-width: min(92vw, 480px);
-		padding: 9px 10px 9px 14px;
-		border-radius: 10px;
-		border: 1px solid rgba(255, 179, 71, 0.35);
-		background: rgba(14, 8, 22, 0.94);
-		box-shadow:
-			0 12px 40px rgba(0, 0, 0, 0.55),
-			0 0 30px rgba(255, 179, 71, 0.07);
-		animation: toast-in 0.2s ease-out;
-	}
-	.text {
-		font-size: 10px;
-		letter-spacing: 0.08em;
-		line-height: 1.4;
-		color: #f2e9dc;
-	}
-	.action {
-		flex: none;
-		padding: 6px 9px;
-		border-radius: 6px;
-		border: 1px solid rgba(61, 255, 192, 0.4);
-		background: rgba(61, 255, 192, 0.08);
-		color: var(--neon);
-		font-size: 8px;
-		letter-spacing: 0.14em;
-		cursor: pointer;
-	}
-	.close {
-		flex: none;
-		width: 24px;
-		height: 24px;
-		border: 0;
-		border-radius: 999px;
-		background: transparent;
-		color: var(--muted);
-		font-size: 16px;
-		line-height: 1;
-		cursor: pointer;
-	}
-	.close:hover {
-		color: #fff;
-	}
-	@keyframes toast-in {
-		from {
-			opacity: 0;
-			transform: translate(-50%, -6px);
-		}
-	}
-	@media (max-width: 760px) {
-		.toast {
-			top: calc(190px + env(safe-area-inset-top, 0px));
-		}
-	}
-</style>

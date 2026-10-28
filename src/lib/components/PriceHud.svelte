@@ -21,131 +21,48 @@
 	const sourceLabel = $derived(
 		source === 'ws' ? 'LIVE' : source === 'poll' ? 'FEED' : source === 'offline' ? 'STALE' : 'SYNC'
 	);
+
+	const priceTone = $derived(
+		state === 'up'
+			? 'text-[#cafff1] [text-shadow:0_0_28px_rgba(61,255,192,0.3)]'
+			: state === 'down'
+				? 'text-[#ffd2e6] [text-shadow:0_0_28px_rgba(255,46,136,0.28)]'
+				: 'text-[#f4f7ff] [text-shadow:0_0_26px_rgba(34,232,255,0.18)]'
+	);
+	const dotTone = $derived(
+		source === 'ws' || source === 'poll'
+			? 'bg-neon shadow-[0_0_8px_var(--color-neon)] motion-safe:animate-pulse-dot'
+			: source === 'offline'
+				? 'bg-warn shadow-[0_0_8px_var(--color-warn)]'
+				: 'bg-muted'
+	);
+	const deltaTone = $derived(
+		state === 'up' ? 'text-neon' : state === 'down' ? 'text-hot' : 'text-muted-strong'
+	);
 </script>
 
-<div class="hud">
-	<div class="label">
-		<span
-			class="dot"
-			class:ok={source === 'ws' || source === 'poll'}
-			class:warn={source === 'offline'}
-		></span>
+<div
+	class="pointer-events-none absolute top-[calc(70px_+_env(safe-area-inset-top,0px))] left-1/2 z-20 flex -translate-x-1/2 flex-col items-center gap-0.5 text-center max-sm:top-[calc(58px_+_env(safe-area-inset-top,0px))]"
+>
+	<div
+		class="flex items-center gap-2 font-display text-sm font-semibold tracking-[0.28em] text-muted-strong [text-shadow:0_0_10px_rgba(174,179,208,0.35)] max-sm:text-[13px] max-sm:tracking-[0.24em]"
+	>
+		<span class="size-1.5 rounded-full {dotTone}"></span>
 		SOL / USD
 	</div>
-	<div class="price-row">
-		<span class="price" class:up={state === 'up'} class:down={state === 'down'}>
+	<div class="flex items-baseline gap-2">
+		<span
+			class="font-display text-[clamp(26px,4.4vw,44px)] leading-none font-bold tracking-[0.01em] tabular-nums transition-[color,text-shadow] duration-[250ms] {priceTone}"
+		>
 			{formatPrice(price)}
 		</span>
 	</div>
-	<div class="meta">
+	<div class="flex items-center gap-2 tracking-[0.18em] text-muted">
 		{#if delta !== null}
-			<span class="delta" class:up={state === 'up'} class:down={state === 'down'}>
+			<span class="text-[15px] font-semibold tabular-nums {deltaTone}">
 				{state === 'up' ? '+' : ''}{delta.toFixed(3)}%
 			</span>
 		{/if}
-		<span class="source">{sourceLabel}</span>
+		<span class="text-[10px] tracking-[0.24em] opacity-65">{sourceLabel}</span>
 	</div>
 </div>
-
-<style>
-	.hud {
-		position: absolute;
-		top: calc(70px + env(safe-area-inset-top, 0px));
-		left: 50%;
-		transform: translateX(-50%);
-		z-index: 20;
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		gap: 2px;
-		pointer-events: none;
-		text-align: center;
-	}
-	.label {
-		display: flex;
-		align-items: center;
-		gap: 6px;
-		font-family: var(--font-display);
-		font-size: 9px;
-		letter-spacing: 0.32em;
-		color: var(--muted);
-	}
-	.dot {
-		width: 5px;
-		height: 5px;
-		border-radius: 999px;
-		background: var(--muted);
-	}
-	.dot.ok {
-		background: var(--neon);
-		box-shadow: 0 0 8px var(--neon);
-		animation: pulse 2s ease-in-out infinite;
-	}
-	.dot.warn {
-		background: #ffb347;
-		box-shadow: 0 0 8px #ffb347;
-	}
-	@keyframes pulse {
-		50% {
-			opacity: 0.45;
-		}
-	}
-	.price-row {
-		display: flex;
-		align-items: baseline;
-		gap: 8px;
-	}
-	.price {
-		font-family: var(--font-display);
-		font-variant-numeric: tabular-nums;
-		font-size: clamp(26px, 4.4vw, 44px);
-		font-weight: 700;
-		letter-spacing: 0.01em;
-		line-height: 1;
-		color: #f4f7ff;
-		text-shadow: 0 0 26px rgba(34, 232, 255, 0.18);
-		transition:
-			color 0.25s,
-			text-shadow 0.25s;
-	}
-	.price.up {
-		color: #cafff1;
-		text-shadow: 0 0 28px rgba(61, 255, 192, 0.3);
-	}
-	.price.down {
-		color: #ffd2e6;
-		text-shadow: 0 0 28px rgba(255, 46, 136, 0.28);
-	}
-	.meta {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		font-size: 9px;
-		letter-spacing: 0.18em;
-		color: var(--muted);
-	}
-	.delta {
-		color: var(--muted-strong);
-		font-variant-numeric: tabular-nums;
-	}
-	.delta.up {
-		color: var(--neon);
-	}
-	.delta.down {
-		color: var(--hot);
-	}
-	.source {
-		font-size: 8px;
-		letter-spacing: 0.24em;
-		opacity: 0.65;
-	}
-	@media (max-width: 640px) {
-		.hud {
-			top: calc(58px + env(safe-area-inset-top, 0px));
-		}
-		.label {
-			font-size: 8px;
-			letter-spacing: 0.28em;
-		}
-	}
-</style>

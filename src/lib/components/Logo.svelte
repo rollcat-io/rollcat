@@ -2,8 +2,14 @@
 	let { compact = false }: { compact?: boolean } = $props();
 </script>
 
-<span class="brand" class:compact>
-	<svg class="mark" viewBox="0 0 512 512" aria-hidden="true">
+<span class="inline-flex items-center gap-2.5 select-none {compact ? 'compact' : ''}">
+	<svg
+		class="mark shrink-0 drop-shadow-[0_0_12px_rgba(34,232,255,0.38)] {compact
+			? 'size-[30px]'
+			: 'size-[34px] max-[520px]:size-7'}"
+		viewBox="0 0 512 512"
+		aria-hidden="true"
+	>
 		<defs>
 			<linearGradient id="logo-neon" x1="0" y1="1" x2="1" y2="0">
 				<stop offset="0" stop-color="#ff2e88" />
@@ -40,55 +46,9 @@
 		/>
 	</svg>
 	{#if !compact}
-		<span class="wordmark"><span>UP</span>UP<b>GO</b></span>
+		<span
+			class="font-display text-[19px] leading-none font-extrabold tracking-[0.16em] text-[#f2f4ff] [text-shadow:0_0_18px_rgba(34,232,255,0.2)] max-[520px]:text-base max-[520px]:tracking-[0.12em] max-[380px]:hidden"
+			><span class="text-neon">UP</span>UP<b class="font-extrabold text-hot">GO</b></span
+		>
 	{/if}
 </span>
-
-<style>
-	.brand {
-		display: inline-flex;
-		align-items: center;
-		gap: 10px;
-		user-select: none;
-	}
-	.mark {
-		width: 34px;
-		height: 34px;
-		filter: drop-shadow(0 0 12px rgba(34, 232, 255, 0.38));
-	}
-	.wordmark {
-		font-family: var(--font-display);
-		font-weight: 800;
-		font-size: 19px;
-		letter-spacing: 0.16em;
-		line-height: 1;
-		color: #f2f4ff;
-		text-shadow: 0 0 18px rgba(34, 232, 255, 0.2);
-	}
-	.wordmark span {
-		color: var(--neon);
-	}
-	.wordmark b {
-		color: var(--hot);
-		font-weight: 800;
-	}
-	.compact .mark {
-		width: 30px;
-		height: 30px;
-	}
-	@media (max-width: 520px) {
-		.wordmark {
-			font-size: 16px;
-			letter-spacing: 0.12em;
-		}
-		.mark {
-			width: 28px;
-			height: 28px;
-		}
-	}
-	@media (max-width: 380px) {
-		.wordmark {
-			display: none;
-		}
-	}
-</style>

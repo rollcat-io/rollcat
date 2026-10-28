@@ -28,141 +28,71 @@
 </script>
 
 <Modal title="CONNECT WALLET" onclose={() => auth.closeModal()}>
-	<div class="wallets">
+	<div class="flex flex-col gap-2">
 		{#if !auth.adaptersReady}
-			<div class="loading">LOOKING FOR WALLETS…</div>
+			<div class="px-2.5 py-[26px] text-center text-[9px] tracking-[0.2em] text-muted">
+				LOOKING FOR WALLETS…
+			</div>
 		{:else}
 			{#each auth.available as wallet (wallet.name)}
 				{#if wallet.readyState === 'NotDetected'}
-					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-					<a class="wallet missing" href={wallet.url} target="_blank" rel="noreferrer">
-						<img src={wallet.icon} alt="" />
-						<span class="info">
-							<span class="name">{wallet.name}</span>
-							<span class="state">{statusLabel(wallet.readyState)}</span>
+					<!-- eslint-disable svelte/no-navigation-without-resolve -->
+					<a
+						class="flex w-full cursor-pointer items-center gap-3 rounded-xl border border-white/[0.09] bg-white/[0.025] px-3 py-2.5 text-[#edf0ff] no-underline opacity-70 transition-[border-color,background,transform] hover:-translate-y-px hover:border-neon/[0.36] hover:bg-neon/5"
+						href={wallet.url}
+						target="_blank"
+						rel="noreferrer"
+					>
+						<img class="size-[30px] rounded-lg object-contain" src={wallet.icon} alt="" />
+						<span class="flex min-w-0 flex-1 flex-col gap-0.5 text-left">
+							<span class="font-display text-xs font-semibold tracking-[0.06em]">{wallet.name}</span
+							>
+							<span class="text-[8px] tracking-[0.2em] text-muted"
+								>{statusLabel(wallet.readyState)}</span
+							>
 						</span>
-						<span class="cta">GET</span>
+						<span class="text-[8px] font-bold tracking-[0.18em] text-ice">GET</span>
 					</a>
+					<!-- eslint-enable svelte/no-navigation-without-resolve -->
 				{:else}
 					<button
 						type="button"
-						class="wallet"
+						class="flex w-full cursor-pointer items-center gap-3 rounded-xl border border-white/[0.09] bg-white/[0.025] px-3 py-2.5 text-[#edf0ff] no-underline transition-[border-color,background,transform] hover:-translate-y-px hover:border-neon/[0.36] hover:bg-neon/5 disabled:pointer-events-none disabled:cursor-wait disabled:opacity-55"
 						onclick={() => connect(wallet.name)}
 						disabled={auth.connecting}
 					>
-						<img src={wallet.icon} alt="" />
-						<span class="info">
-							<span class="name">{wallet.name}</span>
-							<span class="state">{statusLabel(wallet.readyState)}</span>
+						<img class="size-[30px] rounded-lg object-contain" src={wallet.icon} alt="" />
+						<span class="flex min-w-0 flex-1 flex-col gap-0.5 text-left">
+							<span class="font-display text-xs font-semibold tracking-[0.06em]">{wallet.name}</span
+							>
+							<span class="text-[8px] tracking-[0.2em] text-muted"
+								>{statusLabel(wallet.readyState)}</span
+							>
 						</span>
-						<span class="cta">{auth.connecting ? '…' : 'CONNECT'}</span>
+						<span class="text-[8px] font-bold tracking-[0.18em] text-neon"
+							>{auth.connecting ? '…' : 'CONNECT'}</span
+						>
 					</button>
 				{/if}
 			{/each}
 			{#if auth.available.length === 0}
-				<div class="loading">NO SOLANA WALLET FOUND</div>
+				<div class="px-2.5 py-[26px] text-center text-[9px] tracking-[0.2em] text-muted">
+					NO SOLANA WALLET FOUND
+				</div>
 			{/if}
 		{/if}
 	</div>
 
 	{#if auth.error}
-		<div class="error" role="alert">{auth.error}</div>
+		<div
+			class="mt-3 rounded-[9px] border border-hot/30 bg-hot/10 px-[11px] py-[9px] text-[10px] leading-[1.4] text-[#ffd4e6]"
+			role="alert"
+		>
+			{auth.error}
+		</div>
 	{/if}
 
-	<p class="note">Sign a message to log in. No transaction, no fees.</p>
+	<p class="mt-4 text-center text-[8px] tracking-[0.16em] text-muted">
+		Sign a message to log in. No transaction, no fees.
+	</p>
 </Modal>
-
-<style>
-	.wallets {
-		display: flex;
-		flex-direction: column;
-		gap: 8px;
-	}
-	.wallet {
-		display: flex;
-		align-items: center;
-		gap: 12px;
-		width: 100%;
-		padding: 10px 12px;
-		border-radius: 12px;
-		border: 1px solid rgba(255, 255, 255, 0.09);
-		background: rgba(255, 255, 255, 0.025);
-		color: #edf0ff;
-		text-decoration: none;
-		cursor: pointer;
-		transition:
-			border-color 0.18s,
-			background 0.18s,
-			transform 0.18s;
-	}
-	.wallet:hover:not(:disabled) {
-		border-color: rgba(61, 255, 192, 0.36);
-		background: rgba(61, 255, 192, 0.05);
-		transform: translateY(-1px);
-	}
-	.wallet:disabled {
-		opacity: 0.55;
-		cursor: wait;
-	}
-	.wallet.missing {
-		opacity: 0.7;
-	}
-	.wallet img {
-		width: 30px;
-		height: 30px;
-		border-radius: 8px;
-		object-fit: contain;
-	}
-	.info {
-		display: flex;
-		flex-direction: column;
-		gap: 2px;
-		min-width: 0;
-		flex: 1;
-		text-align: left;
-	}
-	.name {
-		font-family: var(--font-display);
-		font-size: 12px;
-		font-weight: 600;
-		letter-spacing: 0.06em;
-	}
-	.state {
-		font-size: 8px;
-		letter-spacing: 0.2em;
-		color: var(--muted);
-	}
-	.cta {
-		font-size: 8px;
-		font-weight: 700;
-		letter-spacing: 0.18em;
-		color: var(--neon);
-	}
-	.missing .cta {
-		color: var(--ice);
-	}
-	.loading {
-		padding: 26px 10px;
-		text-align: center;
-		font-size: 9px;
-		letter-spacing: 0.2em;
-		color: var(--muted);
-	}
-	.error {
-		margin-top: 12px;
-		padding: 9px 11px;
-		border-radius: 9px;
-		border: 1px solid rgba(255, 46, 136, 0.3);
-		background: rgba(255, 46, 136, 0.07);
-		color: #ffd4e6;
-		font-size: 10px;
-		line-height: 1.4;
-	}
-	.note {
-		margin: 16px 0 0;
-		text-align: center;
-		font-size: 8px;
-		letter-spacing: 0.16em;
-		color: var(--muted);
-	}
-</style>

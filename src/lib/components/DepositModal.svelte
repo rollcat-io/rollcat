@@ -150,42 +150,66 @@
 
 <Modal title="DEPOSIT SOL" onclose={() => (game.depositOpen = false)} wide>
 	{#if !address}
-		<div class="unavailable">Deposits are not configured on this deployment.</div>
+		<div class="p-5 text-center text-[11px] text-muted">
+			Deposits are not configured on this deployment.
+		</div>
 	{:else}
-		<div class="layout">
-			<div class="qr-block">
-				<div class="qr">
+		<div class="grid grid-cols-[190px_1fr] gap-[18px] max-[560px]:grid-cols-1">
+			<div class="flex flex-col gap-2.5 max-[560px]:items-center">
+				<div
+					class="grid aspect-square place-items-center overflow-hidden rounded-xl border border-ice/[0.22] bg-[#06030f] p-2 max-[560px]:w-[170px]"
+				>
 					{#if qrDataUrl}
-						<img src={qrDataUrl} alt="Solana deposit QR code" />
+						<img class="size-full rounded-md" src={qrDataUrl} alt="Solana deposit QR code" />
 					{:else}
-						<div class="qr-placeholder"></div>
+						<div
+							class="size-full rounded-md bg-[repeating-linear-gradient(45deg,rgba(34,232,255,0.06)_0_8px,transparent_8px_16px)]"
+						></div>
 					{/if}
 				</div>
-				<label class="amount-label">
+				<label
+					class="flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.02] px-2.5 py-[7px] text-[8px] tracking-[0.18em] text-muted max-[560px]:w-[170px]"
+				>
 					<span>AMOUNT</span>
-					<input bind:value={amount} inputmode="decimal" autocomplete="off" />
-					<span class="unit">SOL</span>
+					<input
+						class="min-w-0 flex-1 border-0 bg-transparent text-right font-display text-sm text-[#f1f4ff] outline-none"
+						bind:value={amount}
+						inputmode="decimal"
+						autocomplete="off"
+					/>
+					<span class="text-[8px] text-muted">SOL</span>
 				</label>
 				{#if uri}
-					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-					<a class="open-wallet" href={uri}>OPEN IN WALLET</a>
+					<!-- eslint-disable svelte/no-navigation-without-resolve -->
+					<a
+						class="p-[5px] text-center text-[8px] tracking-[0.18em] text-ice no-underline"
+						href={uri}>OPEN IN WALLET</a
+					>
+					<!-- eslint-enable svelte/no-navigation-without-resolve -->
 				{/if}
 			</div>
 
-			<div class="details">
-				<div class="label">TREASURY ADDRESS</div>
-				<button type="button" class="address" onclick={copyAddress} title="Copy address">
-					<span>{address}</span>
-					<span class="copy">{copied ? 'COPIED' : 'COPY'}</span>
+			<div class="flex min-w-0 flex-col gap-[9px]">
+				<div class="text-[8px] tracking-[0.22em] text-muted">TREASURY ADDRESS</div>
+				<button
+					type="button"
+					class="flex w-full cursor-pointer items-center gap-2 rounded-lg border border-white/[0.09] bg-white/[0.025] px-2.5 py-[9px] text-left font-mono text-[10px] [overflow-wrap:anywhere] text-[#dfe4ff]"
+					onclick={copyAddress}
+					title="Copy address"
+				>
+					<span class="flex-1">{address}</span>
+					<span class="flex-none text-[8px] tracking-[0.14em] text-neon"
+						>{copied ? 'COPIED' : 'COPY'}</span
+					>
 				</button>
-				<p class="hint">
+				<p class="m-0 text-[9px] leading-[1.5] text-muted">
 					Scan the code or send SOL to this address from the wallet you logged in with.
 				</p>
 
 				{#if auth.getSigningAdapter()}
 					<button
 						type="button"
-						class="primary"
+						class="mt-auto cursor-pointer rounded-[9px] border border-neon/45 bg-neon/10 px-3 py-[11px] text-[9px] font-bold tracking-[0.16em] text-neon hover:enabled:bg-neon/15 disabled:cursor-wait disabled:opacity-45"
 						onclick={sendWithWallet}
 						disabled={busy || verifying}
 					>
@@ -195,247 +219,50 @@
 			</div>
 		</div>
 
-		<div class="divider"><span>ALREADY SENT?</span></div>
+		<div
+			class="mt-[18px] mb-2.5 flex items-center gap-2.5 text-[8px] tracking-[0.2em] text-muted before:h-px before:flex-1 before:bg-white/[0.07] before:content-[''] after:h-px after:flex-1 after:bg-white/[0.07] after:content-['']"
+		>
+			<span>ALREADY SENT?</span>
+		</div>
 
 		<form
-			class="verify-form"
+			class="flex gap-2"
 			onsubmit={(event) => {
 				event.preventDefault();
 				void verifyPasted();
 			}}
 		>
 			<input
+				class="min-w-0 flex-1 rounded-lg border border-white/10 bg-white/[0.02] p-2.5 font-mono text-[10px] text-[#edf0ff] outline-none focus:border-ice/40"
 				bind:value={pastedSignature}
 				placeholder="Paste transaction signature"
 				autocomplete="off"
 				spellcheck="false"
 			/>
-			<button type="submit" class="secondary" disabled={verifying || !pastedSignature.trim()}>
+			<button
+				type="submit"
+				class="cursor-pointer rounded-[9px] border border-violet/40 bg-violet/10 px-3 py-[11px] text-[9px] font-bold tracking-[0.16em] text-[#d9c8ff] disabled:cursor-wait disabled:opacity-45"
+				disabled={verifying || !pastedSignature.trim()}
+			>
 				{verifying ? 'CHECKING…' : 'VERIFY'}
 			</button>
 		</form>
 
 		{#if error}
-			<div class="error" role="alert">{error}</div>
+			<div
+				class="mt-3 rounded-lg border border-hot/30 bg-hot/10 px-2.5 py-[9px] text-[9.5px] leading-[1.45] text-[#ffd4e6]"
+				role="alert"
+			>
+				{error}
+			</div>
 		{/if}
 		{#if success}
-			<div class="success" role="status">{success}</div>
+			<div
+				class="mt-3 rounded-lg border border-neon/30 bg-neon/10 px-2.5 py-[9px] text-[9.5px] leading-[1.45] text-[#c9ffec]"
+				role="status"
+			>
+				{success}
+			</div>
 		{/if}
 	{/if}
 </Modal>
-
-<style>
-	.unavailable {
-		padding: 20px;
-		text-align: center;
-		color: var(--muted);
-		font-size: 11px;
-	}
-	.layout {
-		display: grid;
-		grid-template-columns: 190px 1fr;
-		gap: 18px;
-	}
-	.qr-block {
-		display: flex;
-		flex-direction: column;
-		gap: 10px;
-	}
-	.qr {
-		aspect-ratio: 1;
-		display: grid;
-		place-items: center;
-		border-radius: 12px;
-		border: 1px solid rgba(34, 232, 255, 0.22);
-		background: #06030f;
-		overflow: hidden;
-		padding: 8px;
-	}
-	.qr img {
-		width: 100%;
-		height: 100%;
-		border-radius: 6px;
-	}
-	.qr-placeholder {
-		width: 100%;
-		height: 100%;
-		border-radius: 6px;
-		background: repeating-linear-gradient(
-			45deg,
-			rgba(34, 232, 255, 0.06) 0 8px,
-			transparent 8px 16px
-		);
-	}
-	.amount-label {
-		display: flex;
-		align-items: center;
-		gap: 6px;
-		padding: 7px 10px;
-		border-radius: 8px;
-		border: 1px solid rgba(255, 255, 255, 0.1);
-		background: rgba(255, 255, 255, 0.02);
-		font-size: 8px;
-		letter-spacing: 0.18em;
-		color: var(--muted);
-	}
-	.amount-label input {
-		min-width: 0;
-		flex: 1;
-		border: 0;
-		background: transparent;
-		color: #f1f4ff;
-		font-family: var(--font-display);
-		font-size: 14px;
-		text-align: right;
-		outline: none;
-	}
-	.unit {
-		font-size: 8px;
-		color: var(--muted);
-	}
-	.open-wallet {
-		text-align: center;
-		font-size: 8px;
-		letter-spacing: 0.18em;
-		color: var(--ice);
-		text-decoration: none;
-		padding: 5px;
-	}
-	.details {
-		display: flex;
-		flex-direction: column;
-		gap: 9px;
-		min-width: 0;
-	}
-	.label {
-		font-size: 8px;
-		letter-spacing: 0.22em;
-		color: var(--muted);
-	}
-	.address {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		width: 100%;
-		padding: 9px 10px;
-		border-radius: 8px;
-		border: 1px solid rgba(255, 255, 255, 0.09);
-		background: rgba(255, 255, 255, 0.025);
-		color: #dfe4ff;
-		cursor: pointer;
-		font-family: ui-monospace, monospace;
-		font-size: 10px;
-		text-align: left;
-		overflow-wrap: anywhere;
-	}
-	.address span:first-child {
-		flex: 1;
-	}
-	.copy {
-		flex: none;
-		font-size: 8px;
-		letter-spacing: 0.14em;
-		color: var(--neon);
-	}
-	.hint {
-		margin: 0;
-		font-size: 9px;
-		line-height: 1.5;
-		color: var(--muted);
-	}
-	.primary,
-	.secondary {
-		padding: 11px 12px;
-		border-radius: 9px;
-		font-size: 9px;
-		font-weight: 700;
-		letter-spacing: 0.16em;
-		cursor: pointer;
-	}
-	.primary {
-		border: 1px solid rgba(61, 255, 192, 0.45);
-		background: rgba(61, 255, 192, 0.08);
-		color: var(--neon);
-		margin-top: auto;
-	}
-	.primary:hover:not(:disabled) {
-		background: rgba(61, 255, 192, 0.14);
-	}
-	.primary:disabled,
-	.secondary:disabled {
-		opacity: 0.45;
-		cursor: wait;
-	}
-	.secondary {
-		border: 1px solid rgba(164, 92, 255, 0.4);
-		background: rgba(164, 92, 255, 0.08);
-		color: #d9c8ff;
-	}
-	.divider {
-		display: flex;
-		align-items: center;
-		gap: 10px;
-		margin: 18px 0 10px;
-		color: var(--muted);
-		font-size: 8px;
-		letter-spacing: 0.2em;
-	}
-	.divider::before,
-	.divider::after {
-		content: '';
-		height: 1px;
-		flex: 1;
-		background: rgba(255, 255, 255, 0.07);
-	}
-	.verify-form {
-		display: flex;
-		gap: 8px;
-	}
-	.verify-form input {
-		flex: 1;
-		min-width: 0;
-		padding: 10px;
-		border-radius: 8px;
-		border: 1px solid rgba(255, 255, 255, 0.1);
-		background: rgba(255, 255, 255, 0.02);
-		color: #edf0ff;
-		font-family: ui-monospace, monospace;
-		font-size: 10px;
-		outline: none;
-	}
-	.verify-form input:focus {
-		border-color: rgba(34, 232, 255, 0.4);
-	}
-	.error,
-	.success {
-		margin-top: 12px;
-		padding: 9px 10px;
-		border-radius: 8px;
-		font-size: 9.5px;
-		line-height: 1.45;
-	}
-	.error {
-		border: 1px solid rgba(255, 46, 136, 0.3);
-		background: rgba(255, 46, 136, 0.07);
-		color: #ffd4e6;
-	}
-	.success {
-		border: 1px solid rgba(61, 255, 192, 0.3);
-		background: rgba(61, 255, 192, 0.07);
-		color: #c9ffec;
-	}
-	@media (max-width: 560px) {
-		.layout {
-			grid-template-columns: 1fr;
-		}
-		.qr-block {
-			align-items: center;
-		}
-		.qr {
-			width: 170px;
-		}
-		.amount-label {
-			width: 170px;
-		}
-	}
-</style>

@@ -22,15 +22,45 @@
 	const tone = $derived(
 		result?.status === 'won' ? 'win' : result?.status === 'lost' ? 'lose' : 'flat'
 	);
+	const flashTone = $derived(
+		tone === 'win'
+			? 'bg-[radial-gradient(ellipse_at_50%_55%,rgba(61,255,192,0.16),transparent_60%)]'
+			: tone === 'lose'
+				? 'bg-[radial-gradient(ellipse_at_50%_55%,rgba(255,46,136,0.14),transparent_60%)]'
+				: ''
+	);
+	const titleTone = $derived(
+		tone === 'win'
+			? 'text-[#c8ffef] [text-shadow:0_0_20px_rgba(61,255,192,0.8),0_0_80px_rgba(61,255,192,0.45)]'
+			: tone === 'lose'
+				? 'text-[#ffd1e5] [text-shadow:0_0_20px_rgba(255,46,136,0.8),0_0_80px_rgba(255,46,136,0.4)]'
+				: 'text-[#d8d9ef] [text-shadow:0_0_40px_rgba(164,92,255,0.4)]'
+	);
+	const amountTone = $derived(
+		tone === 'win' ? 'text-neon' : tone === 'lose' ? 'text-hot' : 'text-[#ebf0ff]/[0.78]'
+	);
 </script>
 
 {#if result}
 	{#key result.at}
-		<div class="screen-flash {tone}"></div>
-		<div class="wrap {tone}" aria-live="polite">
-			<div class="card">
-				<div class="title">{title}</div>
-				<div class="amount">
+		<div
+			class="screen-flash pointer-events-none fixed inset-0 z-[23] animate-screen-flash motion-reduce:hidden {flashTone}"
+		></div>
+		<div
+			class="pointer-events-none absolute top-[33%] left-1/2 z-[24] -translate-x-1/2 -translate-y-1/2 text-center max-sm:top-[30%]"
+			aria-live="polite"
+		>
+			<div
+				class="animate-result-in [text-shadow:0_0_40px_rgba(0,0,0,0.9)] motion-reduce:animate-none"
+			>
+				<div
+					class="font-display text-[clamp(38px,8vw,74px)] leading-none font-black tracking-[0.08em] {titleTone}"
+				>
+					{title}
+				</div>
+				<div
+					class="mt-1.5 font-display text-[clamp(14px,2vw,19px)] font-bold tracking-[0.14em] tabular-nums {amountTone}"
+				>
 					{#if result.status === 'void'}
 						REFUNDED {formatSol(result.debitLamports)} SOL
 					{:else}
@@ -41,106 +71,3 @@
 		</div>
 	{/key}
 {/if}
-
-<style>
-	.wrap {
-		position: absolute;
-		top: 33%;
-		left: 50%;
-		transform: translate(-50%, -50%);
-		z-index: 24;
-		pointer-events: none;
-		text-align: center;
-	}
-	.screen-flash {
-		position: fixed;
-		inset: 0;
-		z-index: 23;
-		pointer-events: none;
-		animation: screen-flash 0.7s ease-out both;
-	}
-	.screen-flash.win {
-		background: radial-gradient(ellipse at 50% 55%, rgba(61, 255, 192, 0.16), transparent 60%);
-	}
-	.screen-flash.lose {
-		background: radial-gradient(ellipse at 50% 55%, rgba(255, 46, 136, 0.14), transparent 60%);
-	}
-	.card {
-		animation: result-in 0.42s cubic-bezier(0.2, 1.4, 0.3, 1) both;
-		text-shadow: 0 0 40px rgba(0, 0, 0, 0.9);
-	}
-	.title {
-		font-family: var(--font-display);
-		font-size: clamp(38px, 8vw, 74px);
-		font-weight: 900;
-		letter-spacing: 0.08em;
-		line-height: 1;
-	}
-	.win .title {
-		color: #c8ffef;
-		text-shadow:
-			0 0 20px rgba(61, 255, 192, 0.8),
-			0 0 80px rgba(61, 255, 192, 0.45);
-	}
-	.lose .title {
-		color: #ffd1e5;
-		text-shadow:
-			0 0 20px rgba(255, 46, 136, 0.8),
-			0 0 80px rgba(255, 46, 136, 0.4);
-	}
-	.flat .title {
-		color: #d8d9ef;
-		text-shadow: 0 0 40px rgba(164, 92, 255, 0.4);
-	}
-	.amount {
-		margin-top: 6px;
-		font-family: var(--font-display);
-		font-variant-numeric: tabular-nums;
-		font-size: clamp(14px, 2vw, 19px);
-		font-weight: 700;
-		letter-spacing: 0.14em;
-		color: rgba(235, 240, 255, 0.78);
-	}
-	.win .amount {
-		color: var(--neon);
-	}
-	.lose .amount {
-		color: var(--hot);
-	}
-	@keyframes result-in {
-		0% {
-			opacity: 0;
-			transform: scale(0.72) translateY(12px);
-			filter: blur(8px);
-		}
-		100% {
-			opacity: 1;
-			transform: scale(1) translateY(0);
-			filter: blur(0);
-		}
-	}
-	@keyframes screen-flash {
-		0% {
-			opacity: 0;
-		}
-		18% {
-			opacity: 1;
-		}
-		100% {
-			opacity: 0;
-		}
-	}
-	@media (max-width: 640px) {
-		.wrap {
-			top: 30%;
-		}
-	}
-	@media (prefers-reduced-motion: reduce) {
-		.card {
-			animation: none;
-		}
-		.screen-flash {
-			display: none;
-		}
-	}
-</style>
