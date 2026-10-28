@@ -11,6 +11,12 @@
 
 	const { game, market } = useGameContext();
 
+	const MOBILE_QUERY = '(max-width: 700px)';
+	const CHART_TUNING = {
+		mobile: { fontSize: 8, priceScaleWidth: 42, rightOffset: 1 },
+		desktop: { fontSize: 9, priceScaleWidth: 62, rightOffset: 1 }
+	};
+
 	let host = $state<HTMLDivElement | null>(null);
 	let ready = $state(false);
 	let chart: IChartApi | null = null;
@@ -18,14 +24,33 @@
 	let entryLine: IPriceLine | null = null;
 	let follow = true;
 	let initialized = false;
+	let rightOffset = CHART_TUNING.desktop.rightOffset;
 
 	onMount(() => {
 		let disposed = false;
+		const mobileQuery = window.matchMedia(MOBILE_QUERY);
+		const tuningFor = (mobile: boolean) => (mobile ? CHART_TUNING.mobile : CHART_TUNING.desktop);
+		rightOffset = tuningFor(mobileQuery.matches).rightOffset;
+
+		const onViewportChange = (event: MediaQueryListEvent): void => {
+			const next = tuningFor(event.matches);
+			rightOffset = next.rightOffset;
+			chart?.applyOptions({
+				layout: { fontSize: next.fontSize },
+				rightPriceScale: { minimumWidth: next.priceScaleWidth },
+				timeScale: { rightOffset: next.rightOffset }
+			});
+			if (follow) chart?.timeScale().scrollToRealTime();
+		};
+		mobileQuery.addEventListener('change', onViewportChange);
+
 		(async () => {
 			if (!host) return;
 			const { createChart, AreaSeries, ColorType, CrosshairMode } =
 				await import('lightweight-charts');
 			if (disposed || !host) return;
+
+			const tuning = tuningFor(mobileQuery.matches);
 
 			chart = createChart(host, {
 				autoSize: true,
@@ -33,7 +58,7 @@
 					background: { type: ColorType.Solid, color: 'transparent' },
 					textColor: 'rgba(170, 176, 210, 0.55)',
 					fontFamily: 'Orbitron Variable, ui-monospace, monospace',
-					fontSize: 9,
+					fontSize: tuning.fontSize,
 					attributionLogo: false
 				},
 				grid: {
@@ -44,14 +69,14 @@
 					borderVisible: false,
 					scaleMargins: { top: 0.22, bottom: 0.16 },
 					entireTextOnly: true,
-					minimumWidth: 62
+					minimumWidth: tuning.priceScaleWidth
 				},
 				timeScale: {
 					visible: false,
 					borderVisible: false,
 					timeVisible: true,
 					secondsVisible: true,
-					rightOffset: 5,
+					rightOffset: tuning.rightOffset,
 					barSpacing: 6,
 					minBarSpacing: 2,
 					lockVisibleTimeRangeOnResize: true
@@ -94,6 +119,7 @@
 
 		return () => {
 			disposed = true;
+			mobileQuery.removeEventListener('change', onViewportChange);
 			if (entryLine && series) series.removePriceLine(entryLine);
 			entryLine = null;
 			chart?.remove();
@@ -115,8 +141,8 @@
 		if (!initialized) {
 			initialized = true;
 			const visible = Math.max(45, Math.min(110, Math.floor((host?.clientWidth ?? 600) / 7)));
-			const from = Math.max(0, data.length - visible);
-			chart.timeScale().setVisibleLogicalRange({ from, to: data.length + 4 });
+			const from = Math.max(0, data.length + rightOffset - visible);
+			chart.timeScale().setVisibleLogicalRange({ from, to: data.length + rightOffset });
 		} else if (follow) {
 			chart.timeScale().scrollToRealTime();
 		}
