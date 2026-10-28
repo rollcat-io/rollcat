@@ -47,7 +47,7 @@
 	</svg>
 	{#if !compact}
 		<span
-			class="font-display text-[19px] leading-none font-extrabold tracking-[0.16em] text-[#f2f4ff] [text-shadow:0_0_18px_rgba(34,232,255,0.2)] max-[520px]:text-base max-[520px]:tracking-[0.12em] max-[380px]:hidden"
+			class="font-display text-[19px] leading-none font-extrabold tracking-[0.16em] text-[#f2f4ff] [text-shadow:0_0_18px_rgba(34,232,255,0.2)] max-sm:hidden"
 			><span class="text-neon">UP</span>UP<b class="font-extrabold text-hot">GO</b></span
 		>
 	{/if}
