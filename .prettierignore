@@ -1,9 +1,10 @@
-# Package Managers
+.svelte-kit
+.assets-src
+.dev.vars.example
+GAME.md
+worker-configuration.d.ts
+static/og.png
+static/icons
+static/faces
+static/audio
 package-lock.json
-pnpm-lock.yaml
-yarn.lock
-bun.lock
-bun.lockb
-
-# Miscellaneous
-/static/

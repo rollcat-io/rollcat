@@ -15,11 +15,17 @@ Thumbs.db
 # Env
 .env
 .env.*
+.dev.vars
+.dev.vars.*
 !.env.example
 !.env.test
+!.dev.vars.example
 
 # Vite
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 # Playwright
 test-results
+
+# Raw source art/music copied into the project temporarily
+.assets-src

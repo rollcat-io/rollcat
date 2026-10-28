@@ -1,2 +1,86 @@
+@import '@fontsource-variable/orbitron';
 @import 'tailwindcss';
 @plugin '@tailwindcss/typography';
+
+@theme {
+	--font-display: 'Orbitron Variable', ui-sans-serif, system-ui, sans-serif;
+}
+
+:root {
+	--neon: #3dffc0;
+	--hot: #ff2e88;
+	--ice: #22e8ff;
+	--violet: #a45cff;
+	--muted: #74789c;
+	--muted-strong: #aeb3d0;
+	--font-display: 'Orbitron Variable', ui-sans-serif, system-ui, sans-serif;
+	color-scheme: dark;
+}
+
+html,
+body {
+	height: 100%;
+	background: #05030c;
+}
+
+body {
+	margin: 0;
+	overflow: hidden;
+	overscroll-behavior: none;
+	color: #e9ebff;
+	font-family: ui-monospace, 'SFMono-Regular', 'SF Mono', Menlo, Consolas, monospace;
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+	text-rendering: optimizeLegibility;
+}
+
+button,
+input,
+select,
+textarea {
+	font: inherit;
+	color: inherit;
+}
+
+button {
+	-webkit-tap-highlight-color: transparent;
+}
+
+a {
+	-webkit-tap-highlight-color: transparent;
+}
+
+:focus-visible {
+	outline: 2px solid rgba(34, 232, 255, 0.75);
+	outline-offset: 3px;
+}
+
+::selection {
+	background: rgba(61, 255, 192, 0.25);
+	color: #fff;
+}
+
+* {
+	scrollbar-width: thin;
+	scrollbar-color: rgba(164, 92, 255, 0.35) transparent;
+}
+
+*::-webkit-scrollbar {
+	width: 8px;
+	height: 8px;
+}
+
+*::-webkit-scrollbar-thumb {
+	background: rgba(164, 92, 255, 0.3);
+	border-radius: 999px;
+}
+
+input::placeholder {
+	color: rgba(174, 179, 208, 0.35);
+}
+
+input[type='number']::-webkit-outer-spin-button,
+input[type='number']::-webkit-inner-spin-button {
+	-webkit-appearance: none;
+	margin: 0;
+}

@@ -1,0 +1,34 @@
+{
+	"id": "/",
+	"name": "UPUPGO",
+	"short_name": "UPUPGO",
+	"description": "Call SOL up or down in the next 5 seconds. 2x if you are right.",
+	"start_url": "/",
+	"scope": "/",
+	"display": "standalone",
+	"display_override": ["window-controls-overlay", "standalone"],
+	"orientation": "portrait",
+	"background_color": "#05030c",
+	"theme_color": "#05030c",
+	"categories": ["games", "finance"],
+	"icons": [
+		{
+			"src": "/icons/icon-192.png",
+			"sizes": "192x192",
+			"type": "image/png",
+			"purpose": "any"
+		},
+		{
+			"src": "/icons/icon-512.png",
+			"sizes": "512x512",
+			"type": "image/png",
+			"purpose": "any"
+		},
+		{
+			"src": "/icons/icon-maskable-512.png",
+			"sizes": "512x512",
+			"type": "image/png",
+			"purpose": "maskable"
+		}
+	]
+}

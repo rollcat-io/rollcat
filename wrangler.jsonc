@@ -2,11 +2,31 @@
 	"$schema": "./node_modules/wrangler/config-schema.json",
 	"name": "upupgo",
 	"compatibility_date": "2026-10-28",
-	"compatibility_flags": ["nodejs_als"],
+	"compatibility_flags": ["nodejs_compat"],
 	"main": ".svelte-kit/cloudflare/_worker.js",
 	"assets": {
 		"binding": "ASSETS",
 		"directory": ".svelte-kit/cloudflare"
+	},
+	"observability": {
+		"enabled": true
+	},
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "upupgo-db",
+			"database_id": "00000000-0000-0000-0000-000000000000",
+			"migrations_dir": "migrations"
+		}
+	],
+	"vars": {
+		"SOLANA_NETWORK": "mainnet",
+		"GAME_DURATION_SECONDS": "5",
+		"FEE_BPS": "100",
+		"STAKE_LAMPORTS": "100000000",
+		"TREASURY_ADDRESS": "",
+		"SOLVENCY_BUFFER_LAMPORTS": "50000000",
+		"PUBLIC_RPC_URL": ""
 	},
 	"workers_dev": true,
 	"preview_urls": true
