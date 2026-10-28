@@ -10,8 +10,9 @@
 	const ringRadius = 83;
 	const ringLength = 2 * Math.PI * ringRadius;
 
-	const winning = $derived(game.isWinning && !game.isTied);
-	const losing = $derived(!game.isWinning && !game.isTied);
+	const tied = $derived(game.isTied);
+	const winning = $derived(game.isWinning && !tied);
+	const losing = $derived(!game.isWinning && !tied);
 	const ringOffset = $derived(ringLength * game.roundProgress);
 	const secondsLeft = $derived((game.remainingMs / 1000).toFixed(game.remainingMs < 3000 ? 1 : 0));
 	const livePaused = $derived(game.mode === 'live' && !config?.playEnabled);
@@ -80,9 +81,11 @@
 						r={ringRadius}
 					/>
 					<circle
-						class="progress fill-none [stroke-width:3] [stroke-linecap:round] [transition:stroke_0.25s,stroke-dashoffset_0.12s_linear] {losing
-							? 'stroke-hot [filter:drop-shadow(0_0_6px_rgba(255,46,136,0.65))]'
-							: 'stroke-neon [filter:drop-shadow(0_0_6px_rgba(61,255,192,0.65))]'}"
+						class="progress fill-none [stroke-width:3] [stroke-linecap:round] [transition:stroke_0.25s,stroke-dashoffset_0.12s_linear] {tied
+							? 'stroke-flat [filter:drop-shadow(0_0_6px_rgba(255,216,77,0.7))]'
+							: losing
+								? 'stroke-hot [filter:drop-shadow(0_0_6px_rgba(255,46,136,0.65))]'
+								: 'stroke-neon [filter:drop-shadow(0_0_6px_rgba(61,255,192,0.65))]'}"
 						cx="90"
 						cy="90"
 						r={ringRadius}
@@ -91,13 +94,15 @@
 					/>
 				</svg>
 				<div
-					class="avatar relative size-[138px] overflow-hidden rounded-full bg-[radial-gradient(circle_at_50%_40%,#17132a,#080610)] shadow-[0_0_0_1px_rgba(255,255,255,0.12),0_0_40px_rgba(34,232,255,0.12),0_16px_40px_rgba(0,0,0,0.55)] max-sm:size-[126px]"
+					class="avatar relative size-[138px] overflow-hidden rounded-full bg-[radial-gradient(circle_at_50%_40%,#17132a,#080610)] max-sm:size-[126px] {tied
+						? 'shadow-[0_0_0_1px_rgba(255,216,77,0.55),0_0_40px_rgba(255,216,77,0.22),0_16px_40px_rgba(0,0,0,0.55)]'
+						: 'shadow-[0_0_0_1px_rgba(255,255,255,0.12),0_0_40px_rgba(34,232,255,0.12),0_16px_40px_rgba(0,0,0,0.55)]'}"
 				>
 					<img
-						class="face absolute inset-0 size-full object-cover transition-opacity duration-[220ms] select-none {game.isTied
+						class="face absolute inset-0 size-full object-cover transition-opacity duration-[220ms] select-none {tied
 							? 'show opacity-100'
 							: 'opacity-0'}"
-						src="/faces/face-neutral.webp"
+						src={active.flatFace}
 						alt=""
 						draggable="false"
 					/>
@@ -120,12 +125,13 @@
 				</div>
 			</div>
 			<div
-				class="timer font-display text-[11px] tracking-[0.16em] tabular-nums {active.direction ===
-				'up'
-					? 'text-neon/80'
-					: 'text-hot/80'}"
+				class="timer font-display text-[11px] tracking-[0.16em] tabular-nums {tied
+					? 'text-flat/90'
+					: active.direction === 'up'
+						? 'text-neon/80'
+						: 'text-hot/80'}"
 			>
-				{secondsLeft}s
+				{tied ? 'FLATLINED' : `${secondsLeft}s`}
 			</div>
 		</div>
 	{:else}

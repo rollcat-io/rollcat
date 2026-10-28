@@ -28,27 +28,38 @@ test.beforeEach(async ({ page }) => {
 			onmessage: ((event: { data: string }) => void) | null = null;
 			onerror: (() => void) | null = null;
 			onclose: (() => void) | null = null;
+			private timer: ReturnType<typeof setInterval> | null = null;
 
 			constructor() {
 				setTimeout(() => {
 					this.onopen?.();
-					this.onmessage?.({
-						data: JSON.stringify({
-							e: 'kline',
-							k: {
-								t: Date.now(),
-								o: '100.50',
-								h: '100.90',
-								l: '100.10',
-								c: '100.60',
-								v: '3.2'
-							}
-						})
-					});
+					let step = 0;
+					const send = () => {
+						const flat = (window as unknown as { __flatFeed?: boolean }).__flatFeed === true;
+						const close = flat ? 100.6 : 100.6 - step * 0.01;
+						step += 1;
+						this.onmessage?.({
+							data: JSON.stringify({
+								e: 'kline',
+								k: {
+									t: Date.now(),
+									o: '100.50',
+									h: '100.90',
+									l: '100.10',
+									c: close.toFixed(2),
+									v: '3.2'
+								}
+							})
+						});
+					};
+					send();
+					this.timer = setInterval(send, 300);
 				}, 10);
 			}
 
 			close() {
+				if (this.timer) clearInterval(this.timer);
+				this.timer = null;
 				this.onclose?.();
 			}
 		}
@@ -80,6 +91,25 @@ test('demo mode runs a complete non-blocking round', async ({ page }) => {
 
 	await expect(page.getByText('REKT')).toBeVisible({ timeout: 15_000 });
 	await expect(page.locator('.bet.up')).toBeVisible();
+});
+
+test('a flat price shows FLATLINED on a yellow circle', async ({ page }) => {
+	test.setTimeout(40_000);
+	await page.addInitScript(() => {
+		(window as unknown as { __flatFeed?: boolean }).__flatFeed = true;
+	});
+	await page.goto('/');
+
+	await page.getByRole('button', { name: /DEMO/ }).click();
+	const up = page.locator('.bet.up');
+	await expect(up).toBeEnabled({ timeout: 10_000 });
+	await up.click();
+
+	await expect(page.locator('.timer')).toHaveText('FLATLINED');
+	await expect(page.locator('.timer-ring .progress')).toHaveClass(/stroke-flat/);
+
+	await expect(page.locator('.stage')).toHaveCount(0, { timeout: 15_000 });
+	await expect(page.getByText('FLATLINED')).toBeVisible();
 });
 
 test('admin console is gated behind wallet auth', async ({ page }) => {

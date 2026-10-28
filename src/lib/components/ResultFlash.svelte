@@ -14,6 +14,14 @@
 					: 0
 			: 0
 	);
+	const flatline = $derived(
+		Boolean(
+			result &&
+			result.status === 'lost' &&
+			result.endPrice !== null &&
+			result.endPrice === result.startPrice
+		)
+	);
 	const title = $derived(
 		result
 			? result.status === 'void'
@@ -22,28 +30,46 @@
 					? result.direction === 'up'
 						? 'PUMPED'
 						: 'DUMPED'
-					: 'REKT'
+					: flatline
+						? 'FLATLINED'
+						: 'REKT'
 			: ''
 	);
 	const tone = $derived(
-		result?.status === 'won' ? 'win' : result?.status === 'lost' ? 'lose' : 'flat'
+		result?.status === 'won'
+			? 'win'
+			: result?.status === 'lost'
+				? flatline
+					? 'flatline'
+					: 'lose'
+				: 'flat'
 	);
 	const flashTone = $derived(
 		tone === 'win'
 			? 'bg-[radial-gradient(ellipse_at_50%_55%,rgba(61,255,192,0.16),transparent_60%)]'
 			: tone === 'lose'
 				? 'bg-[radial-gradient(ellipse_at_50%_55%,rgba(255,46,136,0.14),transparent_60%)]'
-				: ''
+				: tone === 'flatline'
+					? 'bg-[radial-gradient(ellipse_at_50%_55%,rgba(255,216,77,0.13),transparent_60%)]'
+					: ''
 	);
 	const titleTone = $derived(
 		tone === 'win'
 			? 'text-[#c8ffef] [text-shadow:0_0_20px_rgba(61,255,192,0.8),0_0_80px_rgba(61,255,192,0.45)]'
 			: tone === 'lose'
 				? 'text-[#ffd1e5] [text-shadow:0_0_20px_rgba(255,46,136,0.8),0_0_80px_rgba(255,46,136,0.4)]'
-				: 'text-[#d8d9ef] [text-shadow:0_0_40px_rgba(164,92,255,0.4)]'
+				: tone === 'flatline'
+					? 'text-[#fff3c4] [text-shadow:0_0_20px_rgba(255,216,77,0.8),0_0_80px_rgba(255,216,77,0.4)]'
+					: 'text-[#d8d9ef] [text-shadow:0_0_40px_rgba(164,92,255,0.4)]'
 	);
 	const amountTone = $derived(
-		tone === 'win' ? 'text-neon' : tone === 'lose' ? 'text-hot' : 'text-[#ebf0ff]/[0.78]'
+		tone === 'win'
+			? 'text-neon'
+			: tone === 'lose'
+				? 'text-hot'
+				: tone === 'flatline'
+					? 'text-flat'
+					: 'text-[#ebf0ff]/[0.78]'
 	);
 </script>
 

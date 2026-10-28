@@ -32,6 +32,11 @@ const LOSE_FACES = [
 	'/faces/face-lose-rage.webp',
 	'/faces/face-lose-cope.webp'
 ];
+const FLAT_FACES = [
+	'/faces/face-flat-wojak.webp',
+	'/faces/face-flat-soy.webp',
+	'/faces/face-flat-pepe.webp'
+];
 
 export interface ActiveBet {
 	id: string;
@@ -45,9 +50,10 @@ export interface ActiveBet {
 	entryPrice: number;
 	winFace: string;
 	loseFace: string;
+	flatFace: string;
 }
 
-function facesFor(id: string): { winFace: string; loseFace: string } {
+function facesFor(id: string): { winFace: string; loseFace: string; flatFace: string } {
 	let hash = 2166136261;
 	for (let i = 0; i < id.length; i += 1) {
 		hash ^= id.charCodeAt(i);
@@ -56,7 +62,8 @@ function facesFor(id: string): { winFace: string; loseFace: string } {
 	const positive = hash >>> 0;
 	return {
 		winFace: WIN_FACES[positive % WIN_FACES.length],
-		loseFace: LOSE_FACES[(positive >>> 3) % LOSE_FACES.length]
+		loseFace: LOSE_FACES[(positive >>> 3) % LOSE_FACES.length],
+		flatFace: FLAT_FACES[(positive >>> 7) % FLAT_FACES.length]
 	};
 }
 

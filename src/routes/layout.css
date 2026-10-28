@@ -15,6 +15,7 @@
 	--color-muted: #74789c;
 	--color-muted-strong: #aeb3d0;
 	--color-warn: #ffb347;
+	--color-flat: #ffd84d;
 
 	--animate-pulse-dot: pulse-dot 2s ease-in-out infinite;
 	--animate-menu-in: menu-in 0.14s ease-out;

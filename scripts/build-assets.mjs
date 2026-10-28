@@ -92,6 +92,21 @@ const faces = [
 		out: 'face-lose-cope.webp',
 		src: 'I_hug_that_feel.webp',
 		crop: { left: 100, top: 60, width: 400, height: 400 }
+	},
+	{
+		out: 'face-flat-wojak.webp',
+		src: 'flatline/3573_5c55a9d50b1bcbde.png',
+		crop: { left: 260, top: 0, width: 740, height: 740 }
+	},
+	{
+		out: 'face-flat-soy.webp',
+		src: 'flatline/4342_d970892726f543ea.png',
+		crop: { left: 50, top: 20, width: 720, height: 720 }
+	},
+	{
+		out: 'face-flat-pepe.webp',
+		src: 'flatline/pepe-sweating.webp',
+		crop: { left: 0, top: 10, width: 400, height: 400 }
 	}
 ];
 
