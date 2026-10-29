@@ -18,6 +18,10 @@ export default defineConfig({
 			adapter: adapter()
 		})
 	],
+	server: {
+		// Allow any Cloudflare quick tunnel, e.g. https://foo-bar.trycloudflare.com
+		allowedHosts: ['.trycloudflare.com']
+	},
 	test: {
 		expect: { requireAssertions: true },
 		projects: [
