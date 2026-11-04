@@ -69,62 +69,62 @@ const logoMark = (size = 512) => `
 
 const faces = [
 	{
-		out: 'face-neutral.webp',
+		out: 'flat/face-smirk.webp',
 		src: 'Pngimg.com_-_wojak_PNG109603.webp',
 		crop: { left: 0, top: 45, width: 491, height: 491 }
 	},
 	{
-		out: 'face-win-coomer.webp',
+		out: 'win/face-win-coomer.webp',
 		src: 'Coomer.webp',
 		crop: { left: 90, top: 0, width: 820, height: 820 }
 	},
 	{
-		out: 'face-win-boomer.webp',
+		out: 'win/face-win-boomer.webp',
 		src: 'Boomer_Wojak.webp',
 		crop: { left: 20, top: 0, width: 340, height: 340 }
 	},
 	{
-		out: 'face-win-soy.webp',
+		out: 'win/face-win-soy.webp',
 		src: 'soyjack.png',
 		crop: { left: 0, top: 40, width: 600, height: 600 }
 	},
 	{
-		out: 'face-lose-cry.webp',
+		out: 'lose/face-lose-cry.webp',
 		src: 'Crying_wojak.webp',
 		crop: { left: 16, top: 0, width: 600, height: 600 }
 	},
 	{
-		out: 'face-lose-doomer.webp',
+		out: 'lose/face-lose-doomer.webp',
 		src: 'Doomer.webp',
 		crop: { left: 61, top: 0, width: 427, height: 427 }
 	},
 	{
-		out: 'face-lose-bogdanoff.webp',
+		out: 'lose/face-lose-bogdanoff.webp',
 		src: 'bogdanoff-call.jpg',
 		crop: { left: 150, top: 10, width: 620, height: 620 }
 	},
 	{
-		out: 'face-lose-rage.webp',
+		out: 'lose/face-lose-rage.webp',
 		src: 'PngItem_2964915.webp',
 		crop: { left: 0, top: 20, width: 584, height: 584 }
 	},
 	{
-		out: 'face-lose-cope.webp',
+		out: 'lose/face-lose-cope.webp',
 		src: 'I_hug_that_feel.webp',
 		crop: { left: 100, top: 60, width: 400, height: 400 }
 	},
 	{
-		out: 'face-flat-wojak.webp',
+		out: 'flat/face-flat-wojak.webp',
 		src: 'flatline/3573_5c55a9d50b1bcbde.png',
 		crop: { left: 260, top: 0, width: 740, height: 740 }
 	},
 	{
-		out: 'face-flat-soy.webp',
+		out: 'flat/face-flat-soy.webp',
 		src: 'flatline/4342_d970892726f543ea.png',
 		crop: { left: 50, top: 20, width: 720, height: 720 }
 	},
 	{
-		out: 'face-flat-pepe.webp',
+		out: 'flat/face-flat-pepe.webp',
 		src: 'flatline/pepe-sweating.webp',
 		crop: { left: 0, top: 10, width: 400, height: 400 }
 	}
@@ -160,13 +160,15 @@ async function buildFaces() {
 			console.warn(`missing face source: ${input}`);
 			continue;
 		}
+		const outPath = path.join(facesDir, face.out);
+		await mkdir(path.dirname(outPath), { recursive: true });
 		await sharp(input)
 			.extract(face.crop)
 			.resize(384, 384, { fit: 'cover' })
 			.ensureAlpha()
 			.composite([{ input: circle, blend: 'dest-in' }])
 			.webp({ quality: 84, alphaQuality: 92, effort: 6 })
-			.toFile(path.join(facesDir, face.out));
+			.toFile(outPath);
 	}
 }
 

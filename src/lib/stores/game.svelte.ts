@@ -21,21 +21,22 @@ import type { SoundStore } from './sound.svelte';
 export const DEMO_START_LAMPORTS = 10_000_000_000;
 
 const WIN_FACES = [
-	'/faces/face-win-coomer.webp',
-	'/faces/face-win-boomer.webp',
-	'/faces/face-win-soy.webp'
+	'/faces/win/face-win-coomer.webp',
+	'/faces/win/face-win-boomer.webp',
+	'/faces/win/face-win-soy.webp'
 ];
 const LOSE_FACES = [
-	'/faces/face-lose-cry.webp',
-	'/faces/face-lose-doomer.webp',
-	'/faces/face-lose-bogdanoff.webp',
-	'/faces/face-lose-rage.webp',
-	'/faces/face-lose-cope.webp'
+	'/faces/lose/face-lose-cry.webp',
+	'/faces/lose/face-lose-doomer.webp',
+	'/faces/lose/face-lose-bogdanoff.webp',
+	'/faces/lose/face-lose-rage.webp',
+	'/faces/lose/face-lose-cope.webp'
 ];
 const FLAT_FACES = [
-	'/faces/face-flat-wojak.webp',
-	'/faces/face-flat-soy.webp',
-	'/faces/face-flat-pepe.webp'
+	'/faces/flat/face-flat-wojak.webp',
+	'/faces/flat/face-flat-soy.webp',
+	'/faces/flat/face-flat-pepe.webp',
+	'/faces/flat/face-smirk.webp'
 ];
 
 export interface ActiveBet {

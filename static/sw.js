@@ -3,7 +3,7 @@ const PRECACHE = [
 	'/favicon.svg',
 	'/icons/icon-192.png',
 	'/icons/icon-512.png',
-	'/faces/face-neutral.webp',
+	'/faces/flat/face-smirk.webp',
 	'/audio/win.ogg',
 	'/audio/lose.ogg'
 ];
