@@ -225,32 +225,34 @@
 			onkeydown={onKeyDown}
 			ondragstart={(event) => event.preventDefault()}
 		>
-			<div
-				class="bezel relative size-[clamp(150px,12vw,182px)] rounded-full p-[3px] max-sm:size-[150px] [@media(max-height:720px)]:size-[144px] {spinning
-					? ''
-					: 'motion-safe:animate-orb-breathe'}"
-				style:transform={`translateY(${dragY}px) scale(${1 + travel * 0.055})`}
-			>
+			<div class="heartbeat">
 				<div
-					class="relative size-full overflow-hidden rounded-full bg-[radial-gradient(circle_at_50%_38%,#201a34,#07050f)] shadow-[inset_0_0_34px_rgba(0,0,0,0.72)]"
+					class="bezel relative size-[clamp(150px,12vw,182px)] rounded-full p-[3px] max-sm:size-[150px] [@media(max-height:720px)]:size-[144px] {spinning
+						? ''
+						: 'motion-safe:animate-orb-breathe'}"
+					style:transform={`translateY(${dragY}px) scale(${1 + travel * 0.055})`}
 				>
-					{#key catKey}
-						<img
-							class="absolute inset-0 size-full object-cover select-none {spinning
-								? 'cat-spin'
-								: 'cat-idle origin-[50%_82%] brightness-[1.07] motion-safe:animate-cat-breathe'}"
-							src={spinning ? '/cat/cat-spin.webp' : '/cat/cat-idle.webp'}
-							alt=""
-							draggable="false"
-							decoding="async"
-						/>
-					{/key}
 					<div
-						class="pointer-events-none absolute inset-0 rounded-full bg-[radial-gradient(circle_at_50%_120%,rgba(34,232,255,0.14),transparent_58%)]"
-					></div>
-					<div
-						class="pointer-events-none absolute inset-0 rounded-full shadow-[inset_0_0_26px_rgba(0,0,0,0.55),inset_0_2px_10px_rgba(255,255,255,0.08)]"
-					></div>
+						class="relative size-full overflow-hidden rounded-full bg-[radial-gradient(circle_at_50%_38%,#201a34,#07050f)] shadow-[inset_0_0_34px_rgba(0,0,0,0.72)]"
+					>
+						{#key catKey}
+							<img
+								class="absolute inset-0 size-full object-cover select-none {spinning
+									? 'cat-spin'
+									: 'cat-idle origin-[50%_82%] brightness-[1.07] motion-safe:animate-cat-breathe'}"
+								src={spinning ? '/cat/cat-spin.webp' : '/cat/cat-idle.webp'}
+								alt=""
+								draggable="false"
+								decoding="async"
+							/>
+						{/key}
+						<div
+							class="pointer-events-none absolute inset-0 rounded-full bg-[radial-gradient(circle_at_50%_120%,rgba(34,232,255,0.14),transparent_58%)]"
+						></div>
+						<div
+							class="pointer-events-none absolute inset-0 rounded-full shadow-[inset_0_0_26px_rgba(0,0,0,0.55),inset_0_2px_10px_rgba(255,255,255,0.08)]"
+						></div>
+					</div>
 				</div>
 			</div>
 		</button>
@@ -308,6 +310,76 @@
 
 	.cat-spin {
 		filter: brightness(1.05) saturate(1.06) contrast(1.04) drop-shadow(0 8px 18px rgb(0 0 0 / 0.45));
+	}
+
+	.heartbeat {
+		display: grid;
+		place-items: center;
+		will-change: transform;
+		animation: heartbeat 1.9s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+	}
+
+	@media (hover: hover) {
+		.cat-pad:hover .heartbeat {
+			animation-duration: 1.35s;
+		}
+	}
+
+	.cat-dial.intent-up .heartbeat,
+	.cat-dial.intent-down .heartbeat,
+	.cat-dial.dragging .heartbeat {
+		animation-name: heartbeat-hot;
+		animation-duration: 0.95s;
+	}
+
+	@keyframes heartbeat {
+		0%,
+		100% {
+			transform: scale(1);
+		}
+		10% {
+			transform: scale(1.055, 1.025);
+		}
+		18% {
+			transform: scale(1.005);
+		}
+		28% {
+			transform: scale(1.095, 1.06);
+		}
+		44% {
+			transform: scale(1);
+		}
+		58% {
+			transform: scale(1.02);
+		}
+		72% {
+			transform: scale(1);
+		}
+	}
+
+	@keyframes heartbeat-hot {
+		0%,
+		100% {
+			transform: scale(1.02);
+		}
+		12% {
+			transform: scale(1.115, 1.08);
+		}
+		24% {
+			transform: scale(1.03);
+		}
+		38% {
+			transform: scale(1.15, 1.1);
+		}
+		56% {
+			transform: scale(1.04);
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.heartbeat {
+			animation: none !important;
+		}
 	}
 
 	.bezel {
