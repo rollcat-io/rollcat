@@ -27,15 +27,15 @@
 
 <svelte:window {onkeydown} />
 
-<div class="fixed inset-0 z-[100] grid place-items-center p-4">
+<div class="fixed inset-0 z-100 grid place-items-center p-4">
 	<button
 		type="button"
-		class="absolute inset-0 size-full cursor-default border-0 bg-[#020106]/[0.78] backdrop-blur-[8px]"
+		class="absolute inset-0 size-full cursor-default border-0 bg-[#020106]/78 backdrop-blur-sm"
 		aria-label="Close dialog"
 		onclick={onclose}
 	></button>
 	<div
-		class="relative max-h-[min(86dvh,760px)] w-[min(420px,100%)] animate-panel-in overflow-y-auto rounded-[18px] border border-violet/[0.28] bg-ink-soft bg-[linear-gradient(150deg,rgba(164,92,255,0.08),transparent_45%)] p-5 shadow-[0_30px_100px_rgba(0,0,0,0.8),0_0_60px_rgba(164,92,255,0.12),inset_0_0_50px_rgba(34,232,255,0.03)] outline-none max-sm:p-4 {wide
+		class="relative max-h-[min(86dvh,760px)] w-[min(420px,100%)] animate-panel-in overflow-y-auto rounded-[18px] border border-violet/28 bg-ink-soft bg-[linear-gradient(150deg,rgba(164,92,255,0.08),transparent_45%)] p-5 shadow-[0_30px_100px_rgba(0,0,0,0.8),0_0_60px_rgba(164,92,255,0.12),inset_0_0_50px_rgba(34,232,255,0.03)] outline-none max-sm:p-4 {wide
 			? 'w-[min(520px,100%)]'
 			: ''}"
 		role="dialog"
@@ -50,7 +50,7 @@
 			</h2>
 			<button
 				type="button"
-				class="grid size-[30px] cursor-pointer place-items-center rounded-full border border-white/10 bg-transparent text-lg leading-none text-muted hover:border-white/25 hover:text-white"
+				class="grid size-7.5 cursor-pointer place-items-center rounded-full border border-white/10 bg-transparent text-lg leading-none text-muted hover:border-white/25 hover:text-white"
 				aria-label="Close"
 				onclick={onclose}>×</button
 			>

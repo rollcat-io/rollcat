@@ -64,17 +64,17 @@
 				? 'text-hot'
 				: tone === 'flatline'
 					? 'text-flat'
-					: 'text-[#ebf0ff]/[0.78]'
+					: 'text-[#ebf0ff]/78'
 	);
 </script>
 
 {#if result}
 	{#key result.at}
 		<div
-			class="screen-flash pointer-events-none fixed inset-0 z-[23] animate-screen-flash motion-reduce:hidden {flashTone}"
+			class="screen-flash pointer-events-none fixed inset-0 z-23 animate-screen-flash motion-reduce:hidden {flashTone}"
 		></div>
 		<div
-			class="pointer-events-none absolute top-[33%] left-1/2 z-[24] -translate-x-1/2 -translate-y-1/2 text-center max-sm:top-[30%]"
+			class="pointer-events-none absolute top-[33%] left-1/2 z-24 -translate-x-1/2 -translate-y-1/2 text-center max-sm:top-[30%]"
 			aria-live="polite"
 		>
 			<div

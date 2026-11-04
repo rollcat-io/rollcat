@@ -42,7 +42,7 @@
 </script>
 
 <div
-	class="pointer-events-none absolute top-[calc(70px_+_env(safe-area-inset-top,0px))] left-1/2 z-20 flex -translate-x-1/2 flex-col items-center gap-0.5 text-center max-sm:top-[calc(58px_+_env(safe-area-inset-top,0px))]"
+	class="pointer-events-none absolute top-[calc(70px+env(safe-area-inset-top,0px))] left-1/2 z-20 flex -translate-x-1/2 flex-col items-center gap-0.5 text-center max-sm:top-[calc(58px+env(safe-area-inset-top,0px))]"
 >
 	<div
 		class="flex items-center gap-2 font-display text-sm font-semibold tracking-[0.28em] text-muted-strong [text-shadow:0_0_10px_rgba(174,179,208,0.35)] max-sm:text-[13px] max-sm:tracking-[0.24em]"
@@ -52,7 +52,7 @@
 	</div>
 	<div class="flex items-baseline gap-2">
 		<span
-			class="font-display text-[clamp(26px,4.4vw,44px)] leading-none font-bold tracking-[0.01em] tabular-nums transition-[color,text-shadow] duration-[250ms] {priceTone}"
+			class="font-display text-[clamp(26px,4.4vw,44px)] leading-none font-bold tracking-[0.01em] tabular-nums transition-[color,text-shadow] duration-250 {priceTone}"
 		>
 			{formatPrice(price)}
 		</span>

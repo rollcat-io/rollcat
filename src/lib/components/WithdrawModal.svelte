@@ -79,10 +79,7 @@
 
 <Modal title="WITHDRAW SOL" onclose={() => (game.withdrawOpen = false)}>
 	{#if signature}
-		<div
-			class="rounded-xl border border-neon/[0.28] bg-neon/5 px-4 py-[22px] text-center"
-			role="status"
-		>
+		<div class="rounded-xl border border-neon/28 bg-neon/5 px-4 py-5.5 text-center" role="status">
 			<div
 				class="font-display text-[22px] font-extrabold tracking-[0.2em] text-neon [text-shadow:0_0_24px_rgba(61,255,192,0.4)]"
 			>
@@ -115,9 +112,9 @@
 
 		<label class="mb-3 flex flex-col gap-1.5 text-[8px] tracking-[0.2em] text-muted">
 			<span>AMOUNT</span>
-			<div class="flex gap-[7px]">
+			<div class="flex gap-1.75">
 				<input
-					class="w-full rounded-lg border border-white/10 bg-white/[0.025] p-2.5 font-display text-xs tracking-[0.02em] text-[#f1f4ff] outline-none focus:border-ice/40"
+					class="w-full rounded-lg border border-white/10 bg-white/2.5 p-2.5 font-display text-xs tracking-[0.02em] text-[#f1f4ff] outline-none focus:border-ice/40"
 					bind:value={amount}
 					inputmode="decimal"
 					autocomplete="off"
@@ -134,20 +131,20 @@
 		<label class="mb-3 flex flex-col gap-1.5 text-[8px] tracking-[0.2em] text-muted">
 			<span>DESTINATION</span>
 			<input
-				class="w-full rounded-lg border border-white/10 bg-white/[0.025] p-2.5 font-display text-xs tracking-[0.02em] text-[#f1f4ff] outline-none focus:border-ice/40"
+				class="w-full rounded-lg border border-white/10 bg-white/2.5 p-2.5 font-display text-xs tracking-[0.02em] text-[#f1f4ff] outline-none focus:border-ice/40"
 				bind:value={destination}
 				autocomplete="off"
 				spellcheck="false"
 			/>
 		</label>
 
-		<p class="mt-1 mb-3.5 text-[9px] leading-[1.5] text-muted">
+		<p class="mt-1 mb-3.5 text-[9px] leading-normal text-muted">
 			Withdrawals are sent on-chain from the house wallet. Minimum 0.001 SOL.
 		</p>
 
 		{#if error}
 			<div
-				class="mb-3 rounded-lg border border-hot/30 bg-hot/10 px-2.5 py-[9px] text-[9.5px] leading-[1.45] text-[#ffd4e6]"
+				class="mb-3 rounded-lg border border-hot/30 bg-hot/10 px-2.5 py-2.25 text-[9.5px] leading-[1.45] text-[#ffd4e6]"
 				role="alert"
 			>
 				{error}
@@ -156,7 +153,7 @@
 
 		<button
 			type="button"
-			class="w-full cursor-pointer rounded-[9px] border border-hot/[0.42] bg-hot/10 p-3 text-[9px] font-bold tracking-[0.18em] text-[#ffd2e6] hover:enabled:bg-hot/15 disabled:cursor-wait disabled:opacity-45"
+			class="w-full cursor-pointer rounded-[9px] border border-hot/42 bg-hot/10 p-3 text-[9px] font-bold tracking-[0.18em] text-[#ffd2e6] hover:enabled:bg-hot/15 disabled:cursor-wait disabled:opacity-45"
 			onclick={submit}
 			disabled={busy || balance <= 0}
 		>

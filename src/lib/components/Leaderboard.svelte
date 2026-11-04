@@ -9,7 +9,7 @@
 </script>
 
 <aside
-	class="pointer-events-none absolute top-[calc(78px_+_env(safe-area-inset-top,0px))] left-4 z-[18] w-44 px-[11px] pt-2.5 pb-[9px] [text-shadow:0_1px_5px_rgba(5,3,12,0.95)] max-[760px]:top-[calc(122px_+_env(safe-area-inset-top,0px))] max-[760px]:left-2.5 max-[760px]:w-36 max-[760px]:px-[9px] max-[760px]:pt-2 max-[760px]:pb-[7px]"
+	class="pointer-events-none absolute top-[calc(78px+env(safe-area-inset-top,0px))] left-4 z-18 w-44 px-2.75 pt-2.5 pb-2.25 [text-shadow:0_1px_5px_rgba(5,3,12,0.95)] max-[760px]:top-[calc(122px+env(safe-area-inset-top,0px))] max-[760px]:left-2.5 max-[760px]:w-36 max-[760px]:px-2.25 max-[760px]:pt-2 max-[760px]:pb-1.75"
 	aria-label="Leaderboard"
 >
 	<div class="mb-2 font-display text-[8px] font-bold tracking-[0.26em] text-muted">LEADERBOARD</div>
@@ -19,7 +19,7 @@
 		{#if winners.length}
 			{#each winners as entry, index (entry.wallet)}
 				<div
-					class="grid grid-cols-[10px_1fr_auto] items-baseline gap-[5px] text-[9px] leading-[1.7] text-[#c8cbe4] max-[760px]:text-[8px]"
+					class="grid grid-cols-[10px_1fr_auto] items-baseline gap-1.25 text-[9px] leading-[1.7] text-[#c8cbe4] max-[760px]:text-[8px]"
 				>
 					<span class="text-white/40 tabular-nums">{index + 1}</span>
 					<span class="truncate font-display tracking-[0.02em]"
@@ -35,12 +35,12 @@
 		{/if}
 	</div>
 
-	<div class="mt-2.5 pt-[3px]">
+	<div class="mt-2.5 pt-0.75">
 		<div class="mb-1 text-[8px] font-bold tracking-[0.2em] text-hot/70">LOSERS</div>
 		{#if losers.length}
 			{#each losers as entry, index (entry.wallet)}
 				<div
-					class="grid grid-cols-[10px_1fr_auto] items-baseline gap-[5px] text-[9px] leading-[1.7] text-[#c8cbe4] max-[760px]:text-[8px]"
+					class="grid grid-cols-[10px_1fr_auto] items-baseline gap-1.25 text-[9px] leading-[1.7] text-[#c8cbe4] max-[760px]:text-[8px]"
 				>
 					<span class="text-white/40 tabular-nums">{index + 1}</span>
 					<span class="truncate font-display tracking-[0.02em]"

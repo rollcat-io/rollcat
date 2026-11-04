@@ -136,14 +136,14 @@
 	{/if}
 
 	<div
-		class="cat-dial relative grid size-[clamp(178px,14vw,212px)] place-items-center max-sm:size-[178px] [@media(max-height:720px)]:size-[168px]"
+		class="cat-dial relative grid size-[clamp(178px,14vw,212px)] place-items-center max-sm:size-44.5 [@media(max-height:720px)]:size-42"
 		class:dragging
 		class:intent-up={intent === 'up'}
 		class:intent-down={intent === 'down'}
 	>
 		<!-- Ambient halo -->
 		<div
-			class="pointer-events-none absolute inset-[-22px] rounded-full blur-xl transition-[background,opacity] duration-300 {spinning
+			class="pointer-events-none absolute -inset-5.5 rounded-full blur-xl transition-[background,opacity] duration-300 {spinning
 				? tied
 					? 'bg-[radial-gradient(circle,rgba(255,216,77,0.2),transparent_66%)]'
 					: losing
@@ -162,14 +162,9 @@
 			viewBox="0 0 184 184"
 			aria-hidden="true"
 		>
+			<circle class="track fill-none stroke-white/7 stroke-[2.5]" cx="92" cy="92" r={ringRadius} />
 			<circle
-				class="track fill-none stroke-white/[0.07] [stroke-width:2.5]"
-				cx="92"
-				cy="92"
-				r={ringRadius}
-			/>
-			<circle
-				class="ticks fill-none stroke-white/[0.16] [stroke-width:2] [stroke-dasharray:1.5_7] {spinning
+				class="ticks fill-none stroke-white/16 stroke-2 [stroke-dasharray:1.5_7] {spinning
 					? 'motion-safe:animate-orbit'
 					: ''}"
 				cx="92"
@@ -178,7 +173,7 @@
 			/>
 			{#if spinning}
 				<circle
-					class="progress fill-none [stroke-width:4] [stroke-linecap:round] [transition:stroke_0.25s,stroke-dashoffset_0.12s_linear] {arcColor}"
+					class="progress fill-none stroke-4 [stroke-linecap:round] [transition:stroke_0.25s,stroke-dashoffset_0.12s_linear] {arcColor}"
 					cx="92"
 					cy="92"
 					r={ringRadius}
@@ -190,7 +185,7 @@
 
 		<!-- Direction rail labels -->
 		<span
-			class="pointer-events-none absolute top-0 left-1/2 z-20 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#07050f] px-1.5 py-[1px] font-display text-[8.5px] font-bold tracking-[0.24em] transition-all duration-200 {intent ===
+			class="pointer-events-none absolute top-0 left-1/2 z-20 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#07050f] px-1.5 py-px font-display text-[8.5px] font-bold tracking-[0.24em] transition-all duration-200 {intent ===
 			'up'
 				? 'scale-110 bg-[#07110d] text-neon [text-shadow:0_0_12px_rgba(61,255,192,0.8)]'
 				: spinning
@@ -200,7 +195,7 @@
 			↑ UP
 		</span>
 		<span
-			class="pointer-events-none absolute bottom-0 left-1/2 z-20 -translate-x-1/2 translate-y-1/2 rounded-full bg-[#07050f] px-1.5 py-[1px] font-display text-[8.5px] font-bold tracking-[0.24em] transition-all duration-200 {intent ===
+			class="pointer-events-none absolute bottom-0 left-1/2 z-20 -translate-x-1/2 translate-y-1/2 rounded-full bg-[#07050f] px-1.5 py-px font-display text-[8.5px] font-bold tracking-[0.24em] transition-all duration-200 {intent ===
 			'down'
 				? 'scale-110 bg-[#12070f] text-hot [text-shadow:0_0_12px_rgba(255,46,136,0.8)]'
 				: spinning
@@ -212,7 +207,7 @@
 
 		<button
 			type="button"
-			class="cat-pad relative z-10 grid size-[clamp(178px,14vw,212px)] touch-none place-items-center rounded-full border-0 bg-transparent p-0 select-none focus-visible:outline-offset-[10px] max-sm:size-[178px] [@media(max-height:720px)]:size-[168px]"
+			class="cat-pad relative z-10 grid size-[clamp(178px,14vw,212px)] touch-none place-items-center rounded-full border-0 bg-transparent p-0 select-none focus-visible:outline-offset-10 max-sm:size-44.5 [@media(max-height:720px)]:size-42"
 			aria-label={spinning
 				? 'Round in progress'
 				: 'Drag up to bet SOL goes up, or drag down to bet SOL goes down. Arrow keys also work.'}
@@ -227,7 +222,7 @@
 		>
 			<div class="heartbeat">
 				<div
-					class="bezel relative size-[clamp(150px,12vw,182px)] rounded-full p-[3px] max-sm:size-[150px] [@media(max-height:720px)]:size-[144px] {spinning
+					class="bezel relative size-[clamp(150px,12vw,182px)] rounded-full p-0.75 max-sm:size-37.5 [@media(max-height:720px)]:size-36 {spinning
 						? ''
 						: 'motion-safe:animate-orb-breathe'}"
 					style:transform={`translateY(${dragY}px) scale(${1 + travel * 0.055})`}
@@ -259,7 +254,7 @@
 	</div>
 
 	<div
-		class="flex min-h-[34px] flex-col items-center gap-1 transition-opacity duration-150 {dragging
+		class="flex min-h-8.5 flex-col items-center gap-1 transition-opacity duration-150 {dragging
 			? 'opacity-0'
 			: 'opacity-100'}"
 	>

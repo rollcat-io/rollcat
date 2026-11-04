@@ -61,10 +61,10 @@
 <svelte:window onpointerdown={closeOnOutside} onkeydown={closeOnEscape} />
 
 <header
-	class="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-center justify-between gap-3 bg-[linear-gradient(180deg,rgba(5,3,12,0.94)_0%,rgba(5,3,12,0.6)_55%,transparent_100%)] px-[18px] pt-[calc(14px_+_env(safe-area-inset-top,0px))] pb-[30px] max-sm:gap-2 max-sm:px-3 max-sm:pt-[calc(10px_+_env(safe-area-inset-top,0px))] max-sm:pb-[26px]"
+	class="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-center justify-between gap-3 bg-[linear-gradient(180deg,rgba(5,3,12,0.94)_0%,rgba(5,3,12,0.6)_55%,transparent_100%)] px-4.5 pt-[calc(14px+env(safe-area-inset-top,0px))] pb-7.5 max-sm:gap-2 max-sm:px-3 max-sm:pt-[calc(10px+env(safe-area-inset-top,0px))] max-sm:pb-6.5"
 >
 	<a
-		class="pointer-events-auto text-inherit no-underline [outline-offset:6px]"
+		class="pointer-events-auto text-inherit no-underline outline-offset-[6px]"
 		href={resolve('/')}
 		aria-label="UPUPGO home"
 	>
@@ -75,7 +75,7 @@
 		{#if showBalance}
 			<button
 				type="button"
-				class="inline-flex cursor-pointer items-baseline gap-1.5 rounded-full border bg-panel/60 px-3 py-2 shadow-[inset_0_0_18px_rgba(61,255,192,0.06)] transition-[border-color,box-shadow] hover:border-neon/50 hover:shadow-[0_0_20px_rgba(61,255,192,0.12)] max-sm:px-2.5 max-sm:py-[7px] {mode ===
+				class="inline-flex cursor-pointer items-baseline gap-1.5 rounded-full border bg-panel/60 px-3 py-2 shadow-[inset_0_0_18px_rgba(61,255,192,0.06)] transition-[border-color,box-shadow] hover:border-neon/50 hover:shadow-[0_0_20px_rgba(61,255,192,0.12)] max-sm:px-2.5 max-sm:py-1.75 {mode ===
 				'demo'
 					? 'border-ice/30'
 					: 'border-neon/25'}"
@@ -83,7 +83,7 @@
 				aria-label={mode === 'live' ? 'Deposit SOL' : 'Demo balance'}
 			>
 				{#if mode === 'demo'}<span
-						class="mr-0.5 rounded-full border border-ice/35 px-[5px] py-0.5 text-[8px] tracking-[0.2em] text-ice"
+						class="mr-0.5 rounded-full border border-ice/35 px-1.25 py-0.5 text-[8px] tracking-[0.2em] text-ice"
 						>DEMO</span
 					>{/if}
 				<span
@@ -99,7 +99,7 @@
 
 		<button
 			type="button"
-			class="grid size-[38px] cursor-pointer place-items-center rounded-full border border-white/10 bg-panel/50 text-muted-strong transition-colors hover:border-neon/35 hover:text-neon max-sm:size-[34px] [&_svg]:size-[18px]"
+			class="grid size-9.5 cursor-pointer place-items-center rounded-full border border-white/10 bg-panel/50 text-muted-strong transition-colors hover:border-neon/35 hover:text-neon max-sm:size-8.5 [&_svg]:size-4.5"
 			onclick={() => sound.toggle()}
 			aria-label={sound.enabled ? 'Mute sound' : 'Enable sound'}
 			title={sound.enabled ? 'Mute sound' : 'Enable sound'}
@@ -132,9 +132,9 @@
 		<div class="relative" bind:this={wrap}>
 			<button
 				type="button"
-				class="inline-flex h-[38px] cursor-pointer items-center gap-[7px] rounded-full border bg-panel/55 px-3.5 text-[10px] font-semibold tracking-[0.18em] transition-colors hover:border-violet/40 hover:text-white max-sm:h-[34px] max-sm:px-2.5 {session
-					? 'border-violet/[0.28] text-[#e9ecff]'
-					: 'border-white/[0.12] text-muted-strong'}"
+				class="inline-flex h-9.5 cursor-pointer items-center gap-1.75 rounded-full border bg-panel/55 px-3.5 text-[10px] font-semibold tracking-[0.18em] transition-colors hover:border-violet/40 hover:text-white max-sm:h-8.5 max-sm:px-2.5 {session
+					? 'border-violet/28 text-[#e9ecff]'
+					: 'border-white/12 text-muted-strong'}"
 				onclick={toggleMenu}
 				aria-haspopup="menu"
 				aria-expanded={menuOpen}
@@ -151,12 +151,12 @@
 
 			{#if menuOpen}
 				<div
-					class="absolute top-[calc(100%_+_8px)] right-0 flex min-w-[190px] animate-menu-in flex-col rounded-[14px] border border-violet/25 bg-[#080514]/[0.97] p-1.5 shadow-[0_18px_60px_rgba(0,0,0,0.65),0_0_30px_rgba(164,92,255,0.08)] backdrop-blur-[16px]"
+					class="absolute top-[calc(100%+8px)] right-0 flex min-w-47.5 animate-menu-in flex-col rounded-[14px] border border-violet/25 bg-[#080514]/97 p-1.5 shadow-[0_18px_60px_rgba(0,0,0,0.65),0_0_30px_rgba(164,92,255,0.08)] backdrop-blur-lg"
 					role="menu"
 				>
 					{#if session}
 						<div
-							class="mb-1 border-b border-white/[0.07] px-2.5 pt-2 pb-2.5 text-[10px] tracking-[0.12em] text-muted"
+							class="mb-1 border-b border-white/7 px-2.5 pt-2 pb-2.5 text-[10px] tracking-[0.12em] text-muted"
 						>
 							{shortWallet(session.wallet, 6, 6)}
 						</div>
@@ -202,7 +202,7 @@
 								onclick={() => (menuOpen = false)}>ADMIN</a
 							>
 						{/if}
-						<div class="mx-1.5 my-1 h-px bg-white/[0.07]"></div>
+						<div class="mx-1.5 my-1 h-px bg-white/7"></div>
 						<button
 							type="button"
 							role="menuitem"

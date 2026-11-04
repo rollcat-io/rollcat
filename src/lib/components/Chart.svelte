@@ -189,7 +189,7 @@
 </script>
 
 <div
-	class="pointer-events-auto absolute inset-x-0 top-[calc(52px_+_env(safe-area-inset-top,0px))] bottom-[92px] z-[5] max-[700px]:top-[calc(46px_+_env(safe-area-inset-top,0px))] max-[700px]:bottom-[172px]"
+	class="pointer-events-auto absolute inset-x-0 top-[calc(52px+env(safe-area-inset-top,0px))] bottom-23 z-5 max-[700px]:top-[calc(46px+env(safe-area-inset-top,0px))] max-[700px]:bottom-43"
 	aria-hidden="true"
 >
 	<div

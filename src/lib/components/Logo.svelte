@@ -5,8 +5,8 @@
 <span class="inline-flex items-center gap-2.5 select-none {compact ? 'compact' : ''}">
 	<svg
 		class="mark shrink-0 drop-shadow-[0_0_12px_rgba(34,232,255,0.38)] {compact
-			? 'size-[30px]'
-			: 'size-[34px] max-[520px]:size-7'}"
+			? 'size-7.5'
+			: 'size-8.5 max-[520px]:size-7'}"
 		viewBox="0 0 512 512"
 		aria-hidden="true"
 	>

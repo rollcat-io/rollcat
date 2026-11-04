@@ -154,10 +154,10 @@
 			Deposits are not configured on this deployment.
 		</div>
 	{:else}
-		<div class="grid grid-cols-[190px_1fr] gap-[18px] max-[560px]:grid-cols-1">
+		<div class="grid grid-cols-[190px_1fr] gap-4.5 max-[560px]:grid-cols-1">
 			<div class="flex flex-col gap-2.5 max-[560px]:items-center">
 				<div
-					class="grid aspect-square place-items-center overflow-hidden rounded-xl border border-ice/[0.22] bg-[#06030f] p-2 max-[560px]:w-[170px]"
+					class="grid aspect-square place-items-center overflow-hidden rounded-xl border border-ice/22 bg-panel p-2 max-[560px]:w-42.5"
 				>
 					{#if qrDataUrl}
 						<img class="size-full rounded-md" src={qrDataUrl} alt="Solana deposit QR code" />
@@ -168,7 +168,7 @@
 					{/if}
 				</div>
 				<label
-					class="flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.02] px-2.5 py-[7px] text-[8px] tracking-[0.18em] text-muted max-[560px]:w-[170px]"
+					class="flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/2 px-2.5 py-1.75 text-[8px] tracking-[0.18em] text-muted max-[560px]:w-42.5"
 				>
 					<span>AMOUNT</span>
 					<input
@@ -182,18 +182,18 @@
 				{#if uri}
 					<!-- eslint-disable svelte/no-navigation-without-resolve -->
 					<a
-						class="p-[5px] text-center text-[8px] tracking-[0.18em] text-ice no-underline"
+						class="p-1.25 text-center text-[8px] tracking-[0.18em] text-ice no-underline"
 						href={uri}>OPEN IN WALLET</a
 					>
 					<!-- eslint-enable svelte/no-navigation-without-resolve -->
 				{/if}
 			</div>
 
-			<div class="flex min-w-0 flex-col gap-[9px]">
+			<div class="flex min-w-0 flex-col gap-2.25">
 				<div class="text-[8px] tracking-[0.22em] text-muted">TREASURY ADDRESS</div>
 				<button
 					type="button"
-					class="flex w-full cursor-pointer items-center gap-2 rounded-lg border border-white/[0.09] bg-white/[0.025] px-2.5 py-[9px] text-left font-mono text-[10px] [overflow-wrap:anywhere] text-[#dfe4ff]"
+					class="flex w-full cursor-pointer items-center gap-2 rounded-lg border border-white/9 bg-white/2.5 px-2.5 py-2.25 text-left font-mono text-[10px] wrap-anywhere text-[#dfe4ff]"
 					onclick={copyAddress}
 					title="Copy address"
 				>
@@ -202,14 +202,14 @@
 						>{copied ? 'COPIED' : 'COPY'}</span
 					>
 				</button>
-				<p class="m-0 text-[9px] leading-[1.5] text-muted">
+				<p class="m-0 text-[9px] leading-normal text-muted">
 					Scan the code or send SOL to this address from the wallet you logged in with.
 				</p>
 
 				{#if auth.getSigningAdapter()}
 					<button
 						type="button"
-						class="mt-auto cursor-pointer rounded-[9px] border border-neon/45 bg-neon/10 px-3 py-[11px] text-[9px] font-bold tracking-[0.16em] text-neon hover:enabled:bg-neon/15 disabled:cursor-wait disabled:opacity-45"
+						class="mt-auto cursor-pointer rounded-[9px] border border-neon/45 bg-neon/10 px-3 py-2.75 text-[9px] font-bold tracking-[0.16em] text-neon hover:enabled:bg-neon/15 disabled:cursor-wait disabled:opacity-45"
 						onclick={sendWithWallet}
 						disabled={busy || verifying}
 					>
@@ -220,7 +220,7 @@
 		</div>
 
 		<div
-			class="mt-[18px] mb-2.5 flex items-center gap-2.5 text-[8px] tracking-[0.2em] text-muted before:h-px before:flex-1 before:bg-white/[0.07] before:content-[''] after:h-px after:flex-1 after:bg-white/[0.07] after:content-['']"
+			class="mt-4.5 mb-2.5 flex items-center gap-2.5 text-[8px] tracking-[0.2em] text-muted before:h-px before:flex-1 before:bg-white/7 before:content-[''] after:h-px after:flex-1 after:bg-white/7 after:content-['']"
 		>
 			<span>ALREADY SENT?</span>
 		</div>
@@ -233,7 +233,7 @@
 			}}
 		>
 			<input
-				class="min-w-0 flex-1 rounded-lg border border-white/10 bg-white/[0.02] p-2.5 font-mono text-[10px] text-[#edf0ff] outline-none focus:border-ice/40"
+				class="min-w-0 flex-1 rounded-lg border border-white/10 bg-white/2 p-2.5 font-mono text-[10px] text-[#edf0ff] outline-none focus:border-ice/40"
 				bind:value={pastedSignature}
 				placeholder="Paste transaction signature"
 				autocomplete="off"
@@ -241,7 +241,7 @@
 			/>
 			<button
 				type="submit"
-				class="cursor-pointer rounded-[9px] border border-violet/40 bg-violet/10 px-3 py-[11px] text-[9px] font-bold tracking-[0.16em] text-[#d9c8ff] disabled:cursor-wait disabled:opacity-45"
+				class="cursor-pointer rounded-[9px] border border-violet/40 bg-violet/10 px-3 py-2.75 text-[9px] font-bold tracking-[0.16em] text-[#d9c8ff] disabled:cursor-wait disabled:opacity-45"
 				disabled={verifying || !pastedSignature.trim()}
 			>
 				{verifying ? 'CHECKING…' : 'VERIFY'}
@@ -250,7 +250,7 @@
 
 		{#if error}
 			<div
-				class="mt-3 rounded-lg border border-hot/30 bg-hot/10 px-2.5 py-[9px] text-[9.5px] leading-[1.45] text-[#ffd4e6]"
+				class="mt-3 rounded-lg border border-hot/30 bg-hot/10 px-2.5 py-2.25 text-[9.5px] leading-[1.45] text-[#ffd4e6]"
 				role="alert"
 			>
 				{error}
@@ -258,7 +258,7 @@
 		{/if}
 		{#if success}
 			<div
-				class="mt-3 rounded-lg border border-neon/30 bg-neon/10 px-2.5 py-[9px] text-[9.5px] leading-[1.45] text-[#c9ffec]"
+				class="mt-3 rounded-lg border border-neon/30 bg-neon/10 px-2.5 py-2.25 text-[9.5px] leading-[1.45] text-[#c9ffec]"
 				role="status"
 			>
 				{success}

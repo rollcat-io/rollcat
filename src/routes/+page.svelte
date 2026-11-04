@@ -66,7 +66,7 @@
 	<h1 class="sr-only">UPUPGO — 5 second SOL up or down prediction game</h1>
 	<div class="pointer-events-none absolute inset-0 z-0 stage-backdrop" aria-hidden="true">
 		<div
-			class="absolute inset-x-[10%] -top-[20%] h-[55%] bg-[radial-gradient(ellipse_at_50%_30%,rgba(164,92,255,0.16),transparent_65%)] blur-[40px]"
+			class="absolute inset-x-[10%] top-[-20%] h-[55%] bg-[radial-gradient(ellipse_at_50%_30%,rgba(164,92,255,0.16),transparent_65%)] blur-2xl"
 		></div>
 		<div class="absolute inset-0 stage-grid opacity-50"></div>
 		<div
