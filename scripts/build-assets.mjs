@@ -71,62 +71,111 @@ const faces = [
 	{
 		out: 'flat/face-smirk.webp',
 		src: 'Pngimg.com_-_wojak_PNG109603.webp',
-		crop: { left: 0, top: 45, width: 491, height: 491 }
+		centre: { x: 270, y: 235 },
+		size: 560,
+		bg: 'none',
+		flip: true,
+		whiteBg: true
 	},
 	{
 		out: 'win/face-win-coomer.webp',
 		src: 'Coomer.webp',
-		crop: { left: 90, top: 0, width: 820, height: 820 }
+		centre: { x: 500, y: 430 },
+		size: 790,
+		bg: 'flat',
+		bodyBox: { left: 150, top: 740, right: 850, bottom: 832 },
+		whiteBg: true
 	},
 	{
 		out: 'win/face-win-boomer.webp',
 		src: 'Boomer_Wojak.webp',
-		crop: { left: 20, top: 0, width: 340, height: 340 }
+		centre: { x: 242, y: 135 },
+		size: 340,
+		bg: 'flat',
+		flip: true,
+		fillBox: { left: 95, top: 0, right: 385, bottom: 305 },
+		whiteBg: true
 	},
 	{
 		out: 'win/face-win-soy.webp',
 		src: 'soyjack.png',
-		crop: { left: 0, top: 40, width: 600, height: 600 }
+		centre: { x: 300, y: 355 },
+		size: 640,
+		bg: 'flat',
+		fillBox: { left: 35, top: 70, right: 575, bottom: 655 },
+		bodyBox: { left: 0, top: 550, right: 600, bottom: 675 },
+		whiteBg: true
 	},
 	{
 		out: 'lose/face-lose-cry.webp',
 		src: 'Crying_wojak.webp',
-		crop: { left: 16, top: 0, width: 600, height: 600 }
+		centre: { x: 366, y: 320 },
+		size: 620,
+		bg: 'flat',
+		flip: true,
+		fillBox: { left: 90, top: 15, right: 640, bottom: 665 },
+		whiteBg: true
 	},
 	{
 		out: 'lose/face-lose-doomer.webp',
 		src: 'Doomer.webp',
-		crop: { left: 61, top: 0, width: 427, height: 427 }
+		centre: { x: 274, y: 213 },
+		size: 427,
+		bg: 'none',
+		flip: true,
+		whiteBg: true
 	},
 	{
 		out: 'lose/face-lose-bogdanoff.webp',
 		src: 'bogdanoff-call.jpg',
-		crop: { left: 150, top: 10, width: 620, height: 620 }
+		centre: { x: 410, y: 354 },
+		size: 620,
+		bg: 'none'
 	},
 	{
 		out: 'lose/face-lose-rage.webp',
 		src: 'PngItem_2964915.webp',
-		crop: { left: 0, top: 20, width: 584, height: 584 }
+		centre: { x: 320, y: 395 },
+		size: 580,
+		bg: 'none',
+		flip: true,
+		whiteBg: true
 	},
 	{
 		out: 'lose/face-lose-cope.webp',
 		src: 'I_hug_that_feel.webp',
-		crop: { left: 100, top: 60, width: 400, height: 400 }
+		centre: { x: 300, y: 260 },
+		size: 400,
+		bg: 'none',
+		whiteBg: true
 	},
 	{
 		out: 'flat/face-flat-wojak.webp',
 		src: 'flatline/3573_5c55a9d50b1bcbde.png',
-		crop: { left: 260, top: 0, width: 740, height: 740 }
+		centre: { x: 645, y: 370 },
+		size: 740,
+		bg: 'none',
+		flip: true,
+		whiteBg: true
 	},
 	{
 		out: 'flat/face-flat-soy.webp',
 		src: 'flatline/4342_d970892726f543ea.png',
-		crop: { left: 50, top: 20, width: 720, height: 720 }
+		centre: { x: 410, y: 405 },
+		size: 860,
+		bg: 'flat',
+		fillBox: { left: 90, top: 5, right: 735, bottom: 805 },
+		bodyBox: { left: 0, top: 580, right: 775, bottom: 835 },
+		whiteBg: true
 	},
 	{
 		out: 'flat/face-flat-pepe.webp',
 		src: 'flatline/pepe-sweating.webp',
-		crop: { left: 0, top: 10, width: 400, height: 400 }
+		centre: { x: 200, y: 210 },
+		size: 480,
+		bg: 'flat',
+		flip: true,
+		whiteBg: true
 	}
 ];
 
@@ -148,6 +197,222 @@ const sounds = [
 const fileToDataUri = (file, mime) =>
 	existsSync(file) ? `data:${mime};base64,${readFileSync(file).toString('base64')}` : '';
 
+const isBackgroundPixel = (r, g, b, a) => {
+	if (a < 16) return true;
+	const min = Math.min(r, g, b);
+	const max = Math.max(r, g, b);
+	return max - min <= 28 && min >= 170;
+};
+
+/**
+ * Finds the bright, neutral background connected to the crop border. This
+ * removes white paper and the fake checkerboard baked into some webp files
+ * without touching white pixels enclosed by ink.
+ */
+function backgroundMask(data, width, height) {
+	const bg = new Uint8Array(width * height);
+	const queue = new Int32Array(width * height);
+	let head = 0;
+	let tail = 0;
+
+	const isBackground = (i) =>
+		isBackgroundPixel(data[i * 4], data[i * 4 + 1], data[i * 4 + 2], data[i * 4 + 3]);
+
+	const push = (i) => {
+		if (!bg[i] && isBackground(i)) {
+			bg[i] = 1;
+			queue[tail++] = i;
+		}
+	};
+
+	for (let x = 0; x < width; x += 1) {
+		push(x);
+		push((height - 1) * width + x);
+	}
+	for (let y = 0; y < height; y += 1) {
+		push(y * width);
+		push(y * width + width - 1);
+	}
+
+	while (head < tail) {
+		const i = queue[head++];
+		const x = i % width;
+		const y = (i - x) / width;
+		if (x > 0) push(i - 1);
+		if (x < width - 1) push(i + 1);
+		if (y > 0) push(i - width);
+		if (y < height - 1) push(i + width);
+	}
+
+	return bg;
+}
+
+/**
+ * Line-art faces share the background's white, so a plain key leaves the face
+ * hollow. Flood the white from seeds in the head and then fill enclosed white
+ * pockets (glasses lenses, etc.), all clipped to a tight head box.
+ */
+function fillFace(data, width, height, box) {
+	const left = Math.max(0, Math.floor(box.left));
+	const right = Math.min(width - 1, Math.ceil(box.right));
+	const top = Math.max(0, Math.floor(box.top));
+	const bottom = Math.min(height - 1, Math.ceil(box.bottom));
+	if (right - left < 2 || bottom - top < 2) return;
+
+	const bgLike = new Uint8Array(width * height);
+	for (let y = top; y <= bottom; y += 1) {
+		for (let x = left; x <= right; x += 1) {
+			const p = (y * width + x) * 4;
+			if (isBackgroundPixel(data[p], data[p + 1], data[p + 2], data[p + 3])) {
+				bgLike[y * width + x] = 1;
+			}
+		}
+	}
+
+	const queue = new Int32Array(width * height);
+	const boxIn = (x, y) => x >= left && x <= right && y >= top && y <= bottom;
+
+	const flood = (start) => {
+		const reached = new Uint8Array(width * height);
+		let head = 0;
+		let tail = 0;
+		const push = (i) => {
+			if (!reached[i] && bgLike[i]) {
+				reached[i] = 1;
+				queue[tail++] = i;
+			}
+		};
+		push(start);
+		while (head < tail) {
+			const i = queue[head++];
+			const x = i % width;
+			const y = (i - x) / width;
+			if (x > left) push(i - 1);
+			if (x < right) push(i + 1);
+			if (y > top) push(i - width);
+			if (y < bottom) push(i + width);
+		}
+		return reached;
+	};
+
+	const paint = (mark) => {
+		for (let y = top; y <= bottom; y += 1) {
+			for (let x = left; x <= right; x += 1) {
+				const i = y * width + x;
+				if (!mark[i]) continue;
+				const p = i * 4;
+				data[p] = 255;
+				data[p + 1] = 255;
+				data[p + 2] = 255;
+				data[p + 3] = 255;
+			}
+		}
+	};
+
+	// Forehead, face centre, and chin: glasses and hair lines can split the
+	// white into several regions, so seed each one.
+	const seeds = [
+		[Math.round((left + right) / 2), Math.round(top + (bottom - top) * 0.3)],
+		[Math.round((left + right) / 2), Math.round((top + bottom) / 2)],
+		[Math.round((left + right) / 2), Math.round(top + (bottom - top) * 0.7)]
+	];
+	const filled = new Uint8Array(width * height);
+	for (const [sx, sy] of seeds) {
+		let seed = -1;
+		for (let radius = 0; radius < 40 && seed === -1; radius += 1) {
+			for (let dy = -radius; dy <= radius && seed === -1; dy += 1) {
+				for (let dx = -radius; dx <= radius; dx += 1) {
+					const x = sx + dx;
+					const y = sy + dy;
+					if (!boxIn(x, y)) continue;
+					const i = y * width + x;
+					if (bgLike[i]) {
+						seed = i;
+						break;
+					}
+				}
+			}
+		}
+		if (seed === -1) continue;
+		const region = flood(seed);
+		for (let i = 0; i < filled.length; i += 1) {
+			if (region[i]) filled[i] = 1;
+		}
+	}
+	paint(filled);
+
+	// Everything still white and enclosed by ink inside the box joins the face.
+	const reachedFromEdge = new Uint8Array(width * height);
+	let head = 0;
+	let tail = 0;
+	const push = (i) => {
+		if (!reachedFromEdge[i] && bgLike[i]) {
+			reachedFromEdge[i] = 1;
+			queue[tail++] = i;
+		}
+	};
+	for (let x = left; x <= right; x += 1) {
+		push(top * width + x);
+		push(bottom * width + x);
+	}
+	for (let y = top; y <= bottom; y += 1) {
+		push(y * width + left);
+		push(y * width + right);
+	}
+	while (head < tail) {
+		const i = queue[head++];
+		const x = i % width;
+		const y = (i - x) / width;
+		if (x > left) push(i - 1);
+		if (x < right) push(i + 1);
+		if (y > top) push(i - width);
+		if (y < bottom) push(i + width);
+	}
+	const holes = new Uint8Array(width * height);
+	for (let y = top; y <= bottom; y += 1) {
+		for (let x = left; x <= right; x += 1) {
+			const i = y * width + x;
+			if (bgLike[i] && !reachedFromEdge[i]) holes[i] = 1;
+		}
+	}
+	paint(holes);
+}
+
+/**
+ * Fill the white body below the face. The torso is open at the crop edge, so
+ * keying makes it transparent; on each row, fill between the outermost ink
+ * (shoulders/torso outline) to restore the body without spilling outside it.
+ */
+function fillBetweenInk(data, width, height, box) {
+	const left = Math.max(0, Math.floor(box.left));
+	const right = Math.min(width - 1, Math.ceil(box.right));
+	const top = Math.max(0, Math.floor(box.top));
+	const bottom = Math.min(height - 1, Math.ceil(box.bottom));
+
+	for (let y = top; y <= bottom; y += 1) {
+		let min = -1;
+		let max = -1;
+		for (let x = left; x <= right; x += 1) {
+			const p = (y * width + x) * 4;
+			const ink = !isBackgroundPixel(data[p], data[p + 1], data[p + 2], data[p + 3]);
+			if (ink) {
+				if (min === -1) min = x;
+				max = x;
+			}
+		}
+		if (min === -1 || max - min < 8) continue;
+		for (let x = min + 1; x < max; x += 1) {
+			const p = (y * width + x) * 4;
+			if (isBackgroundPixel(data[p], data[p + 1], data[p + 2], data[p + 3])) {
+				data[p] = 255;
+				data[p + 1] = 255;
+				data[p + 2] = 255;
+				data[p + 3] = 255;
+			}
+		}
+	}
+}
+
 async function buildFaces() {
 	await mkdir(facesDir, { recursive: true });
 	const circle = Buffer.from(
@@ -160,12 +425,90 @@ async function buildFaces() {
 			console.warn(`missing face source: ${input}`);
 			continue;
 		}
+
+		const meta = await sharp(input).metadata();
+		const half = face.size / 2;
+		const left = Math.round(face.centre.x - half);
+		const top = Math.round(face.centre.y - half);
+		const padLeft = Math.max(0, -left);
+		const padTop = Math.max(0, -top);
+		const padRight = Math.max(0, left + face.size - (meta.width ?? 0));
+		const padBottom = Math.max(0, top + face.size - (meta.height ?? 0));
+
+		let pipeline;
+		if (padLeft || padTop || padRight || padBottom) {
+			const source = await sharp(input).ensureAlpha().png().toBuffer();
+			pipeline = sharp(
+				await sharp({
+					create: {
+						width: (meta.width ?? 0) + padLeft + padRight,
+						height: (meta.height ?? 0) + padTop + padBottom,
+						channels: 4,
+						background: { r: 255, g: 255, b: 255, alpha: face.bg === 'none' ? 0 : 1 }
+					}
+				})
+					.composite([{ input: source, left: padLeft, top: padTop }])
+					.png()
+					.toBuffer()
+			);
+		} else {
+			pipeline = sharp(input).ensureAlpha();
+		}
+
+		pipeline = pipeline
+			.extract({ left: left + padLeft, top: top + padTop, width: face.size, height: face.size })
+			.resize(384, 384, { fit: 'fill' });
+		if (face.flip) pipeline = pipeline.flop();
+
+		const { data, info } = await pipeline.raw().toBuffer({ resolveWithObject: true });
+
+		if (face.bg === 'flat') {
+			const mask = backgroundMask(data, info.width, info.height);
+			for (let i = 0; i < mask.length; i += 1) {
+				if (mask[i]) data[i * 4 + 3] = 0;
+			}
+		}
+
+		const scale = 384 / face.size;
+		const mapPoint = (x, y) => {
+			let px = (x - left) * scale;
+			if (face.flip) px = 383 - px;
+			return [px, (y - top) * scale];
+		};
+		const mappedBox = (box) => {
+			const [x0, y0] = mapPoint(box.left, box.top);
+			const [x1, y1] = mapPoint(box.right, box.bottom);
+			return {
+				left: Math.min(x0, x1),
+				right: Math.max(x0, x1),
+				top: Math.min(y0, y1),
+				bottom: Math.max(y0, y1)
+			};
+		};
+
+		if (face.fillBox) {
+			fillFace(data, info.width, info.height, mappedBox(face.fillBox));
+		}
+
+		if (face.bodyBox) {
+			fillBetweenInk(data, info.width, info.height, mappedBox(face.bodyBox));
+		}
+
+		// Some faces read much better on an opaque white disc than on the dark
+		// reactor background. Flatten them to white before the circular mask.
+		if (face.whiteBg) {
+			for (let i = 0; i < data.length; i += 4) {
+				const alpha = data[i + 3] / 255;
+				data[i] = Math.round(data[i] * alpha + 255 * (1 - alpha));
+				data[i + 1] = Math.round(data[i + 1] * alpha + 255 * (1 - alpha));
+				data[i + 2] = Math.round(data[i + 2] * alpha + 255 * (1 - alpha));
+				data[i + 3] = 255;
+			}
+		}
+
 		const outPath = path.join(facesDir, face.out);
 		await mkdir(path.dirname(outPath), { recursive: true });
-		await sharp(input)
-			.extract(face.crop)
-			.resize(384, 384, { fit: 'cover' })
-			.ensureAlpha()
+		await sharp(data, { raw: { width: info.width, height: info.height, channels: 4 } })
 			.composite([{ input: circle, blend: 'dest-in' }])
 			.webp({ quality: 84, alphaQuality: 92, effort: 6 })
 			.toFile(outPath);
