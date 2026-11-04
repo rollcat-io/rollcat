@@ -1,0 +1,49 @@
+@keyframes heartbeat {
+	0%,
+	100% {
+		transform: scale(1);
+	}
+	10% {
+		transform: scale(1.055, 1.025);
+	}
+	18% {
+		transform: scale(1.005);
+	}
+	28% {
+		transform: scale(1.095, 1.06);
+	}
+	44% {
+		transform: scale(1);
+	}
+	58% {
+		transform: scale(1.02);
+	}
+	72% {
+		transform: scale(1);
+	}
+}
+
+@keyframes heartbeat-hot {
+	0%,
+	100% {
+		transform: scale(1.02);
+	}
+	12% {
+		transform: scale(1.115, 1.08);
+	}
+	24% {
+		transform: scale(1.03);
+	}
+	38% {
+		transform: scale(1.15, 1.1);
+	}
+	56% {
+		transform: scale(1.04);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.heartbeat {
+		animation: none !important;
+	}
+}

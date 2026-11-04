@@ -1,23 +1,12 @@
 <script lang="ts">
 	import { calcNetLamports, formatSignedSol, isFlatline } from '#lib/game/economics';
 	import { useGameContext } from '#lib/game/context';
+	import { reactionBubble, type ReactorTone } from './reactor/reactions';
+	import { chipToneClass } from './reactor/reactor-styles';
+	import ReactorBubble from './reactor/ReactorBubble.svelte';
+	import ReactorFace from './reactor/ReactorFace.svelte';
 
 	const { game } = useGameContext();
-
-	const REACTIONS = {
-		win: ['LFG', 'SEND IT', 'SO BACK', 'GG'],
-		lose: ['IT IS OVER', 'COOKED', 'PAPER HANDS', 'COPE'],
-		flat: ['SIDEWAYS', 'FLAT.', 'NOTHING']
-	} as const;
-
-	function hash(text: string): number {
-		let value = 2166136261;
-		for (let i = 0; i < text.length; i += 1) {
-			value ^= text.charCodeAt(i);
-			value = Math.imul(value, 16777619);
-		}
-		return value >>> 0;
-	}
 
 	const bet = $derived(game.active);
 	const result = $derived(game.lastResult);
@@ -33,7 +22,7 @@
 		result ? isFlatline(result.status, result.startPrice, result.endPrice) : false
 	);
 
-	const tone = $derived<'win' | 'lose' | 'flat'>(
+	const tone = $derived<ReactorTone>(
 		bet
 			? tied
 				? 'flat'
@@ -51,53 +40,12 @@
 
 	const bubble = $derived.by(() => {
 		const seed = bet?.id ?? (result ? String(result.at) : '');
-		const options = REACTIONS[tone];
-		return options[hash(seed) % options.length];
+		return reactionBubble(seed, tone);
 	});
 
 	const delta = $derived(game.deltaPercent);
 	const net = $derived(
 		result ? calcNetLamports(result.status, result.payoutLamports, result.debitLamports) : 0
-	);
-
-	const frame = $derived(
-		tone === 'win'
-			? 'shadow-[0_0_0_1px_rgba(61,255,192,0.35),0_18px_50px_rgba(0,0,0,0.65),0_0_46px_rgba(61,255,192,0.28)]'
-			: tone === 'lose'
-				? 'shadow-[0_0_0_1px_rgba(255,46,136,0.32),0_18px_50px_rgba(0,0,0,0.65),0_0_46px_rgba(255,46,136,0.24)]'
-				: 'shadow-[0_0_0_1px_rgba(255,216,77,0.32),0_18px_50px_rgba(0,0,0,0.65),0_0_46px_rgba(255,216,77,0.22)]'
-	);
-
-	const bubbleTone = $derived(
-		tone === 'win'
-			? 'border-neon/35 text-neon'
-			: tone === 'lose'
-				? 'border-hot/35 text-hot'
-				: 'border-flat/35 text-flat'
-	);
-
-	const tailStroke = $derived(
-		tone === 'win'
-			? 'stroke-[rgba(61,255,192,0.35)]'
-			: tone === 'lose'
-				? 'stroke-[rgba(255,46,136,0.35)]'
-				: 'stroke-[rgba(255,216,77,0.35)]'
-	);
-
-	const halo = $derived(
-		tone === 'win'
-			? 'bg-[radial-gradient(circle,rgba(61,255,192,0.26),transparent_66%)]'
-			: tone === 'lose'
-				? 'bg-[radial-gradient(circle,rgba(255,46,136,0.24),transparent_66%)]'
-				: 'bg-[radial-gradient(circle,rgba(255,216,77,0.2),transparent_66%)]'
-	);
-
-	const chipTone = $derived(
-		tone === 'win'
-			? 'border-neon/30 bg-neon/7 text-neon'
-			: tone === 'lose'
-				? 'border-hot/30 bg-hot/7 text-hot'
-				: 'border-flat/30 bg-flat/7 text-flat'
 	);
 
 	const idleMotion = $derived(
@@ -115,68 +63,13 @@
 		aria-hidden="true"
 	>
 		{#key bet?.id ?? result?.at}
-			<div
-				class="bubble relative rounded-[10px] border bg-[#080514]/88 px-2.5 py-1.5 text-center font-display text-[10px] font-black tracking-[0.16em] whitespace-nowrap backdrop-blur-[6px] motion-safe:animate-bubble-in lg:rounded-xl lg:px-2.5 lg:py-1.5 lg:text-[13px] xl:text-[14.5px] 2xl:px-3 2xl:py-1.5 2xl:text-[16px] {bubbleTone}"
-			>
-				{bubble}
-				<span
-					class="absolute top-full left-1/2 size-2 -translate-x-1/2 -translate-y-1 rotate-45 border-r border-b bg-[#080514] lg:hidden {bubbleTone}"
-				></span>
-				<svg
-					class="absolute top-full left-1/2 hidden h-4.5 w-3.5 -translate-x-1/2 overflow-visible lg:block 2xl:h-5 2xl:w-4"
-					viewBox="0 0 14 18"
-					preserveAspectRatio="none"
-					fill="none"
-					aria-hidden="true"
-				>
-					<path
-						d="M0 0 L7 18 L14 0"
-						class="fill-[#080514] {tailStroke}"
-						stroke-width="1"
-						stroke-linejoin="round"
-						vector-effect="non-scaling-stroke"
-					/>
-				</svg>
-			</div>
-
-			<div class="relative grid size-full place-items-center lg:mt-3 2xl:mt-3.5">
-				<div class="absolute inset-[-10%] rounded-full blur-lg {halo}"></div>
-				<svg
-					class="absolute inset-[-4%] size-[108%] {winning || losing || tied
-						? 'motion-safe:animate-orbit'
-						: ''}"
-					viewBox="0 0 100 100"
-					aria-hidden="true"
-				>
-					<circle
-						cx="50"
-						cy="50"
-						r="48"
-						fill="none"
-						stroke="rgba(255,255,255,0.22)"
-						stroke-width="0.7"
-						stroke-dasharray="1 5"
-					/>
-				</svg>
-				{#key face}
-					<div class="w-full motion-safe:animate-reaction-pop">
-						<div
-							class="relative aspect-square w-full -rotate-2 rounded-full bg-[#07040f] p-1 lg:p-1.25 {frame} {idleMotion}"
-						>
-							<img
-								class="block size-full rounded-full object-cover"
-								src={face}
-								alt=""
-								draggable="false"
-								decoding="async"
-							/>
-						</div>
-					</div>
-				{/key}
-			</div>
+			<ReactorBubble {bubble} {tone} />
+			<ReactorFace {face} {tone} motion={idleMotion} orbiting={winning || losing || tied} />
 
 			<div
-				class="max-w-full truncate rounded-full border px-2 py-0.75 font-display text-[8.5px] font-bold tracking-[0.14em] whitespace-nowrap tabular-nums lg:px-2.5 lg:py-0.75 lg:text-[10px] 2xl:text-[11px] {chipTone}"
+				class="max-w-full truncate rounded-full border px-2 py-0.75 font-display text-[8.5px] font-bold tracking-[0.14em] whitespace-nowrap tabular-nums lg:px-2.5 lg:py-0.75 lg:text-[10px] 2xl:text-[11px] {chipToneClass(
+					tone
+				)}"
 			>
 				{#if bet}
 					{delta === null

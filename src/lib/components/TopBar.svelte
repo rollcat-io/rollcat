@@ -1,10 +1,13 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { formatSol, shortWallet } from '#lib/game/economics';
+	import { shortWallet } from '#lib/game/economics';
 	import { useGameContext } from '#lib/game/context';
 	import Logo from './Logo.svelte';
+	import AccountMenu from './topbar/AccountMenu.svelte';
+	import BalancePill from './topbar/BalancePill.svelte';
+	import SoundToggle from './topbar/SoundToggle.svelte';
 
-	const { auth, game, sound } = useGameContext();
+	const { auth, game } = useGameContext();
 
 	let menuOpen = $state(false);
 	let wrap = $state<HTMLDivElement | null>(null);
@@ -30,32 +33,6 @@
 	function closeOnEscape(event: KeyboardEvent): void {
 		if (event.key === 'Escape') menuOpen = false;
 	}
-
-	async function logout(): Promise<void> {
-		menuOpen = false;
-		await game.logout();
-	}
-
-	function goLive(): void {
-		menuOpen = false;
-		if (session) game.setMode('live');
-		else auth.openModal();
-	}
-
-	function goDemo(): void {
-		menuOpen = false;
-		game.setMode('demo');
-	}
-
-	function deposit(): void {
-		menuOpen = false;
-		game.openDeposit();
-	}
-
-	const menuItemBase =
-		'block w-full cursor-pointer rounded-lg border-0 bg-transparent px-2.5 py-2.5 text-left text-[10px] font-semibold tracking-[0.18em] no-underline transition-colors hover:bg-violet/15 disabled:cursor-not-allowed disabled:opacity-35';
-	const menuItem = `${menuItemBase} text-[#dfe2f7] hover:text-white`;
-	const dangerItem = `${menuItemBase} text-hot hover:text-hot`;
 </script>
 
 <svelte:window onpointerdown={closeOnOutside} onkeydown={closeOnEscape} />
@@ -72,62 +49,18 @@
 	</a>
 
 	<div class="pointer-events-auto flex items-center gap-2">
-		{#if showBalance}
-			<button
-				type="button"
-				class="inline-flex cursor-pointer items-baseline gap-1.5 rounded-full border bg-panel/60 px-3 py-2 shadow-[inset_0_0_18px_rgba(61,255,192,0.06)] transition-[border-color,box-shadow] hover:border-neon/50 hover:shadow-[0_0_20px_rgba(61,255,192,0.12)] max-sm:px-2.5 max-sm:py-1.75 {mode ===
-				'demo'
-					? 'border-ice/30'
-					: 'border-neon/25'}"
-				onclick={() => (mode === 'live' ? deposit() : (menuOpen = !menuOpen))}
-				aria-label={mode === 'live' ? 'Deposit SOL' : 'Demo balance'}
-			>
-				{#if mode === 'demo'}<span
-						class="mr-0.5 rounded-full border border-ice/35 px-1.25 py-0.5 text-[8px] tracking-[0.2em] text-ice"
-						>DEMO</span
-					>{/if}
-				<span
-					class="font-display text-base font-bold tracking-[0.04em] text-[#f2fff9] tabular-nums max-sm:text-sm"
-					>{formatSol(balance)}</span
-				>
-				<span class="text-[9px] tracking-[0.18em] text-muted max-sm:hidden">SOL</span>
-				{#if mode === 'live'}<span class="ml-0.5 text-sm leading-none text-neon" aria-hidden="true"
-						>+</span
-					>{/if}
-			</button>
+		{#if showBalance && mode}
+			<BalancePill
+				{mode}
+				{balance}
+				onclick={() => {
+					menuOpen = false;
+					if (mode === 'live') game.openDeposit();
+				}}
+			/>
 		{/if}
 
-		<button
-			type="button"
-			class="grid size-9.5 cursor-pointer place-items-center rounded-full border border-white/10 bg-panel/50 text-muted-strong transition-colors hover:border-neon/35 hover:text-neon max-sm:size-8.5 [&_svg]:size-4.5"
-			onclick={() => sound.toggle()}
-			aria-label={sound.enabled ? 'Mute sound' : 'Enable sound'}
-			title={sound.enabled ? 'Mute sound' : 'Enable sound'}
-		>
-			{#if sound.enabled}
-				<svg viewBox="0 0 24 24" aria-hidden="true">
-					<path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor" />
-					<path
-						d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="1.6"
-						stroke-linecap="round"
-					/>
-				</svg>
-			{:else}
-				<svg viewBox="0 0 24 24" aria-hidden="true">
-					<path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor" />
-					<path
-						d="m17 9 4 6m0-6-4 6"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="1.6"
-						stroke-linecap="round"
-					/>
-				</svg>
-			{/if}
-		</button>
+		<SoundToggle />
 
 		<div class="relative" bind:this={wrap}>
 			<button
@@ -150,87 +83,7 @@
 			</button>
 
 			{#if menuOpen}
-				<div
-					class="absolute top-[calc(100%+8px)] right-0 flex min-w-47.5 animate-menu-in flex-col rounded-[14px] border border-violet/25 bg-[#080514]/97 p-1.5 shadow-[0_18px_60px_rgba(0,0,0,0.65),0_0_30px_rgba(164,92,255,0.08)] backdrop-blur-lg"
-					role="menu"
-				>
-					{#if session}
-						<div
-							class="mb-1 border-b border-white/7 px-2.5 pt-2 pb-2.5 text-[10px] tracking-[0.12em] text-muted"
-						>
-							{shortWallet(session.wallet, 6, 6)}
-						</div>
-						{#if mode === 'live'}
-							<button type="button" role="menuitem" class={menuItem} onclick={deposit}
-								>DEPOSIT</button
-							>
-							<button
-								type="button"
-								role="menuitem"
-								class={menuItem}
-								onclick={() => {
-									menuOpen = false;
-									game.openWithdraw();
-								}}
-							>
-								WITHDRAW
-							</button>
-							<button type="button" role="menuitem" class={menuItem} onclick={goDemo}
-								>DEMO MODE</button
-							>
-						{:else}
-							<button type="button" role="menuitem" class={menuItem} onclick={goLive}
-								>GO LIVE</button
-							>
-							<button
-								type="button"
-								role="menuitem"
-								class={menuItem}
-								onclick={() => {
-									menuOpen = false;
-									game.resetDemo();
-								}}
-							>
-								RESET DEMO
-							</button>
-						{/if}
-						{#if auth.isAdmin}
-							<a
-								role="menuitem"
-								class={menuItem}
-								href={resolve('/admin')}
-								onclick={() => (menuOpen = false)}>ADMIN</a
-							>
-						{/if}
-						<div class="mx-1.5 my-1 h-px bg-white/7"></div>
-						<button
-							type="button"
-							role="menuitem"
-							class={dangerItem}
-							onclick={logout}
-							disabled={Boolean(game.active)}
-						>
-							LOG OUT
-						</button>
-					{:else}
-						<button type="button" role="menuitem" class={menuItem} onclick={goLive}>LOG IN</button>
-						{#if mode === 'demo'}
-							<button
-								type="button"
-								role="menuitem"
-								class={menuItem}
-								onclick={() => {
-									menuOpen = false;
-									game.resetDemo();
-								}}
-							>
-								RESET DEMO
-							</button>
-						{:else}
-							<button type="button" role="menuitem" class={menuItem} onclick={goDemo}>DEMO</button>
-						{/if}
-					{/if}
-				</div>
+				<AccountMenu {session} {mode} isAdmin={auth.isAdmin} onclose={() => (menuOpen = false)} />
 			{/if}
 		</div>
 	</div>

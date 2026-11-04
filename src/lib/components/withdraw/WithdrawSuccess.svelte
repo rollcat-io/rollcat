@@ -1,0 +1,39 @@
+<script lang="ts">
+	import { formatSol } from '#lib/game/economics';
+	import type { PublicConfig } from '#lib/game/types';
+	import { explorerUrl } from './withdraw-api';
+
+	let {
+		signature,
+		confirmed,
+		lamports,
+		network
+	}: {
+		signature: string;
+		confirmed: boolean;
+		lamports: number;
+		network: PublicConfig['network'];
+	} = $props();
+</script>
+
+<div class="rounded-xl border border-neon/28 bg-neon/5 px-4 py-5.5 text-center" role="status">
+	<div
+		class="font-display text-[22px] font-extrabold tracking-[0.2em] text-neon [text-shadow:0_0_24px_rgba(61,255,192,0.4)]"
+	>
+		SENT
+	</div>
+	<div class="mt-1.5 font-display text-base text-[#edfff8]">{formatSol(lamports)} SOL</div>
+	<div class="mt-2.5 text-[9px] text-muted">
+		{confirmed ? 'Confirmed on-chain.' : 'Broadcast. Confirmation is still pending.'}
+	</div>
+	<!-- eslint-disable svelte/no-navigation-without-resolve -->
+	<a
+		class="mt-3.5 inline-block text-[8px] tracking-[0.18em] text-ice no-underline"
+		href={explorerUrl(network, signature)}
+		target="_blank"
+		rel="noreferrer"
+	>
+		VIEW ON EXPLORER
+	</a>
+	<!-- eslint-enable svelte/no-navigation-without-resolve -->
+</div>
