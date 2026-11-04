@@ -4,8 +4,8 @@
  * to rebuild a single group: faces, sounds, cat, art).
  *
  * Sources (override with ASSET_DIR / SOUND_DIR):
- *   ../upupgo-gallery  -> faces, spinning cat, background art
- *   ../upupgo-sounds   -> music + stingers
+ *   ../upupgo-gallery  -> faces, spinning cat, background art (legacy folder name)
+ *   ../upupgo-sounds   -> music + stingers (legacy folder name)
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -45,6 +45,14 @@ const catSource = {
 	quality: 70
 };
 
+const catIdlePath = path.join(catDir, 'cat-idle.webp');
+const catLogoData = () => (existsSync(catIdlePath) ? fileToDataUri(catIdlePath, 'image/webp') : '');
+
+/**
+ * Roll Inu's mark is the spinning cat, framed like a coin. The first frame is
+ * embedded so the generated SVG/favicon stays self-contained wherever it is
+ * used as an image.
+ */
 const logoMark = (size = 512) => `
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="${size}" height="${size}">
 	<defs>
@@ -58,13 +66,15 @@ const logoMark = (size = 512) => `
 			<stop offset=".65" stop-color="#8a5cff" stop-opacity=".12"/>
 			<stop offset="1" stop-color="#8a5cff" stop-opacity="0"/>
 		</radialGradient>
+		<clipPath id="cat"><circle cx="256" cy="256" r="188"/></clipPath>
 	</defs>
 	<circle cx="256" cy="256" r="248" fill="#06030f"/>
 	<circle cx="256" cy="256" r="240" fill="url(#halo)"/>
 	<circle cx="256" cy="256" r="228" fill="none" stroke="#22e8ff" stroke-opacity=".55" stroke-width="5" stroke-dasharray="7 20"/>
-	<circle cx="256" cy="256" r="196" fill="none" stroke="url(#neon)" stroke-opacity=".7" stroke-width="8"/>
-	<path d="M256 92 L396 271 H313 V420 H199 V271 H116 Z" fill="url(#neon)"/>
-	<path d="M256 92 L396 271 H313 V420 H199 V271 H116 Z" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="5"/>
+	<circle cx="256" cy="256" r="208" fill="none" stroke="url(#neon)" stroke-opacity=".78" stroke-width="10"/>
+	<circle cx="256" cy="256" r="196" fill="#0a0616"/>
+	<image href="${catLogoData()}" x="52" y="52" width="408" height="408" clip-path="url(#cat)" preserveAspectRatio="xMidYMid slice"/>
+	<circle cx="256" cy="256" r="188" fill="none" stroke="#fff" stroke-opacity=".18" stroke-width="4"/>
 </svg>`;
 
 const faces = [
@@ -720,7 +730,7 @@ function ogMarkup() {
 		<div class="grid"></div>
 		<div class="top">
 			${logoMark(76)}
-			<div class="wordmark"><span>UP</span>UP<b>GO</b></div>
+			<div class="wordmark"><span>ROLL</span> <b>INU</b></div>
 			<div class="badge">5 SECOND ROUNDS</div>
 		</div>
 		<div class="hero">
@@ -740,6 +750,8 @@ function ogMarkup() {
 
 async function buildArt() {
 	await mkdir(iconsDir, { recursive: true });
+	// The mark embeds the cat, so make sure the keyed still exists first.
+	if (!existsSync(catIdlePath)) await buildCat();
 	const browser = await chromium.launch();
 	try {
 		const page = await browser.newPage({

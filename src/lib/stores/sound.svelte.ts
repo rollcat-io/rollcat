@@ -2,7 +2,7 @@ import { browser } from '$app/env';
 
 type SoundName = 'win' | 'lose' | 'lose-rage';
 
-const STORAGE_KEY = 'upupgo:sound';
+const STORAGE_KEY = 'roll-inu:sound';
 
 // Music is mixed well below the stingers, but the stingers are mastered much
 // hotter than the loop, so they need extra headroom to sit under it.

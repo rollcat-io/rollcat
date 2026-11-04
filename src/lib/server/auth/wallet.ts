@@ -34,7 +34,7 @@ export function buildLoginMessage(
 	expiresAt: number
 ): string {
 	return [
-		'UPUPGO - SIGN IN',
+		'ROLL INU - SIGN IN',
 		'',
 		`Wallet: ${wallet}`,
 		`Domain: ${host}`,

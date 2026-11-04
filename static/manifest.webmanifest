@@ -1,8 +1,8 @@
 {
 	"id": "/",
-	"name": "UPUPGO",
-	"short_name": "UPUPGO",
-	"description": "Call SOL up or down in the next 5 seconds. 2x if you are right.",
+	"name": "ROLL INU",
+	"short_name": "ROLL INU",
+	"description": "Roll with the cat. Call SOL up or down in the next 5 seconds. 2x if you are right.",
 	"start_url": "/",
 	"scope": "/",
 	"display": "standalone",

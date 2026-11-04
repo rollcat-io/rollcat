@@ -4,7 +4,7 @@ import { base64UrlDecode, base64UrlEncode, encoder, hmacKey } from './crypto';
 import { isValidWallet } from './wallet';
 
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30;
-export const SESSION_COOKIE = 'upupgo_session';
+export const SESSION_COOKIE = 'roll_inu_session';
 
 export async function createSessionToken(
 	wallet: string,

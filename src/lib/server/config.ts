@@ -47,7 +47,7 @@ const NETWORKS: Record<SolanaNetwork, { rpc: string; publicRpc: string }> = {
 	}
 };
 
-const DEV_SECRET = 'upupgo-development-secret-do-not-use-in-production';
+const DEV_SECRET = 'roll-inu-development-secret-do-not-use-in-production';
 
 function intValue(raw: string, fallback: number, min: number, max: number): number {
 	const parsed = Number.parseInt(raw, 10);

@@ -1,11 +1,11 @@
-# UPUPGO
+# ROLL INU
 
-Call SOL up or down. Five seconds later, it either doubled or it didn't.
+Roll with the cat. Call SOL up or down. Five seconds later, it either doubled or it didn't.
 
-A centralized, instant-settlement prediction game on Solana. No smart contract. Demo mode
-needs no wallet and no funds.
+A centralized, instant-settlement prediction game on Solana, themed as a rolling cat coin. No smart
+contract. Demo mode needs no wallet and no funds.
 
-![UPUPGO](static/og.png)
+![ROLL INU](static/og.png)
 
 ## Stack
 
@@ -53,8 +53,9 @@ configured buffer. Fund the treasury or lower `SOLVENCY_BUFFER_LAMPORTS` for loc
 ### Local SQLite
 
 The server creates the database file and bootstraps the schema on first use. It defaults to
-`data/upupgo.db`; set `DATABASE_PATH` to use a different location. `npm run db:migrate` applies the
-SQL files in `migrations/` to that database if you prefer to set it up ahead of time.
+`data/upupgo.db`; the legacy filename is kept so existing installs retain their data. Set
+`DATABASE_PATH` to use a different location. `npm run db:migrate` applies the SQL files in
+`migrations/` to that database if you prefer to set it up ahead of time.
 
 ## Environment
 
@@ -75,7 +76,7 @@ environment in production. SvelteKit loads `.env` automatically in `dev`; use
 | `RPC_URL`                  | network default  | Server-side Solana RPC. Can contain an API key                 |
 | `PUBLIC_RPC_URL`           | network default  | Exposed to the browser for wallet-sent deposits                |
 | `SOLVENCY_BUFFER_LAMPORTS` | `50000000`       | Extra house buffer above liabilities                           |
-| `DATABASE_PATH`            | `data/upupgo.db` | SQLite database file. Relative to the working directory        |
+| `DATABASE_PATH`            | `data/upupgo.db` | SQLite file (legacy name; relative to working dir)             |
 
 The admin panel warns when `AUTH_SECRET`, the treasury key, or the admin wallet is missing.
 
@@ -126,7 +127,8 @@ three minutes after a round ends, the round is voided and the stake plus fee are
 
 ## Assets
 
-Raw art and audio are read from sibling folders at build time:
+Raw art and audio are read from sibling folders at build time. The folder names are legacy, but
+the contents supply the cat logo and the rest of the game art:
 
 - `../upupgo-gallery` (images; `../upupgo-assets` also works via `ASSET_DIR`)
 - `../upupgo-sounds` (music/stingers)
@@ -149,7 +151,7 @@ The build produces a standalone Node server in `build/`. Node.js 22.17 or newer 
    ```
 2. Start the server with the environment variables set. Either export them or point Node at a file:
    ```sh
-   DATABASE_PATH=/var/lib/upupgo/upupgo.db node --env-file=.env build
+   DATABASE_PATH=/var/lib/roll-inu/roll-inu.db node --env-file=.env build
    ```
 
 The server listens on `PORT` (default `3000`) and `HOST` (default `0.0.0.0`). Set `ORIGIN` when

@@ -1,4 +1,4 @@
-const CACHE = 'upupgo-static-v1';
+const CACHE = 'roll-inu-static-v1';
 const PRECACHE = [
 	'/favicon.svg',
 	'/icons/icon-192.png',

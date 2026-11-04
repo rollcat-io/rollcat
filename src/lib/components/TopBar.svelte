@@ -43,7 +43,7 @@
 	<a
 		class="pointer-events-auto text-inherit no-underline outline-offset-[6px]"
 		href={resolve('/')}
-		aria-label="UPUPGO home"
+		aria-label="ROLL INU home"
 	>
 		<Logo />
 	</a>

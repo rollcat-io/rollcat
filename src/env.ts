@@ -52,6 +52,6 @@ export const variables = defineEnvVars({
 	},
 	DATABASE_PATH: {
 		schema: optionalString,
-		description: 'SQLite database file. Defaults to data/upupgo.db.'
+		description: 'SQLite database file. Defaults to data/upupgo.db (legacy filename).'
 	}
 });

@@ -76,7 +76,10 @@ export async function verifyDepositTransaction(
 
 	const lamports = sumTreasuryTransfers(tx, sender, treasury);
 	if (lamports <= 0) {
-		throw new ApiError(400, 'No SOL transfer to the UPUPGO treasury was found in that transaction');
+		throw new ApiError(
+			400,
+			'No SOL transfer to the ROLL INU treasury was found in that transaction'
+		);
 	}
 
 	const blockTime = tx.blockTime ?? null;

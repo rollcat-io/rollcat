@@ -86,7 +86,7 @@ test('demo mode runs a complete non-blocking round', async ({ page }) => {
 	test.setTimeout(40_000);
 	await page.goto('/');
 
-	await expect(page.getByText('UPUPGO', { exact: false }).first()).toBeVisible();
+	await expect(page.getByText('ROLL INU', { exact: false }).first()).toBeVisible();
 	await expect(page.getByRole('button', { name: /DEMO/ })).toBeVisible();
 	await expect(page.getByRole('button', { name: /LOG IN/ })).toBeVisible();
 

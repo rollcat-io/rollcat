@@ -30,7 +30,7 @@ describe('wallet signature auth', () => {
 		const message = buildLoginMessage(
 			wallet,
 			'nonce-123',
-			'upupgo.local',
+			'rollinu.local',
 			1_700_000_000,
 			1_700_000_300
 		);

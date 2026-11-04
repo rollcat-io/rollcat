@@ -9,13 +9,14 @@ import { SCHEMA_STATEMENTS } from '../schema';
 
 export type Db = Database.Database;
 
+// Legacy filename kept so existing installs keep their data.
 const DEFAULT_DB_PATH = 'data/upupgo.db';
 
 // A global cache keeps a single connection alive across Vite HMR reloads in dev.
-const globalForDb = globalThis as typeof globalThis & { __upupgoDb?: Database.Database };
+const globalForDb = globalThis as typeof globalThis & { __rollInuDb?: Database.Database };
 
 export function getDb(): Db {
-	if (globalForDb.__upupgoDb) return globalForDb.__upupgoDb;
+	if (globalForDb.__rollInuDb) return globalForDb.__rollInuDb;
 
 	const path = resolve(DATABASE_PATH || DEFAULT_DB_PATH);
 	mkdirSync(dirname(path), { recursive: true });
@@ -26,6 +27,6 @@ export function getDb(): Db {
 	db.transaction(() => {
 		for (const statement of SCHEMA_STATEMENTS) db.exec(statement);
 	})();
-	globalForDb.__upupgoDb = db;
+	globalForDb.__rollInuDb = db;
 	return db;
 }

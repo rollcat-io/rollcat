@@ -8,7 +8,7 @@ export interface DepositCheck {
 }
 
 export function buildDepositUri(address: string, lamports: number): string {
-	return `solana:${address}?amount=${formatSol(lamports, 9)}&label=UPUPGO&message=Deposit`;
+	return `solana:${address}?amount=${formatSol(lamports, 9)}&label=ROLL%20INU&message=Deposit`;
 }
 
 export async function createQrDataUrl(uri: string): Promise<string> {
