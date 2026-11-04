@@ -114,8 +114,11 @@ const sounds = [
 	{
 		out: 'music.ogg',
 		src: 'Graf - Money [MWCmusic Exclusive]-1827452696.mp3',
-		bitrate: '48k',
-		channels: 2
+		bitrate: '64k',
+		channels: 2,
+		// The track opens with ~2.75s of near-silent pad; skip it so the loop
+		// starts on the first hit.
+		trim: 2.75
 	},
 	{ out: 'win.ogg', src: 'oohhhhhh-get-roasted.mp3', bitrate: '64k', channels: 1 },
 	{ out: 'lose.ogg', src: 'sad-violin.mp3', bitrate: '48k', channels: 1 },
@@ -166,6 +169,7 @@ async function buildSounds() {
 				'-loglevel',
 				'error',
 				'-y',
+				...(sound.trim ? ['-ss', String(sound.trim)] : []),
 				'-i',
 				input,
 				'-vn',

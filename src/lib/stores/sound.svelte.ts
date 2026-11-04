@@ -4,6 +4,15 @@ type SoundName = 'win' | 'lose' | 'lose-rage';
 
 const STORAGE_KEY = 'upupgo:sound';
 
+// Music is mixed well below the stingers, but the stingers are mastered much
+// hotter than the loop, so they need extra headroom to sit under it.
+const MUSIC_VOLUME = 0.5;
+const SOUND_VOLUME: Record<SoundName, number> = {
+	win: 0.35,
+	lose: 0.3,
+	'lose-rage': 0.25
+};
+
 export class SoundStore {
 	enabled = $state(true);
 	private initialized = false;
@@ -37,7 +46,7 @@ export class SoundStore {
 	play(name: SoundName): void {
 		if (!browser || !this.enabled || !this.unlocked) return;
 		const audio = new Audio(`/audio/${name}.ogg`);
-		audio.volume = name === 'win' ? 0.7 : 0.55;
+		audio.volume = SOUND_VOLUME[name];
 		void audio.play().catch(() => undefined);
 	}
 
@@ -51,7 +60,7 @@ export class SoundStore {
 		if (!this.music) {
 			this.music = new Audio('/audio/music.ogg');
 			this.music.loop = true;
-			this.music.volume = 0.24;
+			this.music.volume = MUSIC_VOLUME;
 			this.music.preload = 'auto';
 		}
 		void this.music.play().catch(() => undefined);
