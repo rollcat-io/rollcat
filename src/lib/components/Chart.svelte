@@ -12,9 +12,19 @@
 	const { game, market } = useGameContext();
 
 	const MOBILE_QUERY = '(max-width: 700px)';
+	/**
+	 * Where the newest candle sits, as a fraction of the plot width. Grid lines
+	 * split the plot into 8 columns, i.e. 7 lines; the 5th line is one position
+	 * right of the centre (4/8), leaving the rest of the width as runway for new
+	 * candles.
+	 */
+	const PLOT_SECTIONS = 8;
+	const LAST_PRICE_SECTION = 5;
+	const LAST_PRICE_ANCHOR = LAST_PRICE_SECTION / PLOT_SECTIONS;
+	// historyBars counts every visible slot, part of which is the empty runway.
 	const CHART_TUNING = {
-		mobile: { fontSize: 8, priceScaleWidth: 42, rightOffset: 1, historyBars: 30 },
-		desktop: { fontSize: 9, priceScaleWidth: 62, rightOffset: 1, historyBars: 50 }
+		mobile: { fontSize: 8, priceScaleWidth: 42, historyBars: 60 },
+		desktop: { fontSize: 9, priceScaleWidth: 62, historyBars: 100 }
 	};
 
 	let host = $state<HTMLDivElement | null>(null);
@@ -23,28 +33,42 @@
 	let series: ISeriesApi<'Area'> | null = null;
 	let entryLine: IPriceLine | null = null;
 	let follow = true;
-	let initialized = false;
-	let rightOffset = CHART_TUNING.desktop.rightOffset;
 	let historyBars = CHART_TUNING.desktop.historyBars;
+
+	/**
+	 * Pins the newest candle to LAST_PRICE_ANCHOR of the plot width, one grid line
+	 * right of centre instead of hugging the right edge. A zoomed-in view is
+	 * preserved (live ticks must not fight the user's zoom); when there is less
+	 * history than a full window the range shrinks rather than scrolls, keeping
+	 * every candle on screen.
+	 */
+	const pinLastPrice = (): void => {
+		const length = market.candles.length;
+		if (!chart || !length) return;
+		const timeScale = chart.timeScale();
+		const maxVisible = Math.min(historyBars, (length - 0.5) / LAST_PRICE_ANCHOR);
+		const current = timeScale.getVisibleLogicalRange();
+		const currentVisible = current ? current.to - current.from + 1 : maxVisible;
+		const visible = Math.max(1, Math.min(currentVisible, maxVisible));
+		const from = length - 1 - (visible * LAST_PRICE_ANCHOR - 0.5);
+		timeScale.setVisibleLogicalRange({ from, to: from + visible - 1 });
+	};
 
 	onMount(() => {
 		let disposed = false;
 		const mobileQuery = window.matchMedia(MOBILE_QUERY);
 		const tuningFor = (mobile: boolean) => (mobile ? CHART_TUNING.mobile : CHART_TUNING.desktop);
 		const initialTuning = tuningFor(mobileQuery.matches);
-		rightOffset = initialTuning.rightOffset;
 		historyBars = initialTuning.historyBars;
 
 		const onViewportChange = (event: MediaQueryListEvent): void => {
 			const next = tuningFor(event.matches);
-			rightOffset = next.rightOffset;
 			historyBars = next.historyBars;
 			chart?.applyOptions({
 				layout: { fontSize: next.fontSize },
-				rightPriceScale: { minimumWidth: next.priceScaleWidth },
-				timeScale: { rightOffset: next.rightOffset }
+				rightPriceScale: { minimumWidth: next.priceScaleWidth }
 			});
-			if (follow) chart?.timeScale().scrollToRealTime();
+			if (follow) pinLastPrice();
 		};
 		mobileQuery.addEventListener('change', onViewportChange);
 
@@ -80,7 +104,6 @@
 					borderVisible: false,
 					timeVisible: true,
 					secondsVisible: true,
-					rightOffset: tuning.rightOffset,
 					barSpacing: 6,
 					minBarSpacing: 2,
 					lockVisibleTimeRangeOnResize: true
@@ -142,14 +165,7 @@
 			value: candle.close
 		}));
 		series.setData(data);
-		if (!initialized) {
-			initialized = true;
-			const visible = Math.min(historyBars, data.length);
-			const from = Math.max(0, data.length + rightOffset - visible);
-			chart.timeScale().setVisibleLogicalRange({ from, to: data.length + rightOffset });
-		} else if (follow) {
-			chart.timeScale().scrollToRealTime();
-		}
+		if (follow) pinLastPrice();
 	});
 
 	$effect(() => {
