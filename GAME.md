@@ -49,7 +49,7 @@ Display top winners and losers on top left size in small font overlaid on the ch
 
 - Minimal UI
   - SOL chart in the centre. Highly zoomed in because we track 5 second intervals.
-  - Up and down buttons, similar to mobile call interface overlaid on top of the chart.
+  - A circular cat dial at the bottom centre, overlaid on the chart. Drag it up to call UP, down to call DOWN (mouse, touch, or arrow keys).
   - Balance displayed at top bar
 
 - Continuous game loop. Win or loss will display a game style announcement but it will not interrupt the flow by showing a blocking popup. 
@@ -62,9 +62,11 @@ Display top winners and losers on top left size in small font overlaid on the ch
 - Get music and sounds from ../upupgo-sounds. Optimize size and convert to ogg as necessary.
   - graf money plays in the background by default. Have a music off option in the top.
   - Win and loss sounds
-- When bet is placed, replace those buttons at the bottom with a circular icon. The face changes depending on how the price is moving
+- When a bet is placed, the cat dial spins for the length of the round. It holds on the first frame while idle and returns to that frame when the round settles.
+- Wojak reactions sit in the empty runway to the right of the newest candle, scaled up so they read as a spectator watching the chart.
   - If bet goes in desired direction: happy wojak, pepe etc
   - If goes in opposite direction: show sad wojak, bogdanoff etc.
+  - Speech bubble carries the reaction; winning faces bob, losing faces shiver.
 
 - Theme: retro futuristic neon.
 
@@ -83,13 +85,14 @@ board
 
       /----\
      /      |
-  ---       | 
+  ---       |
             |
             | ______
 
-      SOL/USD chart
-  
- (UP)         (Down)
+      SOL/USD chart          (wojak reaction)
+
+        (  cat  )
+        drag ↑ / ↓
 ---------------------
 ```
 

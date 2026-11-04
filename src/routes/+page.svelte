@@ -8,6 +8,7 @@
 	import Leaderboard from '#lib/components/Leaderboard.svelte';
 	import LoginModal from '#lib/components/LoginModal.svelte';
 	import PriceHud from '#lib/components/PriceHud.svelte';
+	import Reactor from '#lib/components/Reactor.svelte';
 	import ResultFlash from '#lib/components/ResultFlash.svelte';
 	import TopBar from '#lib/components/TopBar.svelte';
 	import WithdrawModal from '#lib/components/WithdrawModal.svelte';
@@ -43,7 +44,14 @@
 		void auth.initAdapters();
 		market.start();
 		game.startClock();
+		// Warm the cat sprites so a round starts spinning without a blank frame.
+		const preloads = ['/cat/cat-idle.webp', '/cat/cat-spin.webp'].map((src) => {
+			const image = new Image();
+			image.src = src;
+			return image;
+		});
 		return () => {
+			preloads.length = 0;
 			market.stop();
 			game.stopClock();
 			sound.destroy();
@@ -70,6 +78,7 @@
 	<Chart />
 	<TopBar />
 	<PriceHud />
+	<Reactor />
 	<Leaderboard />
 	<ResultFlash />
 	<ErrorToast />

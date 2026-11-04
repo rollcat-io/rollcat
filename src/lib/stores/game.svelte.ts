@@ -453,6 +453,7 @@ export class GameStore {
 			debitLamports: bet.debitLamports,
 			startPrice: bet.entryPrice,
 			endPrice,
+			face: status === 'won' ? bet.winFace : status === 'lost' ? bet.loseFace : bet.flatFace,
 			at: Date.now()
 		};
 		if (this.resultTimer) clearTimeout(this.resultTimer);

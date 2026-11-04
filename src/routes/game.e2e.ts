@@ -1,4 +1,15 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+
+async function dragCat(page: Page, direction: 'up' | 'down'): Promise<void> {
+	const box = await page.locator('.cat-pad').boundingBox();
+	if (!box) throw new Error('cat pad is not laid out');
+	const x = box.x + box.width / 2;
+	const y = box.y + box.height / 2;
+	await page.mouse.move(x, y);
+	await page.mouse.down();
+	await page.mouse.move(x, y + (direction === 'up' ? -64 : 64), { steps: 8 });
+	await page.mouse.up();
+}
 
 const MARKET_FIXTURE = {
 	candles: Array.from({ length: 80 }, (_, index) => {
@@ -80,17 +91,20 @@ test('demo mode runs a complete non-blocking round', async ({ page }) => {
 	await expect(page.getByRole('button', { name: /LOG IN/ })).toBeVisible();
 
 	await page.getByRole('button', { name: /DEMO/ }).click();
-	const up = page.locator('.bet.up');
-	await expect(up).toBeVisible();
-	await expect(up).toBeEnabled({ timeout: 10_000 });
+	const pad = page.locator('.cat-pad');
+	await expect(pad).toBeVisible();
+	await expect(pad).toBeEnabled({ timeout: 10_000 });
+	await expect(page.locator('.cat-pad img[src*="cat-idle"]')).toBeVisible();
 
-	await up.click();
+	await dragCat(page, 'up');
 	await expect(page.locator('.stage')).toBeVisible();
 	await expect(page.locator('.direction')).toContainText('UP');
-	await expect(page.locator('.avatar .face.show')).toBeVisible();
+	await expect(page.locator('.cat-pad img[src*="cat-spin"]')).toBeVisible();
+	await expect(page.locator('.reactor img')).toBeVisible();
 
 	await expect(page.getByText('REKT')).toBeVisible({ timeout: 15_000 });
-	await expect(page.locator('.bet.up')).toBeVisible();
+	await expect(page.locator('.cat-pad img[src*="cat-idle"]')).toBeVisible();
+	await expect(page.locator('.cat-pad')).toBeEnabled();
 });
 
 test('a flat price shows FLATLINED on a yellow circle', async ({ page }) => {
@@ -101,15 +115,28 @@ test('a flat price shows FLATLINED on a yellow circle', async ({ page }) => {
 	await page.goto('/');
 
 	await page.getByRole('button', { name: /DEMO/ }).click();
-	const up = page.locator('.bet.up');
-	await expect(up).toBeEnabled({ timeout: 10_000 });
-	await up.click();
+	const pad = page.locator('.cat-pad');
+	await expect(pad).toBeEnabled({ timeout: 10_000 });
+	await dragCat(page, 'up');
 
 	await expect(page.locator('.timer')).toHaveText('FLATLINED');
 	await expect(page.locator('.timer-ring .progress')).toHaveClass(/stroke-flat/);
 
-	await expect(page.locator('.stage')).toHaveCount(0, { timeout: 15_000 });
+	await expect(page.locator('.direction')).toHaveCount(0, { timeout: 15_000 });
 	await expect(page.getByText('FLATLINED')).toBeVisible();
+	await expect(page.locator('.cat-pad img[src*="cat-idle"]')).toBeVisible();
+});
+
+test('dragging down calls DOWN', async ({ page }) => {
+	test.setTimeout(20_000);
+	await page.goto('/');
+
+	await page.getByRole('button', { name: /DEMO/ }).click();
+	await expect(page.locator('.cat-pad')).toBeEnabled({ timeout: 10_000 });
+	await dragCat(page, 'down');
+
+	await expect(page.locator('.direction')).toContainText('DOWN');
+	await expect(page.locator('.cat-pad img[src*="cat-spin"]')).toBeVisible();
 });
 
 test('admin console is gated behind wallet auth', async ({ page }) => {

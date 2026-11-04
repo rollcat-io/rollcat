@@ -87,5 +87,6 @@ export interface ResultFlash {
 	debitLamports: number;
 	startPrice: number;
 	endPrice: number | null;
+	face: string;
 	at: number;
 }

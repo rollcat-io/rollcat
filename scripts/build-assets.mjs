@@ -1,9 +1,10 @@
 /**
  * Builds the static art, icons and audio used by the game from the raw asset
- * folders next door. Run with: npm run assets
+ * folders next door. Run with: npm run assets (or `node scripts/build-assets.mjs cat`
+ * to rebuild a single group: faces, sounds, cat, art).
  *
  * Sources (override with ASSET_DIR / SOUND_DIR):
- *   ../upupgo-gallery  -> faces, background art
+ *   ../upupgo-gallery  -> faces, spinning cat, background art
  *   ../upupgo-sounds   -> music + stingers
  */
 import { execFileSync } from 'node:child_process';
@@ -24,6 +25,25 @@ const staticDir = path.join(root, 'static');
 const facesDir = path.join(staticDir, 'faces');
 const iconsDir = path.join(staticDir, 'icons');
 const audioDir = path.join(staticDir, 'audio');
+const catDir = path.join(staticDir, 'cat');
+
+/**
+ * The cat is shot on a key green background. Key it out, despill the edges and
+ * crop to a square that keeps the full rotation inside the circular pad.
+ *
+ * The source loop idles on the standing pose for its first (and last) ~24
+ * frames; trimming those means the spin starts the moment a round begins.
+ */
+const catSource = {
+	src: 'spinning-cat.gif',
+	startFrame: 24,
+	cacheKey: 0x00fd00,
+	similarity: 0.15,
+	blend: 0.03,
+	crop: { size: 430, x: 34, y: 50 },
+	size: 320,
+	quality: 70
+};
 
 const logoMark = (size = 512) => `
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="${size}" height="${size}">
@@ -148,6 +168,61 @@ async function buildFaces() {
 			.webp({ quality: 84, alphaQuality: 92, effort: 6 })
 			.toFile(path.join(facesDir, face.out));
 	}
+}
+
+async function buildCat() {
+	if (!ffmpegPath) {
+		console.warn('ffmpeg-static unavailable, skipping cat');
+		return;
+	}
+	const input = path.join(assetDir, catSource.src);
+	if (!existsSync(input)) {
+		console.warn(`missing cat source: ${input}`);
+		return;
+	}
+	await mkdir(catDir, { recursive: true });
+
+	const spin = path.join(catDir, 'cat-spin.webp');
+	const { crop, cacheKey, similarity, blend } = catSource;
+	execFileSync(
+		ffmpegPath,
+		[
+			'-hide_banner',
+			'-loglevel',
+			'error',
+			'-y',
+			'-i',
+			input,
+			'-vf',
+			[
+				`trim=start_frame=${catSource.startFrame}`,
+				'setpts=PTS-STARTPTS',
+				`colorkey=0x${cacheKey.toString(16).padStart(6, '0')}:${similarity}:${blend}`,
+				'despill=type=green:mix=1:expand=0.35',
+				`crop=${crop.size}:${crop.size}:${crop.x}:${crop.y}`,
+				`scale=${catSource.size}:${catSource.size}:flags=lanczos`,
+				'format=rgba'
+			].join(','),
+			'-c:v',
+			'libwebp_anim',
+			'-lossless',
+			'0',
+			'-q:v',
+			String(catSource.quality),
+			'-compression_level',
+			'6',
+			'-loop',
+			'0',
+			spin
+		],
+		{ stdio: 'inherit' }
+	);
+
+	// The idle state is literally frame zero of the spin, so swapping between
+	// the two never shifts the cat.
+	await sharp(spin, { page: 0 })
+		.webp({ quality: 84, effort: 6 })
+		.toFile(path.join(catDir, 'cat-idle.webp'));
 }
 
 async function buildSounds() {
@@ -355,10 +430,20 @@ async function buildArt() {
 }
 
 async function main() {
-	await buildFaces();
-	await buildSounds();
-	await buildArt();
-	console.log('assets built');
+	const requested = process.argv.slice(2);
+	const groups = requested.length ? requested : ['faces', 'sounds', 'cat', 'art'];
+	for (const group of groups) {
+		if (group === 'faces') await buildFaces();
+		else if (group === 'sounds') await buildSounds();
+		else if (group === 'cat') await buildCat();
+		else if (group === 'art') await buildArt();
+		else {
+			console.error(`unknown asset group: ${group}`);
+			process.exitCode = 1;
+			return;
+		}
+	}
+	console.log(`assets built (${groups.join(', ')})`);
 }
 
 main().catch((error) => {
