@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { calcNetLamports, formatSignedSol } from '#lib/game/economics';
+	import { calcNetLamports, formatSignedSol, isFlatline } from '#lib/game/economics';
 	import { useGameContext } from '#lib/game/context';
 
 	const { game } = useGameContext();
@@ -29,6 +29,10 @@
 		bet ? (tied ? bet.flatFace : winning ? bet.winFace : bet.loseFace) : (result?.face ?? null)
 	);
 
+	const flatline = $derived(
+		result ? isFlatline(result.status, result.startPrice, result.endPrice) : false
+	);
+
 	const tone = $derived<'win' | 'lose' | 'flat'>(
 		bet
 			? tied
@@ -39,7 +43,7 @@
 			: result
 				? result.status === 'won'
 					? 'win'
-					: result.status === 'lost'
+					: result.status === 'lost' && !flatline
 						? 'lose'
 						: 'flat'
 				: 'flat'

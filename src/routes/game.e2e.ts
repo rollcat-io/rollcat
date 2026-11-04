@@ -124,6 +124,7 @@ test('a flat price shows FLATLINED on a yellow circle', async ({ page }) => {
 
 	await expect(page.locator('.direction')).toHaveCount(0, { timeout: 15_000 });
 	await expect(page.getByText('FLATLINED')).toBeVisible();
+	await expect(page.locator('.reactor img[src*="/faces/flat/"]')).toBeVisible();
 	await expect(page.locator('.cat-pad img[src*="cat-idle"]')).toBeVisible();
 });
 

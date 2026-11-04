@@ -7,6 +7,7 @@ import {
 	calcPayoutLamports,
 	formatSignedSol,
 	formatSol,
+	isFlatline,
 	parseSolToLamports,
 	resolveOutcome,
 	shortWallet
@@ -48,6 +49,15 @@ describe('resolveOutcome', () => {
 	it('treats a flat price as a loss for both sides', () => {
 		expect(resolveOutcome('up', 100, 100)).toBe('lost');
 		expect(resolveOutcome('down', 100, 100)).toBe('lost');
+	});
+});
+
+describe('isFlatline', () => {
+	it('flags only losses that ended exactly where they started', () => {
+		expect(isFlatline('lost', 100.6, 100.6)).toBe(true);
+		expect(isFlatline('lost', 100.6, 100.61)).toBe(false);
+		expect(isFlatline('won', 100.6, 100.6)).toBe(false);
+		expect(isFlatline('lost', 100.6, null)).toBe(false);
 	});
 });
 

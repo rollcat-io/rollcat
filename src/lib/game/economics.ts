@@ -39,6 +39,18 @@ export function resolveOutcome(
 	return endPrice < startPrice ? 'won' : 'lost';
 }
 
+/**
+ * A flat line settles as a loss, but it is displayed as its own outcome.
+ * Detect it from the price snapshot rather than the status alone.
+ */
+export function isFlatline(
+	status: GameStatus,
+	startPrice: number,
+	endPrice: number | null
+): boolean {
+	return status === 'lost' && endPrice !== null && endPrice === startPrice;
+}
+
 export function formatSol(lamports: number, maxDecimals = 4): string {
 	const value = lamports / LAMPORTS_PER_SOL;
 	return trimZeros(value.toFixed(maxDecimals));

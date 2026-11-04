@@ -12,6 +12,7 @@ import {
 	calcDebitLamports,
 	calcFeeLamports,
 	calcPayoutLamports,
+	isFlatline,
 	resolveOutcome
 } from '#lib/game/economics';
 import type { AuthStore } from './auth.svelte';
@@ -446,6 +447,7 @@ export class GameStore {
 		this.active = null;
 		this.settling = false;
 		this.pollFailures = 0;
+		const flatline = isFlatline(status, bet.entryPrice, endPrice);
 		this.lastResult = {
 			status,
 			direction: bet.direction,
@@ -454,7 +456,12 @@ export class GameStore {
 			debitLamports: bet.debitLamports,
 			startPrice: bet.entryPrice,
 			endPrice,
-			face: status === 'won' ? bet.winFace : status === 'lost' ? bet.loseFace : bet.flatFace,
+			face:
+				status === 'won'
+					? bet.winFace
+					: status === 'lost' && !flatline
+						? bet.loseFace
+						: bet.flatFace,
 			at: Date.now()
 		};
 		if (this.resultTimer) clearTimeout(this.resultTimer);

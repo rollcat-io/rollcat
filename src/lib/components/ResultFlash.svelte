@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { formatSol } from '#lib/game/economics';
+	import { formatSol, isFlatline } from '#lib/game/economics';
 	import { useGameContext } from '#lib/game/context';
 
 	const { game } = useGameContext();
@@ -15,12 +15,7 @@
 			: 0
 	);
 	const flatline = $derived(
-		Boolean(
-			result &&
-			result.status === 'lost' &&
-			result.endPrice !== null &&
-			result.endPrice === result.startPrice
-		)
+		result ? isFlatline(result.status, result.startPrice, result.endPrice) : false
 	);
 	const title = $derived(
 		result
