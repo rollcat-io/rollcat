@@ -16,13 +16,10 @@
 	const mode = $derived(game.mode);
 	const session = $derived(auth.session);
 	const showBalance = $derived(Boolean(mode));
+	const showAccount = $derived(Boolean(session) || mode === 'demo');
 
 	function toggleMenu(): void {
-		if (session || mode === 'demo') {
-			menuOpen = !menuOpen;
-			return;
-		}
-		auth.openModal();
+		menuOpen = !menuOpen;
 	}
 
 	function closeOnOutside(event: PointerEvent): void {
@@ -62,29 +59,31 @@
 
 		<SoundToggle />
 
-		<div class="relative" bind:this={wrap}>
-			<button
-				type="button"
-				class="inline-flex h-9.5 cursor-pointer items-center gap-1.75 rounded-full border bg-panel/55 px-3.5 text-[10px] font-semibold tracking-[0.18em] transition-colors hover:border-violet/40 hover:text-white max-sm:h-8.5 max-sm:px-2.5 {session
-					? 'border-violet/28 text-[#e9ecff]'
-					: 'border-white/12 text-muted-strong'}"
-				onclick={toggleMenu}
-				aria-haspopup="menu"
-				aria-expanded={menuOpen}
-			>
-				{#if session}
-					<span class="size-1.5 rounded-full bg-neon shadow-[0_0_8px_var(--color-neon)]"></span>
-					<span class="font-display text-[11px] tracking-[0.08em]"
-						>{shortWallet(session.wallet)}</span
-					>
-				{:else}
-					<span>CONNECT</span>
-				{/if}
-			</button>
+		{#if showAccount}
+			<div class="relative" bind:this={wrap}>
+				<button
+					type="button"
+					class="inline-flex h-9.5 cursor-pointer items-center gap-1.75 rounded-full border bg-panel/55 px-3.5 text-[10px] font-semibold tracking-[0.18em] transition-colors hover:border-violet/40 hover:text-white max-sm:h-8.5 max-sm:px-2.5 {session
+						? 'border-violet/28 text-[#e9ecff]'
+						: 'border-white/12 text-muted-strong'}"
+					onclick={toggleMenu}
+					aria-haspopup="menu"
+					aria-expanded={menuOpen}
+				>
+					{#if session}
+						<span class="size-1.5 rounded-full bg-neon shadow-[0_0_8px_var(--color-neon)]"></span>
+						<span class="font-display text-[11px] tracking-[0.08em]"
+							>{shortWallet(session.wallet)}</span
+						>
+					{:else}
+						<span>DEMO</span>
+					{/if}
+				</button>
 
-			{#if menuOpen}
-				<AccountMenu {session} {mode} isAdmin={auth.isAdmin} onclose={() => (menuOpen = false)} />
-			{/if}
-		</div>
+				{#if menuOpen}
+					<AccountMenu {session} {mode} isAdmin={auth.isAdmin} onclose={() => (menuOpen = false)} />
+				{/if}
+			</div>
+		{/if}
 	</div>
 </header>

@@ -33,7 +33,7 @@
 			>
 				<span
 					class="font-display text-[19px] font-extrabold tracking-[0.2em] text-[#f2f5ff] max-sm:text-base"
-					>LOG IN</span
+					>CONNECT</span
 				>
 				<span class="text-[8px] tracking-[0.22em] text-muted">PLAY FOR SOL</span>
 			</button>
