@@ -1,11 +1,16 @@
 import { browser } from '$app/env';
-import type { BaseMessageSignerWalletAdapter } from '@solana/wallet-adapter-base';
-import type { SessionUser } from '#lib/game/types';
+import type { WalletSigner } from '@solana/kit-plugin-wallet';
+import type { PublicConfig, SessionUser } from '#lib/game/types';
 
-import { friendlyWalletError, loadAdapters, type AdapterMeta } from '#lib/wallet/adapters';
+import {
+	createWalletClient,
+	friendlyWalletError,
+	type WalletClient,
+	type WalletInfo
+} from '#lib/wallet/client';
 import { loginWithWallet } from '#lib/wallet/login';
 
-export type { AdapterMeta } from '#lib/wallet/adapters';
+export type { WalletInfo } from '#lib/wallet/client';
 
 export class AuthStore {
 	session = $state<SessionUser | null>(null);
@@ -13,40 +18,50 @@ export class AuthStore {
 	modalOpen = $state(false);
 	connecting = $state(false);
 	error = $state<string | null>(null);
-	available = $state<AdapterMeta[]>([]);
-	adaptersReady = $state(false);
+	wallets = $state.raw<WalletInfo[]>([]);
+	walletsReady = $state(false);
 
-	private adapters = new Map<string, BaseMessageSignerWalletAdapter>(); // eslint-disable-line svelte/prefer-svelte-reactivity
+	private client: WalletClient | null = null;
+	private unsubscribe: (() => void) | null = null;
 	private loadingPromise: Promise<void> | null = null;
+	private network: PublicConfig['network'] = 'mainnet';
 
-	hydrate(session: SessionUser | null, isAdmin: boolean): void {
+	hydrate(session: SessionUser | null, isAdmin: boolean, network: PublicConfig['network']): void {
 		this.session = session;
 		this.isAdmin = isAdmin;
+		this.network = network;
 	}
 
-	async initAdapters(): Promise<void> {
-		if (!browser || this.adaptersReady) return;
+	async initWallets(): Promise<void> {
+		if (!browser || this.client) return;
 		if (this.loadingPromise) return this.loadingPromise;
 
 		this.loadingPromise = (async () => {
 			try {
-				const loaded = await loadAdapters();
-				this.adapters = loaded.adapters;
-				this.available = loaded.available;
-				this.adaptersReady = true;
+				const client = await createWalletClient(this.network);
+				this.client = client;
+				this.syncWallets();
+				this.unsubscribe = client.wallet.subscribe(() => this.syncWallets());
+				this.walletsReady = true;
 			} catch (error) {
 				console.error(error);
 				this.error = 'Could not load Solana wallets';
+				this.loadingPromise = null;
 			}
 		})();
 
 		return this.loadingPromise;
 	}
 
+	destroy(): void {
+		this.unsubscribe?.();
+		this.unsubscribe = null;
+	}
+
 	openModal(): void {
 		this.error = null;
 		this.modalOpen = true;
-		void this.initAdapters();
+		void this.initWallets();
 	}
 
 	closeModal(): void {
@@ -58,25 +73,25 @@ export class AuthStore {
 	 * Connects and authenticates in one gesture. Safe points: the message is
 	 * generated server-side, one-time use, and never creates a transaction.
 	 */
-	async connectWallet(name: string): Promise<boolean> {
+	async connectWallet(wallet: WalletInfo): Promise<boolean> {
 		if (this.connecting) return false;
-		const adapter = this.adapters.get(name);
-		if (!adapter) {
-			this.error = 'Wallet not available';
+		const client = this.client;
+		if (!client) {
+			this.error = 'Wallets are still loading';
 			return false;
 		}
 
 		this.connecting = true;
 		this.error = null;
 		try {
-			const result = await loginWithWallet(adapter);
+			const result = await loginWithWallet(client, wallet);
 			this.session = result.user;
 			this.isAdmin = result.isAdmin;
 			this.modalOpen = false;
 			return true;
 		} catch (error) {
 			this.error = friendlyWalletError(error);
-			await adapter.disconnect().catch(() => undefined);
+			await client.wallet.disconnect(wallet).catch(() => undefined);
 			return false;
 		} finally {
 			this.connecting = false;
@@ -88,27 +103,23 @@ export class AuthStore {
 		this.session = { ...this.session, balanceLamports };
 	}
 
-	getSigningAdapter(): BaseMessageSignerWalletAdapter | null {
+	/** The connected wallet's signer, when it matches the authenticated session. */
+	getSigningSigner(): WalletSigner | null {
 		if (!this.session) return null;
-		for (const adapter of this.adapters.values()) {
-			if (
-				adapter.connected &&
-				adapter.publicKey &&
-				adapter.publicKey.toBase58() === this.session.wallet
-			) {
-				return adapter;
-			}
-		}
-		return null;
+		const connected = this.client?.wallet.getState().connected;
+		if (!connected?.signer) return null;
+		return connected.account.address === this.session.wallet ? connected.signer : null;
 	}
 
 	async logout(): Promise<void> {
 		await fetch('/api/auth/logout', { method: 'POST' }).catch(() => undefined);
-		for (const adapter of this.adapters.values()) {
-			if (adapter.connected) await adapter.disconnect().catch(() => undefined);
-		}
+		await this.client?.wallet.disconnect().catch(() => undefined);
 		this.session = null;
 		this.isAdmin = false;
 		this.error = null;
+	}
+
+	private syncWallets(): void {
+		this.wallets = [...(this.client?.wallet.getState().wallets ?? [])];
 	}
 }

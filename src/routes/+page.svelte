@@ -26,7 +26,7 @@
 	const game = new GameStore(auth, market, sound);
 
 	untrack(() => {
-		auth.hydrate(data.session, data.isAdmin);
+		auth.hydrate(data.session, data.isAdmin, data.config.network);
 		market.seed(data.initialCandles);
 		game.hydrate({
 			config: data.config,
@@ -41,7 +41,7 @@
 
 	onMount(() => {
 		sound.init();
-		void auth.initAdapters();
+		void auth.initWallets();
 		market.start();
 		game.startClock();
 		// Warm the cat sprites so a round starts spinning without a blank frame.
@@ -52,6 +52,7 @@
 		});
 		return () => {
 			preloads.length = 0;
+			auth.destroy();
 			market.stop();
 			game.stopClock();
 			sound.destroy();

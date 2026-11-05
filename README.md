@@ -11,8 +11,9 @@ contract. Demo mode needs no wallet and no funds.
 
 - **SvelteKit 3 + Svelte 5 (runes)** on **Node.js** (`@sveltejs/adapter-node`)
 - **SQLite** via `better-sqlite3` for balances, rounds, deposits, withdrawals, sessions/nonces
-- **Solana** wallet adapters (Phantom, Solflare) via
-  `@solana/wallet-adapter-*` + `@solana/web3.js`
+- **Solana** via **`@solana/kit`**. Wallets are discovered through Wallet Standard
+  (`@solana/kit-plugin-wallet`), so Phantom, Solflare, Backpack, and others work without per-wallet
+  adapter packages.
 - **Binance 1-second klines** as the time-indexed SOL/USDT price feed
 - **lightweight-charts** for the live chart
 - Self-hosted **Orbitron** type, WebP faces, Ogg Opus audio
@@ -86,8 +87,8 @@ The admin panel warns when `AUTH_SECRET`, the treasury key, or the admin wallet 
 
 The deposit modal shows the treasury address, a Solana Pay QR code, an amount, and two paths:
 
-- **Send with wallet** builds a `SystemProgram.transfer` from the connected wallet, then submits the
-  signature to `POST /api/deposit`.
+- **Send with wallet** builds a SOL transfer instruction with `@solana-program/system`, signs it
+  through the connected Wallet Standard wallet, and submits the signature to `POST /api/deposit`.
 - **Paste signature** verifies any already-broadcast transaction, which is the fallback for deposits
   made outside the app.
 

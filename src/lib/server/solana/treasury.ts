@@ -1,11 +1,32 @@
-import { Keypair, PublicKey, SystemProgram, Transaction } from '@solana/web3.js';
+import {
+	address,
+	appendTransactionMessageInstruction,
+	createKeyPairSignerFromBytes,
+	createTransactionMessage,
+	getBase64EncodedWireTransaction,
+	getSignatureFromTransaction,
+	isAddress,
+	lamports,
+	pipe,
+	setTransactionMessageFeePayerSigner,
+	setTransactionMessageLifetimeUsingBlockhash,
+	signTransactionMessageWithSigners,
+	type Signature
+} from '@solana/kit';
+import { getTransferSolInstruction } from '@solana-program/system';
 import bs58 from 'bs58';
+import nacl from 'tweetnacl';
 
 import { ApiError } from '../api';
 import type { ServerConfig } from '../config';
-import { getConnection, invalidateTreasuryBalance } from './connection';
+import { getRpc, invalidateTreasuryBalance, type SolanaRpc } from './connection';
 
-export function parseTreasuryKeypair(secret: string): Keypair | null {
+export interface TreasuryKeypair {
+	secretKey: Uint8Array;
+	address: string;
+}
+
+export function parseTreasuryKeypair(secret: string): TreasuryKeypair | null {
 	if (!secret) return null;
 	try {
 		let bytes: Uint8Array;
@@ -17,7 +38,11 @@ export function parseTreasuryKeypair(secret: string): Keypair | null {
 			bytes = bs58.decode(secret.trim());
 		}
 		if (bytes.length !== 64) return null;
-		return Keypair.fromSecretKey(bytes);
+		const publicKey = nacl.sign.keyPair.fromSeed(bytes.subarray(0, 32)).publicKey;
+		for (let index = 0; index < publicKey.length; index += 1) {
+			if (publicKey[index] !== bytes[32 + index]) return null;
+		}
+		return { secretKey: bytes, address: bs58.encode(publicKey) };
 	} catch {
 		return null;
 	}
@@ -25,21 +50,17 @@ export function parseTreasuryKeypair(secret: string): Keypair | null {
 
 export function resolveTreasuryAddress(config: ServerConfig): string | null {
 	if (config.treasuryAddress) {
-		try {
-			return new PublicKey(config.treasuryAddress).toBase58();
-		} catch {
-			return null;
-		}
+		return isAddress(config.treasuryAddress) ? config.treasuryAddress : null;
 	}
 	const keypair = parseTreasuryKeypair(config.treasuryPrivateKey);
-	return keypair ? keypair.publicKey.toBase58() : null;
+	return keypair ? keypair.address : null;
 }
 
 export function treasuryKeyMatchesAddress(config: ServerConfig): boolean | null {
 	const keypair = parseTreasuryKeypair(config.treasuryPrivateKey);
-	const address = resolveTreasuryAddress(config);
-	if (!keypair || !address) return null;
-	return keypair.publicKey.toBase58() === address;
+	const treasury = resolveTreasuryAddress(config);
+	if (!keypair || !treasury) return null;
+	return keypair.address === treasury;
 }
 
 export interface WithdrawalBroadcast {
@@ -48,68 +69,100 @@ export interface WithdrawalBroadcast {
 	failed: boolean;
 }
 
+const CONFIRMATION_TIMEOUT_MS = 30_000;
+const CONFIRMATION_POLL_MS = 1_000;
+
+type ConfirmationOutcome = 'confirmed' | 'failed' | 'expired' | 'timeout';
+
+async function waitForConfirmation(
+	rpc: SolanaRpc,
+	signature: Signature,
+	lastValidBlockHeight: bigint
+): Promise<ConfirmationOutcome> {
+	const deadline = Date.now() + CONFIRMATION_TIMEOUT_MS;
+	while (Date.now() < deadline) {
+		try {
+			const { value } = await rpc.getSignatureStatuses([signature]).send();
+			const status = value[0];
+			if (status?.err) return 'failed';
+			if (
+				status?.confirmationStatus === 'confirmed' ||
+				status?.confirmationStatus === 'finalized'
+			) {
+				return 'confirmed';
+			}
+			const blockHeight = await rpc.getBlockHeight({ commitment: 'confirmed' }).send();
+			if (blockHeight > lastValidBlockHeight) return 'expired';
+		} catch (error) {
+			console.warn('withdrawal confirmation poll failed', signature, error);
+		}
+		await new Promise((resolve) => setTimeout(resolve, CONFIRMATION_POLL_MS));
+	}
+	return 'timeout';
+}
+
 export async function sendSolFromTreasury(
 	config: ServerConfig,
 	destination: string,
-	lamports: number
+	lamportsToSend: number
 ): Promise<WithdrawalBroadcast> {
-	const keypair = parseTreasuryKeypair(config.treasuryPrivateKey);
-	if (!keypair) {
+	const treasuryKey = parseTreasuryKeypair(config.treasuryPrivateKey);
+	if (!treasuryKey) {
 		throw new ApiError(503, 'Treasury signing key is not configured');
 	}
 	const configuredTreasury = resolveTreasuryAddress(config);
-	if (configuredTreasury && configuredTreasury !== keypair.publicKey.toBase58()) {
+	if (configuredTreasury && configuredTreasury !== treasuryKey.address) {
 		throw new ApiError(503, 'Treasury signing key does not match the deposit address');
 	}
-	let to: PublicKey;
-	try {
-		to = new PublicKey(destination);
-	} catch {
+	if (!isAddress(destination)) {
 		throw new ApiError(400, 'Invalid destination wallet');
 	}
 
-	const connection = getConnection(config);
-	const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash('confirmed');
-	const transaction = new Transaction({
-		feePayer: keypair.publicKey,
-		recentBlockhash: blockhash
-	}).add(
-		SystemProgram.transfer({
-			fromPubkey: keypair.publicKey,
-			toPubkey: to,
-			lamports
-		})
-	);
-	transaction.sign(keypair);
+	const signer = await createKeyPairSignerFromBytes(treasuryKey.secretKey);
+	const rpc = getRpc(config);
+	const { value: latestBlockhash } = await rpc
+		.getLatestBlockhash({ commitment: 'confirmed' })
+		.send();
 
-	let signature: string;
+	const message = pipe(
+		createTransactionMessage({ version: 'legacy' }),
+		(tx) => setTransactionMessageFeePayerSigner(signer, tx),
+		(tx) => setTransactionMessageLifetimeUsingBlockhash(latestBlockhash, tx),
+		(tx) =>
+			appendTransactionMessageInstruction(
+				getTransferSolInstruction({
+					source: signer,
+					destination: address(destination),
+					amount: lamports(BigInt(lamportsToSend))
+				}),
+				tx
+			)
+	);
+	const signedTransaction = await signTransactionMessageWithSigners(message);
+	const signature = getSignatureFromTransaction(signedTransaction);
+
 	try {
-		signature = await connection.sendRawTransaction(transaction.serialize(), {
-			skipPreflight: false,
-			maxRetries: 3
-		});
+		await rpc
+			.sendTransaction(getBase64EncodedWireTransaction(signedTransaction), {
+				encoding: 'base64',
+				skipPreflight: false,
+				maxRetries: 3n
+			})
+			.send();
 	} catch (error) {
 		console.error('withdrawal broadcast failed', error);
 		throw new ApiError(502, 'The withdrawal could not be broadcast');
 	}
 
-	invalidateTreasuryBalance(keypair.publicKey.toBase58());
+	invalidateTreasuryBalance(treasuryKey.address);
 
-	let confirmed = false;
-	let failed = false;
-	try {
-		const confirmation = await connection.confirmTransaction(
-			{ signature, blockhash, lastValidBlockHeight },
-			'confirmed'
-		);
-		confirmed = true;
-		failed = Boolean(confirmation.value.err);
-	} catch (error) {
+	const outcome = await waitForConfirmation(rpc, signature, latestBlockhash.lastValidBlockHeight);
+	if (outcome === 'expired' || outcome === 'timeout') {
 		// The transaction was broadcast. We deliberately do not auto-refund here:
 		// a confirmation timeout can still land on-chain, and refunding would let
 		// the user withdraw twice.
-		console.warn('withdrawal confirmation timed out', signature, error);
+		console.warn('withdrawal confirmation pending', signature, outcome);
 	}
 
-	return { signature, confirmed, failed };
+	return { signature, confirmed: outcome === 'confirmed', failed: outcome === 'failed' };
 }

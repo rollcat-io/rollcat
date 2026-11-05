@@ -26,7 +26,8 @@
 						gamesPlayed: 0
 					}
 				: null,
-			data.authorized
+			data.authorized,
+			data.network
 		);
 	});
 

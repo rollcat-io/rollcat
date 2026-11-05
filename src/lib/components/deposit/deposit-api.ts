@@ -1,4 +1,4 @@
-import type { BaseMessageSignerWalletAdapter } from '@solana/wallet-adapter-base';
+import type { WalletSigner } from '@solana/kit-plugin-wallet';
 import { formatSol } from '#lib/game/economics';
 
 export interface DepositCheck {
@@ -44,21 +44,48 @@ export async function verifyDepositSignature(
 
 /** Sends a plain SOL transfer from the connected wallet to the treasury. */
 export async function sendWalletDeposit(
-	adapter: BaseMessageSignerWalletAdapter,
+	signer: WalletSigner,
 	rpcUrl: string,
-	address: string,
+	destination: string,
 	lamports: number
 ): Promise<string> {
-	if (!adapter.publicKey) throw new Error('Wallet public key is unavailable');
-	const { Connection, PublicKey, SystemProgram, Transaction } = await import('@solana/web3.js');
-	const connection = new Connection(rpcUrl, 'confirmed');
-	const transaction = new Transaction().add(
-		SystemProgram.transfer({
-			fromPubkey: adapter.publicKey,
-			toPubkey: new PublicKey(address),
-			lamports
-		})
+	const kit = await import('@solana/kit');
+	const { getTransferSolInstruction } = await import('@solana-program/system');
+
+	const rpc = kit.createSolanaRpc(rpcUrl);
+	const { value: latestBlockhash } = await rpc
+		.getLatestBlockhash({ commitment: 'confirmed' })
+		.send();
+	const message = kit.pipe(
+		kit.createTransactionMessage({ version: 'legacy' }),
+		(tx) => kit.setTransactionMessageFeePayerSigner(signer, tx),
+		(tx) => kit.setTransactionMessageLifetimeUsingBlockhash(latestBlockhash, tx),
+		(tx) =>
+			kit.appendTransactionMessageInstruction(
+				getTransferSolInstruction({
+					source: signer,
+					destination: kit.address(destination),
+					amount: kit.lamports(BigInt(lamports))
+				}),
+				tx
+			)
 	);
-	transaction.feePayer = adapter.publicKey;
-	return adapter.sendTransaction(transaction, connection);
+
+	// Wallets that can hand back a signed transaction go through our own RPC so
+	// the deposit always lands on the cluster this app is configured for.
+	if (kit.isTransactionModifyingSigner(signer) || kit.isTransactionPartialSigner(signer)) {
+		const signedTransaction = await kit.signTransactionMessageWithSigners(message);
+		await rpc
+			.sendTransaction(kit.getBase64EncodedWireTransaction(signedTransaction), {
+				encoding: 'base64',
+				skipPreflight: false,
+				maxRetries: 3n
+			})
+			.send();
+		return kit.getSignatureFromTransaction(signedTransaction);
+	}
+
+	// Sending-only wallets (hardware, some mobile wallets) broadcast themselves.
+	const signature = await kit.signAndSendTransactionMessageWithSigners(message);
+	return kit.getBase58Decoder().decode(signature);
 }

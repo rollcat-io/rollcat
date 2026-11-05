@@ -1,7 +1,6 @@
-import type { BaseMessageSignerWalletAdapter } from '@solana/wallet-adapter-base';
 import type { SessionUser } from '#lib/game/types';
 
-import { bytesToBase64 } from './adapters';
+import { bytesToBase64, type WalletClient, type WalletInfo } from './client';
 
 export interface WalletLoginResult {
 	user: SessionUser;
@@ -10,17 +9,17 @@ export interface WalletLoginResult {
 
 /** Connects a wallet and authenticates it with a server-issued message. */
 export async function loginWithWallet(
-	adapter: BaseMessageSignerWalletAdapter
+	client: WalletClient,
+	wallet: WalletInfo
 ): Promise<WalletLoginResult> {
-	await adapter.connect();
-	const publicKey = adapter.publicKey;
-	if (!publicKey) throw new Error('Wallet did not share a public key');
-	const wallet = publicKey.toBase58();
+	await client.wallet.connect(wallet);
+	const address = client.wallet.getState().connected?.account.address;
+	if (!address) throw new Error('Wallet did not share a public key');
 
 	const nonceResponse = await fetch('/api/auth/nonce', {
 		method: 'POST',
 		headers: { 'content-type': 'application/json' },
-		body: JSON.stringify({ wallet })
+		body: JSON.stringify({ wallet: address })
 	});
 	const challenge = (await nonceResponse.json()) as {
 		nonce?: string;
@@ -31,12 +30,14 @@ export async function loginWithWallet(
 		throw new Error(challenge.error ?? 'Could not start login');
 	}
 
-	const signatureBytes = await adapter.signMessage(new TextEncoder().encode(challenge.message));
+	const signatureBytes = await client.wallet.signMessage(
+		new TextEncoder().encode(challenge.message)
+	);
 	const verifyResponse = await fetch('/api/auth/verify', {
 		method: 'POST',
 		headers: { 'content-type': 'application/json' },
 		body: JSON.stringify({
-			wallet,
+			wallet: address,
 			nonce: challenge.nonce,
 			signature: bytesToBase64(signatureBytes)
 		})

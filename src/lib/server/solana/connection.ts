@@ -1,12 +1,20 @@
-import { Connection } from '@solana/web3.js';
+import { createSolanaRpc, isAddress } from '@solana/kit';
 
 import type { ServerConfig } from '../config';
 
+export type SolanaRpc = ReturnType<typeof createSolanaRpc>;
+
+const rpcCache = new Map<string, SolanaRpc>();
 const balanceCache = new Map<string, { value: number | null; expires: number }>();
 const BALANCE_TTL_MS = 15_000;
+const BALANCE_TIMEOUT_MS = 5_000;
 
-export function getConnection(config: ServerConfig): Connection {
-	return new Connection(config.rpcUrl, 'confirmed');
+export function getRpc(config: ServerConfig): SolanaRpc {
+	const cached = rpcCache.get(config.rpcUrl);
+	if (cached) return cached;
+	const rpc = createSolanaRpc(config.rpcUrl);
+	rpcCache.set(config.rpcUrl, rpc);
+	return rpc;
 }
 
 export function invalidateTreasuryBalance(address?: string | null): void {
@@ -23,25 +31,11 @@ export async function getSolanaBalance(
 
 	let value: number | null;
 	try {
-		const response = await fetch(config.rpcUrl, {
-			method: 'POST',
-			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({
-				jsonrpc: '2.0',
-				id: 1,
-				method: 'getBalance',
-				params: [address, { commitment: 'confirmed' }]
-			}),
-			signal: AbortSignal.timeout(5000)
-		});
-		if (!response.ok) throw new Error(`RPC returned ${response.status}`);
-		const payload = (await response.json()) as {
-			result?: { value?: number };
-			error?: { message?: string };
-		};
-		if (payload.error) throw new Error(payload.error.message ?? 'RPC error');
-		if (typeof payload.result?.value !== 'number') throw new Error('RPC returned no balance');
-		value = payload.result.value;
+		if (!isAddress(address)) throw new Error('bad address');
+		const response = await getRpc(config)
+			.getBalance(address, { commitment: 'confirmed' })
+			.send({ abortSignal: AbortSignal.timeout(BALANCE_TIMEOUT_MS) });
+		value = Number(response.value);
 	} catch (error) {
 		console.warn('solana balance lookup failed', error);
 		value = null;

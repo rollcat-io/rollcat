@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import type { AuthStore } from '#lib/stores/auth.svelte';
+	import type { AuthStore, WalletInfo } from '#lib/stores/auth.svelte';
 	import Modal from './Modal.svelte';
 
 	let {
@@ -12,73 +12,46 @@
 	} = $props();
 
 	onMount(() => {
-		void auth.initAdapters();
+		void auth.initWallets();
 	});
 
-	async function connect(name: string): Promise<void> {
-		const ok = await auth.connectWallet(name);
+	async function connect(wallet: WalletInfo): Promise<void> {
+		const ok = await auth.connectWallet(wallet);
 		if (ok) await onAuthenticated?.();
-	}
-
-	function statusLabel(state: string): string {
-		if (state === 'Installed') return 'DETECTED';
-		if (state === 'Loadable') return 'OPEN';
-		return 'INSTALL';
 	}
 </script>
 
 <Modal title="CONNECT WALLET" onclose={() => auth.closeModal()}>
 	<div class="flex flex-col gap-2">
-		{#if !auth.adaptersReady}
+		{#if !auth.walletsReady}
 			<div class="px-2.5 py-6.5 text-center text-[9px] tracking-[0.2em] text-muted">
 				LOOKING FOR WALLETS…
 			</div>
 		{:else}
-			{#each auth.available as wallet (wallet.name)}
-				{#if wallet.readyState === 'NotDetected'}
-					<!-- eslint-disable svelte/no-navigation-without-resolve -->
-					<a
-						class="flex w-full cursor-pointer items-center gap-3 rounded-xl border border-white/9 bg-white/2.5 px-3 py-2.5 text-[#edf0ff] no-underline opacity-70 transition-[border-color,background,transform] hover:-translate-y-px hover:border-neon/36 hover:bg-neon/5"
-						href={wallet.url}
-						target="_blank"
-						rel="noreferrer"
+			{#each auth.wallets as wallet (wallet.name)}
+				<button
+					type="button"
+					class="flex w-full cursor-pointer items-center gap-3 rounded-xl border border-white/9 bg-white/2.5 px-3 py-2.5 text-[#edf0ff] no-underline transition-[border-color,background,transform] hover:-translate-y-px hover:border-neon/36 hover:bg-neon/5 disabled:pointer-events-none disabled:cursor-wait disabled:opacity-55"
+					onclick={() => connect(wallet)}
+					disabled={auth.connecting}
+				>
+					<img class="size-7.5 rounded-lg object-contain" src={wallet.icon} alt="" />
+					<span class="flex min-w-0 flex-1 flex-col gap-0.5 text-left">
+						<span class="font-display text-xs font-semibold tracking-[0.06em]">{wallet.name}</span>
+						<span class="text-[8px] tracking-[0.2em] text-muted">DETECTED</span>
+					</span>
+					<span class="text-[8px] font-bold tracking-[0.18em] text-neon"
+						>{auth.connecting ? '…' : 'CONNECT'}</span
 					>
-						<img class="size-7.5 rounded-lg object-contain" src={wallet.icon} alt="" />
-						<span class="flex min-w-0 flex-1 flex-col gap-0.5 text-left">
-							<span class="font-display text-xs font-semibold tracking-[0.06em]">{wallet.name}</span
-							>
-							<span class="text-[8px] tracking-[0.2em] text-muted"
-								>{statusLabel(wallet.readyState)}</span
-							>
-						</span>
-						<span class="text-[8px] font-bold tracking-[0.18em] text-ice">GET</span>
-					</a>
-					<!-- eslint-enable svelte/no-navigation-without-resolve -->
-				{:else}
-					<button
-						type="button"
-						class="flex w-full cursor-pointer items-center gap-3 rounded-xl border border-white/9 bg-white/2.5 px-3 py-2.5 text-[#edf0ff] no-underline transition-[border-color,background,transform] hover:-translate-y-px hover:border-neon/36 hover:bg-neon/5 disabled:pointer-events-none disabled:cursor-wait disabled:opacity-55"
-						onclick={() => connect(wallet.name)}
-						disabled={auth.connecting}
-					>
-						<img class="size-7.5 rounded-lg object-contain" src={wallet.icon} alt="" />
-						<span class="flex min-w-0 flex-1 flex-col gap-0.5 text-left">
-							<span class="font-display text-xs font-semibold tracking-[0.06em]">{wallet.name}</span
-							>
-							<span class="text-[8px] tracking-[0.2em] text-muted"
-								>{statusLabel(wallet.readyState)}</span
-							>
-						</span>
-						<span class="text-[8px] font-bold tracking-[0.18em] text-neon"
-							>{auth.connecting ? '…' : 'CONNECT'}</span
-						>
-					</button>
-				{/if}
+				</button>
 			{/each}
-			{#if auth.available.length === 0}
+			{#if auth.wallets.length === 0}
 				<div class="px-2.5 py-6.5 text-center text-[9px] tracking-[0.2em] text-muted">
 					NO SOLANA WALLET FOUND
 				</div>
+				<p class="px-2.5 text-center text-[8px] leading-[1.6] tracking-[0.16em] text-muted">
+					INSTALL A WALLET SUCH AS PHANTOM, SOLFLARE, OR BACKPACK
+				</p>
 			{/if}
 		{/if}
 	</div>

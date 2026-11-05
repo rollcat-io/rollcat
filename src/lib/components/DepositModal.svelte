@@ -60,8 +60,8 @@
 	async function sendWithWallet(): Promise<void> {
 		error = null;
 		success = null;
-		const adapter = auth.getSigningAdapter();
-		if (!adapter) {
+		const signer = auth.getSigningSigner();
+		if (!signer) {
 			error = 'Reconnect your wallet from the top bar to send directly.';
 			return;
 		}
@@ -76,7 +76,7 @@
 		busy = true;
 		try {
 			const txSignature = await sendWalletDeposit(
-				adapter,
+				signer,
 				game.config!.publicRpcUrl,
 				address,
 				parsed
@@ -105,7 +105,7 @@
 				{address}
 				{copied}
 				waiting={busy || verifying}
-				canSend={Boolean(auth.getSigningAdapter())}
+				canSend={Boolean(auth.getSigningSigner())}
 				oncopy={copyAddress}
 				onsend={sendWithWallet}
 			/>

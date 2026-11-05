@@ -61,10 +61,9 @@
 		"#lib/*": "./src/lib/*"
 	},
 	"dependencies": {
-		"@solana/wallet-adapter-base": "^0.9.28",
-		"@solana/wallet-adapter-phantom": "^0.9.30",
-		"@solana/wallet-adapter-solflare": "^0.6.34",
-		"@solana/web3.js": "^1.99.0",
+		"@solana-program/system": "^0.16.0",
+		"@solana/kit": "^8.6.0",
+		"@solana/kit-plugin-wallet": "^0.23.0",
 		"better-sqlite3": "^13.0.3",
 		"bs58": "^6.0.0",
 		"lightweight-charts": "^5.2.1",
