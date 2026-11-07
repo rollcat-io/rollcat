@@ -1,6 +1,5 @@
 import type { Direction } from '#lib/game/types';
 import { calcDebitLamports, calcFeeLamports } from '#lib/game/economics';
-
 import { ApiError } from './api';
 import type { ServerConfig } from './config';
 import { getUserById, mapGame, nowSec, type Db, type GameRow, type UserRow } from './db';

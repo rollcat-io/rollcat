@@ -1,4 +1,5 @@
 import type { Direction, GameView } from '#lib/game/types';
+import { generateUUID } from '#lib/game/uuid';
 import {
 	calcDebitLamports,
 	calcFeeLamports,
@@ -85,7 +86,7 @@ function placeDemo(
 		return;
 	}
 	const startTs = Math.floor(store.now / 1000);
-	const id = `demo-${crypto.randomUUID()}`;
+	const id = `demo-${generateUUID()}`;
 	store.demoBalanceLamports -= bet.debitLamports;
 	store.active = createDemoBet({
 		id,
