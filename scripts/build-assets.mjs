@@ -738,7 +738,7 @@ function ogMarkup() {
 			<div class="title">SOL GOES <span class="up">UP</span><span class="or">/</span><span class="down">DOWN</span></div>
 		</div>
 		<div class="bottom">
-			<div class="meta"><span class="dot"></span> 2X PAYOUT <span>·</span> 1% FEE <span>·</span> INSTANT</div>
+			<div class="meta"><span class="dot"></span> 2X PAYOUT <span>·</span> NO FEE <span>·</span> INSTANT</div>
 			<svg class="line" viewBox="0 0 390 72" fill="none">
 				<path d="M2 58 L42 48 L72 53 L101 33 L132 40 L161 22 L195 29 L225 15 L254 23 L283 10 L318 17 L352 5 L388 12" stroke="#3dffc0" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
 				<path d="M2 58 L42 48 L72 53 L101 33 L132 40 L161 22 L195 29 L225 15 L254 23 L283 10 L318 17 L352 5 L388 12 L388 72 L2 72Z" fill="url(#chartFade)"/>

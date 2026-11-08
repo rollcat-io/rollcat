@@ -17,7 +17,6 @@ export interface GameRow {
 	wallet: string;
 	direction: 'up' | 'down';
 	stake_lamports: number;
-	fee_lamports: number;
 	start_ts: number;
 	end_ts: number;
 	start_price: number;
@@ -34,7 +33,6 @@ export interface AdminGameRow {
 	wallet: string;
 	direction: 'up' | 'down';
 	stake_lamports: number;
-	fee_lamports: number;
 	start_price: number | null;
 	end_price: number | null;
 	status: GameStatus;
@@ -67,9 +65,7 @@ export interface AdminTotals {
 	pendingGames: number;
 	settledGames: number;
 	totalStakeLamports: number;
-	totalFeeLamports: number;
 	settledStakeLamports: number;
-	settledFeeLamports: number;
 	totalPayoutLamports: number;
 	depositsCount: number;
 	depositsLamports: number;

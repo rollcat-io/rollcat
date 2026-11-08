@@ -1,11 +1,6 @@
 import type { Direction, GameView } from '#lib/game/types';
 import { generateUUID } from '#lib/game/uuid';
-import {
-	calcDebitLamports,
-	calcFeeLamports,
-	calcPayoutLamports,
-	resolveOutcome
-} from '#lib/game/economics';
+import { calcPayoutLamports, resolveOutcome } from '#lib/game/economics';
 import { createDemoBet, liveBetFromGame, type ActiveBet } from '#lib/game/bet';
 import { liveDisabledText } from '#lib/game/messages';
 import { requestPlaceBet } from '#lib/game/requests';
@@ -47,8 +42,7 @@ export async function placeBet(store: GameStore, direction: Direction): Promise<
 		return;
 	}
 
-	const debitLamports = calcDebitLamports(config.stakeLamports, config.feeBps);
-	const feeLamports = calcFeeLamports(config.stakeLamports, config.feeBps);
+	const debitLamports = config.stakeLamports;
 	if (store.mode === 'demo' && store.demoBalanceLamports < debitLamports) {
 		store.fail('Out of demo SOL. Reset the demo from the menu.');
 		return;
@@ -61,7 +55,6 @@ export async function placeBet(store: GameStore, direction: Direction): Promise<
 	if (store.mode === 'demo') {
 		placeDemo(store, direction, {
 			stakeLamports: config.stakeLamports,
-			feeLamports,
 			debitLamports,
 			durationSeconds: config.durationSeconds
 		});
@@ -75,7 +68,6 @@ function placeDemo(
 	direction: Direction,
 	bet: {
 		stakeLamports: number;
-		feeLamports: number;
 		debitLamports: number;
 		durationSeconds: number;
 	}
@@ -92,7 +84,6 @@ function placeDemo(
 		id,
 		direction,
 		stakeLamports: bet.stakeLamports,
-		feeLamports: bet.feeLamports,
 		debitLamports: bet.debitLamports,
 		startTs,
 		endTs: startTs + bet.durationSeconds,

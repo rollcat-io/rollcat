@@ -6,13 +6,11 @@
 	let {
 		games,
 		durationSeconds,
-		stakeLamports,
-		feeBps
+		stakeLamports
 	}: {
 		games: AdminGameRow[];
 		durationSeconds: number;
 		stakeLamports: number;
-		feeBps: number;
 	} = $props();
 </script>
 
@@ -21,9 +19,7 @@
 		<h2 class="m-0 font-display text-[10px] font-bold tracking-[0.2em] text-[#dfe3ff]">
 			RECENT ROUNDS
 		</h2>
-		<span class="text-[8px] text-muted"
-			>{durationSeconds}s · {formatSol(stakeLamports)} SOL · {(feeBps / 100).toFixed(2)}% fee</span
-		>
+		<span class="text-[8px] text-muted">{durationSeconds}s · {formatSol(stakeLamports)} SOL</span>
 	</div>
 	<div class="overflow-x-auto">
 		<table class={TABLE}>

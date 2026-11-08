@@ -83,7 +83,7 @@ export async function settleGameIfDue(db: Db, game: GameRow): Promise<Settlement
 }
 
 async function voidGame(db: Db, game: GameRow): Promise<GameRow> {
-	const refund = game.stake_lamports + game.fee_lamports;
+	const refund = game.stake_lamports;
 	const now = nowSec();
 	db.transaction(() => {
 		db.prepare<[number, string], unknown>(

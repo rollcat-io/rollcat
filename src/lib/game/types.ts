@@ -24,7 +24,6 @@ export type PlayDisabledReason =
 
 export interface PublicConfig {
 	durationSeconds: number;
-	feeBps: number;
 	stakeLamports: number;
 	network: 'mainnet' | 'testnet' | 'localnet';
 	treasuryAddress: string | null;
@@ -37,7 +36,6 @@ export interface GameView {
 	id: string;
 	direction: Direction;
 	stakeLamports: number;
-	feeLamports: number;
 	debitLamports: number;
 	startTs: number;
 	endTs: number;

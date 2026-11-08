@@ -49,10 +49,6 @@
 				<span>SYNCING PRICE FEED</span>
 			{:else}
 				<span>{game.mode === 'demo' ? 'DEMO' : 'LIVE'}</span>
-				<span class="opacity-40">·</span>
-				<span
-					>{config ? (config.feeBps / 100).toFixed(config.feeBps % 100 === 0 ? 0 : 1) : '1'}% FEE</span
-				>
 			{/if}
 		</div>
 	{/if}

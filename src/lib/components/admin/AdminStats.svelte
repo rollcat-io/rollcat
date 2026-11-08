@@ -19,7 +19,6 @@
 			hint: '',
 			tone: ''
 		},
-		{ label: 'FEES', value: formatSol(totals.totalFeeLamports), hint: '', tone: '' },
 		{ label: 'PAYOUTS', value: formatSol(totals.totalPayoutLamports), hint: '', tone: '' },
 		{
 			label: 'HOUSE NET',

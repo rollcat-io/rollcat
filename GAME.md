@@ -1,7 +1,7 @@
 # Brainrot up down crypto prediction game
 
 - Predict whether SOL goes up or down in the next 5 seconds (configurable by env variable)
-- 1% entry fee to play (bps fee configurable by env variable)
+- No entry fee to play.
 - Money double if correct prediction. Money lost if wrong. Lose even if price does not change.
 
 ## Architecture

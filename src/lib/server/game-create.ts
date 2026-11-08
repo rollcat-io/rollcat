@@ -1,5 +1,4 @@
 import type { Direction } from '#lib/game/types';
-import { calcDebitLamports, calcFeeLamports } from '#lib/game/economics';
 import { ApiError } from './api';
 import type { ServerConfig } from './config';
 import { getUserById, mapGame, nowSec, type Db, type GameRow, type UserRow } from './db';
@@ -47,8 +46,7 @@ export async function createGame(
 		throw new ApiError(503, 'Price feed was too slow. Try again.');
 	}
 
-	const feeLamports = calcFeeLamports(config.stakeLamports, config.feeBps);
-	const debitLamports = calcDebitLamports(config.stakeLamports, config.feeBps);
+	const debitLamports = config.stakeLamports;
 	const id = crypto.randomUUID();
 	const now = Date.now();
 	const nowSeconds = Math.floor(now / 1000);
@@ -68,21 +66,20 @@ export async function createGame(
 			if (debit.changes === 0) return false;
 
 			db.prepare<
-				[string, number, string, string, number, number, number, number, number, string, number],
+				[string, number, string, string, number, number, number, number, string, number],
 				unknown
 			>(
 				`INSERT INTO games (
-					id, user_id, wallet, direction, stake_lamports, fee_lamports,
+					id, user_id, wallet, direction, stake_lamports,
 					start_ts, end_ts, start_price, price_source, status, payout_lamports, created_at
 				)
-				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 0, ?)`
+				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 0, ?)`
 			).run(
 				id,
 				user.id,
 				user.wallet,
 				direction,
 				config.stakeLamports,
-				feeLamports,
 				startTs,
 				endTs,
 				startPrice,

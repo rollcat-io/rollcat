@@ -1,7 +1,6 @@
 import {
 	ADMIN_WALLET,
 	AUTH_SECRET,
-	FEE_BPS,
 	GAME_DURATION_SECONDS,
 	PUBLIC_RPC_URL,
 	RPC_URL,
@@ -22,7 +21,6 @@ export interface ServerConfig {
 	rpcUrl: string;
 	publicRpcUrl: string;
 	durationSeconds: number;
-	feeBps: number;
 	stakeLamports: number;
 	treasuryAddress: string;
 	treasuryPrivateKey: string;
@@ -72,7 +70,6 @@ export function getServerConfig(): ServerConfig {
 		rpcUrl: RPC_URL || defaults.rpc,
 		publicRpcUrl: PUBLIC_RPC_URL || defaults.publicRpc,
 		durationSeconds: intValue(GAME_DURATION_SECONDS, 5, 1, 120),
-		feeBps: intValue(FEE_BPS, 100, 0, 2000),
 		stakeLamports: intValue(
 			STAKE_LAMPORTS,
 			Math.round(0.1 * LAMPORTS_PER_SOL),
@@ -101,7 +98,6 @@ export function toPublicConfig(
 ): PublicConfig {
 	return {
 		durationSeconds: config.durationSeconds,
-		feeBps: config.feeBps,
 		stakeLamports: config.stakeLamports,
 		network: config.network,
 		treasuryAddress: treasuryAddress || null,

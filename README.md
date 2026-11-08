@@ -23,15 +23,15 @@ contract. Demo mode needs no wallet and no funds.
 
 1. The client posts a direction (`up` or `down`) to `POST /api/play`.
 2. The server snapshots `start_ts` and resolves `start_price` from the 1-second candle feed.
-3. The server debits `stake + fee` from the player's balance in one atomic SQLite transaction and stores the round.
+3. The server debits the stake from the player's balance in one atomic SQLite transaction and stores the round.
 4. At `end_ts + 2s`, the client asks for the result. The server resolves `end_price` for the recorded
    timestamp, settles **once**, and credits `2x stake` on a win.
 5. A flat price is a loss for both sides. The round does not pay out without a strict move.
 
-No client-provided prices, times, amounts, or outcomes are trusted. The wager and fee come from
-environment variables.
+No client-provided prices, times, amounts, or outcomes are trusted. The wager comes from an
+environment variable.
 
-Wagers are fixed at **0.1 SOL** and the entry fee is **1%** by default. Both are configurable.
+Wagers are fixed at **0.1 SOL** by default and there is no entry fee.
 
 ## Local development
 
@@ -68,7 +68,6 @@ environment in production. SvelteKit loads `.env` automatically in `dev`; use
 | -------------------------- | ---------------- | -------------------------------------------------------------- |
 | `SOLANA_NETWORK`           | `mainnet`        | `mainnet`, `testnet`, or `localnet`                            |
 | `GAME_DURATION_SECONDS`    | `5`              | Clamped 1–120                                                  |
-| `FEE_BPS`                  | `100`            | 1%. Clamped 0–2000                                             |
 | `STAKE_LAMPORTS`           | `100000000`      | 0.1 SOL                                                        |
 | `TREASURY_ADDRESS`         | —                | Deposit address; derived from the key if omitted               |
 | `TREASURY_PRIVATE_KEY`     | —                | Base58 secret key or JSON byte array. Required for withdrawals |
@@ -109,7 +108,7 @@ because the transaction may still land; the admin can reconcile it.
 - live/disabled status, pause/resume
 - treasury balance, player liabilities, pending payout exposure, buffer, and surplus
 - signing-key presence and key/address match
-- players, rounds, wagers, fees, payouts, house net, deposits, withdrawals
+- players, rounds, wagers, payouts, house net, deposits, withdrawals
 - recent rounds, deposits, and withdrawals
 
 When the treasury cannot cover liabilities, live play is disabled for everyone. Demo mode remains
@@ -124,7 +123,7 @@ settlement replayable from stored timestamps. The round records the timestamp an
 
 The chart also accepts Binance's 1-second WebSocket stream in the browser. If it is blocked, it falls
 back to polling the server proxy, which is edge-cached for one second. If a feed is unavailable for
-three minutes after a round ends, the round is voided and the stake plus fee are refunded.
+three minutes after a round ends, the round is voided and the stake is refunded.
 
 ## Assets
 

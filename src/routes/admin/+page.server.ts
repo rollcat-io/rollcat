@@ -28,7 +28,6 @@ export const load: PageServerLoad = async ({ locals }) => {
 			snapshot: null,
 			treasury: null,
 			stakeLamports: config.stakeLamports,
-			feeBps: config.feeBps,
 			durationSeconds: config.durationSeconds,
 			serverNow: Date.now()
 		};
@@ -45,7 +44,6 @@ export const load: PageServerLoad = async ({ locals }) => {
 		snapshot,
 		treasury,
 		stakeLamports: config.stakeLamports,
-		feeBps: config.feeBps,
 		durationSeconds: config.durationSeconds,
 		serverNow: Date.now()
 	};

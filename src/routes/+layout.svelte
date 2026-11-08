@@ -38,7 +38,7 @@
 	<meta property="og:title" content="ROLL INU — call the next 5 seconds" />
 	<meta
 		property="og:description"
-		content="Roll with the cat. SOL goes up or down? Five seconds. 2x if you call it. 1% fee."
+		content="Roll with the cat. SOL goes up or down? Five seconds. 2x if you call it."
 	/>
 	<meta property="og:image" content={ogImage} />
 	<meta property="og:image:width" content="1200" />
@@ -48,7 +48,7 @@
 	<meta name="twitter:title" content="ROLL INU — call the next 5 seconds" />
 	<meta
 		name="twitter:description"
-		content="Roll with the cat. SOL goes up or down? Five seconds. 2x if you call it. 1% fee."
+		content="Roll with the cat. SOL goes up or down? Five seconds. 2x if you call it."
 	/>
 	<meta name="twitter:image" content={ogImage} />
 </svelte:head>

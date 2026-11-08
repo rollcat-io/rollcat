@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-	calcDebitLamports,
-	calcFeeLamports,
 	calcNetLamports,
 	calcPayoutLamports,
 	formatSignedSol,
@@ -15,26 +13,16 @@ import {
 
 const STAKE = 100_000_000; // 0.1 SOL
 
-describe('entry fee economics', () => {
-	it('charges 1% on top of the stake', () => {
-		expect(calcFeeLamports(STAKE, 100)).toBe(1_000_000);
-		expect(calcDebitLamports(STAKE, 100)).toBe(101_000_000);
-	});
-
-	it('rounds the fee up to a lamport', () => {
-		expect(calcFeeLamports(1, 100)).toBe(1);
-		expect(calcFeeLamports(100, 1)).toBe(1);
-	});
-
+describe('round economics', () => {
 	it('pays exactly 2x the stake on a win', () => {
 		expect(calcPayoutLamports(STAKE, true)).toBe(STAKE * 2);
 		expect(calcPayoutLamports(STAKE, false)).toBe(0);
 	});
 
-	it('reports the real balance change net of the fee', () => {
-		expect(calcNetLamports('won', 200_000_000, 101_000_000)).toBe(99_000_000);
-		expect(calcNetLamports('lost', 0, 101_000_000)).toBe(-101_000_000);
-		expect(calcNetLamports('void', 0, 101_000_000)).toBe(0);
+	it('reports the real balance change on the stake alone', () => {
+		expect(calcNetLamports('won', 200_000_000, 100_000_000)).toBe(100_000_000);
+		expect(calcNetLamports('lost', 0, 100_000_000)).toBe(-100_000_000);
+		expect(calcNetLamports('void', 0, 100_000_000)).toBe(0);
 	});
 });
 

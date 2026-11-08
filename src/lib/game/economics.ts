@@ -1,16 +1,6 @@
 import type { Direction, GameStatus } from './types';
 
 export const LAMPORTS_PER_SOL = 1_000_000_000;
-export const BPS_DENOMINATOR = 10_000;
-
-/** Fee is charged on top of the stake, rounded up to the lamport. */
-export function calcFeeLamports(stakeLamports: number, feeBps: number): number {
-	return Math.ceil((stakeLamports * feeBps) / BPS_DENOMINATOR);
-}
-
-export function calcDebitLamports(stakeLamports: number, feeBps: number): number {
-	return stakeLamports + calcFeeLamports(stakeLamports, feeBps);
-}
 
 export function calcPayoutLamports(stakeLamports: number, won: boolean): number {
 	return won ? stakeLamports * 2 : 0;

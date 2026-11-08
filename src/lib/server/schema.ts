@@ -20,7 +20,6 @@ export const SCHEMA_STATEMENTS = [
 		wallet TEXT NOT NULL,
 		direction TEXT NOT NULL CHECK (direction IN ('up', 'down')),
 		stake_lamports INTEGER NOT NULL,
-		fee_lamports INTEGER NOT NULL,
 		start_ts INTEGER NOT NULL,
 		end_ts INTEGER NOT NULL,
 		start_price REAL,

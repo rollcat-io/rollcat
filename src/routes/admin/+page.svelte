@@ -36,11 +36,7 @@
 
 	const totals = $derived(data.snapshot?.totals ?? null);
 	const treasury = $derived(data.treasury);
-	const houseNet = $derived(
-		totals
-			? totals.settledStakeLamports + totals.settledFeeLamports - totals.totalPayoutLamports
-			: 0
-	);
+	const houseNet = $derived(totals ? totals.settledStakeLamports - totals.totalPayoutLamports : 0);
 
 	async function refresh(): Promise<void> {
 		await invalidateAll();
@@ -100,7 +96,6 @@
 				games={data.snapshot?.recentGames ?? []}
 				durationSeconds={data.durationSeconds}
 				stakeLamports={data.stakeLamports}
-				feeBps={data.feeBps}
 			/>
 			<RecentActivity
 				deposits={data.snapshot?.recentDeposits ?? []}

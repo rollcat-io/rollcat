@@ -22,10 +22,6 @@ export const variables = defineEnvVars({
 		schema: optionalString,
 		description: 'Round length in seconds, clamped 1-120.'
 	},
-	FEE_BPS: {
-		schema: optionalString,
-		description: 'Entry fee in basis points, clamped 0-2000.'
-	},
 	STAKE_LAMPORTS: {
 		schema: optionalString,
 		description: 'Fixed stake per round in lamports.'

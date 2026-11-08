@@ -13,9 +13,7 @@ const TOTALS_QUERY = `SELECT
 	(SELECT COUNT(*) FROM games WHERE status = 'pending') AS pending_games,
 	(SELECT COUNT(*) FROM games WHERE status != 'pending') AS settled_games,
 	(SELECT COALESCE(SUM(stake_lamports), 0) FROM games) AS total_stake,
-	(SELECT COALESCE(SUM(fee_lamports), 0) FROM games) AS total_fee,
 	(SELECT COALESCE(SUM(stake_lamports), 0) FROM games WHERE status IN ('won', 'lost')) AS settled_stake,
-	(SELECT COALESCE(SUM(fee_lamports), 0) FROM games WHERE status IN ('won', 'lost')) AS settled_fee,
 	(SELECT COALESCE(SUM(payout_lamports), 0) FROM games) AS total_payout,
 	(SELECT COUNT(*) FROM deposits) AS deposits_count,
 	(SELECT COALESCE(SUM(lamports), 0) FROM deposits) AS deposits_lamports,
@@ -31,9 +29,7 @@ function mapTotals(row: Record<string, number>): AdminTotals {
 		pendingGames: Number(row.pending_games ?? 0),
 		settledGames: Number(row.settled_games ?? 0),
 		totalStakeLamports: Number(row.total_stake ?? 0),
-		totalFeeLamports: Number(row.total_fee ?? 0),
 		settledStakeLamports: Number(row.settled_stake ?? 0),
-		settledFeeLamports: Number(row.settled_fee ?? 0),
 		totalPayoutLamports: Number(row.total_payout ?? 0),
 		depositsCount: Number(row.deposits_count ?? 0),
 		depositsLamports: Number(row.deposits_lamports ?? 0),
@@ -48,7 +44,7 @@ export async function getAdminSnapshot(db: Db): Promise<AdminSnapshot> {
 	const row = db.prepare<[], Record<string, number>>(TOTALS_QUERY).get() ?? {};
 	const recentGames = db
 		.prepare<[], AdminGameRow>(
-			`SELECT id, wallet, direction, stake_lamports, fee_lamports, start_price, end_price,
+			`SELECT id, wallet, direction, stake_lamports, start_price, end_price,
 				status, payout_lamports, created_at, settled_at
 			 FROM games ORDER BY created_at DESC LIMIT 25`
 		)
