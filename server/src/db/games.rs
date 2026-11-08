@@ -1,0 +1,124 @@
+use bigdecimal::BigDecimal;
+use sqlx::{PgConnection, PgPool};
+use uuid::Uuid;
+
+use crate::amount::Amount;
+
+use super::models::{Direction, GameRow, GameStatus};
+
+pub async fn get(pool: &PgPool, id: Uuid) -> Result<Option<GameRow>, sqlx::Error> {
+    sqlx::query_as::<_, GameRow>("SELECT * FROM games WHERE id = $1")
+        .bind(id)
+        .fetch_optional(pool)
+        .await
+}
+
+pub async fn get_for_user(
+    pool: &PgPool,
+    id: Uuid,
+    user_id: i64,
+) -> Result<Option<GameRow>, sqlx::Error> {
+    sqlx::query_as::<_, GameRow>("SELECT * FROM games WHERE id = $1 AND user_id = $2")
+        .bind(id)
+        .bind(user_id)
+        .fetch_optional(pool)
+        .await
+}
+
+pub async fn pending_for_user(pool: &PgPool, user_id: i64) -> Result<Option<GameRow>, sqlx::Error> {
+    sqlx::query_as::<_, GameRow>(
+        r#"
+        SELECT * FROM games
+        WHERE user_id = $1 AND status = 'pending'
+        ORDER BY created_at DESC
+        LIMIT 1
+        "#,
+    )
+    .bind(user_id)
+    .fetch_optional(pool)
+    .await
+}
+
+/// Locks a single game row for a settlement transaction.
+pub async fn lock(conn: &mut PgConnection, id: Uuid) -> Result<Option<GameRow>, sqlx::Error> {
+    sqlx::query_as::<_, GameRow>("SELECT * FROM games WHERE id = $1 FOR UPDATE")
+        .bind(id)
+        .fetch_optional(conn)
+        .await
+}
+
+pub struct NewGame<'a> {
+    pub id: Uuid,
+    pub user_id: i64,
+    pub wallet: &'a str,
+    pub direction: Direction,
+    pub stake: Amount,
+    pub start_ts: i64,
+    pub end_ts: i64,
+    pub start_price: &'a BigDecimal,
+    pub price_source: &'a str,
+}
+
+pub async fn insert(conn: &mut PgConnection, game: NewGame<'_>) -> Result<GameRow, sqlx::Error> {
+    sqlx::query_as::<_, GameRow>(
+        r#"
+        INSERT INTO games (
+            id, user_id, wallet, direction, stake,
+            start_ts, end_ts, start_price, price_source
+        )
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+        RETURNING *
+        "#,
+    )
+    .bind(game.id)
+    .bind(game.user_id)
+    .bind(game.wallet)
+    .bind(game.direction)
+    .bind(game.stake)
+    .bind(game.start_ts)
+    .bind(game.end_ts)
+    .bind(game.start_price)
+    .bind(game.price_source)
+    .fetch_one(conn)
+    .await
+}
+
+pub async fn settle(
+    conn: &mut PgConnection,
+    id: Uuid,
+    status: GameStatus,
+    end_price: &BigDecimal,
+    payout: Amount,
+) -> Result<Option<GameRow>, sqlx::Error> {
+    sqlx::query_as::<_, GameRow>(
+        r#"
+        UPDATE games
+        SET status = $2,
+            end_price = $3,
+            payout = $4,
+            settled_at = now()
+        WHERE id = $1 AND status = 'pending'
+        RETURNING *
+        "#,
+    )
+    .bind(id)
+    .bind(status)
+    .bind(end_price)
+    .bind(payout)
+    .fetch_optional(conn)
+    .await
+}
+
+pub async fn void(conn: &mut PgConnection, id: Uuid) -> Result<Option<GameRow>, sqlx::Error> {
+    sqlx::query_as::<_, GameRow>(
+        r#"
+        UPDATE games
+        SET status = 'void', settled_at = now()
+        WHERE id = $1 AND status = 'pending'
+        RETURNING *
+        "#,
+    )
+    .bind(id)
+    .fetch_optional(conn)
+    .await
+}

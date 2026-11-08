@@ -1,0 +1,262 @@
+use async_graphql::{Context, Object};
+
+use crate::{
+    amount::Amount,
+    auth::{
+        self, require_admin, require_user,
+        token::create_session_token,
+        wallet::{is_valid_wallet, verify_signature},
+    },
+    db::{
+        self,
+        deposits::{self, DepositOutcome},
+        nonces,
+        withdrawals::{self},
+    },
+    error::{AppError, GqlResult, gql_err},
+    game,
+    graphql::{
+        query::{app_state, auth_context, now_ms},
+        types::{
+            AuthPayload, DepositResult, LoginChallenge, PlayResult, TreasuryStatusView,
+            WithdrawResult,
+        },
+    },
+};
+
+#[derive(Default)]
+pub struct Mutation;
+
+#[Object]
+impl Mutation {
+    async fn login_challenge(
+        &self,
+        ctx: &Context<'_>,
+        wallet: String,
+    ) -> GqlResult<LoginChallenge> {
+        let state = app_state(ctx)?;
+        if !is_valid_wallet(&wallet) {
+            return gql_err(AppError::bad_request("Invalid Solana wallet address"));
+        }
+        let challenge = nonces::create(
+            &state.db,
+            &wallet,
+            &state.config.auth_domain,
+            state.config.session_ttl_seconds,
+        )
+        .await?;
+        Ok(LoginChallenge {
+            nonce: challenge.nonce,
+            message: challenge.message,
+            expires_at: challenge.expires_at.into(),
+        })
+    }
+
+    async fn login(
+        &self,
+        ctx: &Context<'_>,
+        wallet: String,
+        nonce: String,
+        signature: String,
+    ) -> GqlResult<AuthPayload> {
+        let state = app_state(ctx)?;
+        if !is_valid_wallet(&wallet) {
+            return gql_err(AppError::bad_request("Invalid Solana wallet address"));
+        }
+
+        let message = nonces::consume(&state.db, &nonce, &wallet)
+            .await?
+            .ok_or_else(|| {
+                AppError::Unauthenticated("Login challenge expired. Try again.".to_string())
+            })?;
+
+        if !verify_signature(&wallet, &message, &signature) {
+            return gql_err(AppError::Unauthenticated(
+                "Wallet signature verification failed".to_string(),
+            ));
+        }
+
+        let user = db::users::get_or_create(&state.db, &wallet).await?;
+        let token = create_session_token(
+            &wallet,
+            &state.config.auth_secret,
+            state.config.session_ttl_seconds,
+            chrono::Utc::now().timestamp(),
+        );
+        Ok(AuthPayload {
+            token,
+            user: (&user).into(),
+            is_admin: auth::is_admin(&state.config, &wallet),
+        })
+    }
+
+    async fn play(&self, ctx: &Context<'_>, direction: db::Direction) -> GqlResult<PlayResult> {
+        let state = app_state(ctx)?;
+        let user = require_user(state, auth_context(ctx)?).await?;
+
+        let prospective = Amount(state.config.stake_amount.get().saturating_mul(2));
+        let treasury = crate::treasury::status(state, prospective).await?;
+        if !treasury.play_enabled {
+            return gql_err(AppError::Disabled(
+                treasury
+                    .reason
+                    .unwrap_or(crate::treasury::PlayDisabledReason::Paused),
+            ));
+        }
+
+        let created = game::create_game(state, &user, direction).await?;
+        Ok(PlayResult {
+            game: (&created.game).into(),
+            balance: created.balance,
+            server_now_ms: now_ms(),
+        })
+    }
+
+    async fn verify_deposit(
+        &self,
+        ctx: &Context<'_>,
+        signature: String,
+    ) -> GqlResult<DepositResult> {
+        let state = app_state(ctx)?;
+        let user = require_user(state, auth_context(ctx)?).await?;
+        let signature = signature.trim();
+        if signature.is_empty() {
+            return gql_err(AppError::bad_request("Transaction signature is required"));
+        }
+
+        let verified =
+            crate::solana::verify_deposit(&state.config, &state.solana, signature, &user.wallet)
+                .await?;
+
+        let outcome = deposits::record(
+            &state.db,
+            user.id,
+            &user.wallet,
+            signature,
+            verified.amount,
+            verified.block_time,
+        )
+        .await?;
+
+        state.solana.invalidate_balances(None).await;
+
+        Ok(match outcome {
+            DepositOutcome::Credited { amount, balance } => DepositResult {
+                signature: signature.to_string(),
+                amount,
+                balance,
+                already_credited: false,
+            },
+            DepositOutcome::AlreadyCredited { amount, balance } => DepositResult {
+                signature: signature.to_string(),
+                amount,
+                balance,
+                already_credited: true,
+            },
+        })
+    }
+
+    async fn withdraw(
+        &self,
+        ctx: &Context<'_>,
+        amount: Amount,
+        destination: Option<String>,
+    ) -> GqlResult<WithdrawResult> {
+        let state = app_state(ctx)?;
+        let user = require_user(state, auth_context(ctx)?).await?;
+
+        let minimum = Amount::one_token(state.config.rinu_decimals);
+        if amount < minimum {
+            return gql_err(AppError::bad_request("Minimum withdrawal is 1 RINU"));
+        }
+        if amount > user.balance {
+            return gql_err(AppError::bad_request(
+                "Withdrawal is larger than your balance",
+            ));
+        }
+        if state
+            .config
+            .treasury_private_key
+            .as_deref()
+            .and_then(crate::solana::token::parse_keypair)
+            .is_none()
+        {
+            return gql_err(AppError::unavailable(
+                "Withdrawals are temporarily unavailable",
+            ));
+        }
+
+        let destination = destination
+            .as_deref()
+            .map(str::trim)
+            .filter(|destination| !destination.is_empty())
+            .unwrap_or(&user.wallet)
+            .to_string();
+
+        let Some(reserved) = withdrawals::reserve(&state.db, user.id, &destination, amount).await?
+        else {
+            return gql_err(AppError::bad_request(
+                "Not enough balance for that withdrawal",
+            ));
+        };
+
+        let broadcast = match crate::solana::send_tokens_from_treasury(
+            &state.config,
+            &state.solana,
+            &destination,
+            amount,
+        )
+        .await
+        {
+            Ok(broadcast) => broadcast,
+            Err(error) => {
+                refund_or_log(state, user.id, reserved.id, amount, &error.to_string()).await;
+                return gql_err(error);
+            }
+        };
+
+        if broadcast.failed {
+            let message = "The withdrawal failed on-chain. Your balance was refunded.";
+            refund_or_log(state, user.id, reserved.id, amount, message).await;
+            return gql_err(AppError::unavailable(message));
+        }
+
+        withdrawals::mark_sent(
+            &state.db,
+            reserved.id,
+            &broadcast.signature,
+            broadcast.confirmed,
+        )
+        .await?;
+
+        Ok(WithdrawResult {
+            signature: broadcast.signature,
+            confirmed: broadcast.confirmed,
+            amount,
+            balance: reserved.balance,
+        })
+    }
+
+    async fn set_game_enabled(
+        &self,
+        ctx: &Context<'_>,
+        enabled: bool,
+    ) -> GqlResult<TreasuryStatusView> {
+        let state = app_state(ctx)?;
+        require_admin(state, auth_context(ctx)?).await?;
+        let status = crate::treasury::setting_game_enabled(state, enabled).await?;
+        Ok(TreasuryStatusView::from(&status))
+    }
+}
+
+async fn refund_or_log(
+    state: &crate::state::AppState,
+    user_id: i64,
+    id: uuid::Uuid,
+    amount: Amount,
+    reason: &str,
+) {
+    if let Err(error) = withdrawals::refund(&state.db, user_id, id, amount, reason).await {
+        tracing::error!(%error, %id, "failed to refund a withdrawal");
+    }
+}

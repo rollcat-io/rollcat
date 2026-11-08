@@ -1,0 +1,233 @@
+use std::{env, net::SocketAddr, str::FromStr, sync::Arc, time::Duration};
+
+use anyhow::{Context, Result};
+use async_graphql::Enum;
+use serde::{Deserialize, Serialize};
+use solana_sdk::pubkey::Pubkey;
+
+use crate::amount::Amount;
+
+const DEV_AUTH_SECRET: &str = "roll-inu-development-secret-do-not-use-in-production";
+const DEFAULT_SESSION_TTL_SECONDS: i64 = 60 * 60 * 24 * 30;
+const DEFAULT_DURATION_SECONDS: i64 = 5;
+const DEFAULT_TOKEN_DECIMALS: u8 = 6;
+const MAX_STAKE_UNITS: i128 = 10i128.pow(15);
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "lowercase")]
+#[graphql(rename_items = "lowercase")]
+pub enum Network {
+    #[default]
+    Mainnet,
+    Testnet,
+    Localnet,
+}
+
+impl Network {
+    fn parse(raw: &str) -> Self {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "testnet" => Self::Testnet,
+            "localnet" | "localhost" => Self::Localnet,
+            _ => Self::Mainnet,
+        }
+    }
+
+    pub fn default_rpc(self) -> &'static str {
+        match self {
+            Self::Mainnet => "https://api.mainnet-beta.solana.com",
+            Self::Testnet => "https://api.testnet.solana.com",
+            Self::Localnet => "http://127.0.0.1:8899",
+        }
+    }
+}
+
+/// Runtime configuration. Everything is read once at boot; changing it requires
+/// a restart, which keeps request handling free of environment lookups.
+pub struct Config {
+    pub database_url: String,
+    pub bind_addr: SocketAddr,
+    pub auth_secret: String,
+    pub auth_domain: String,
+    pub session_ttl_seconds: i64,
+    pub game_duration_seconds: i64,
+    pub stake_amount: Amount,
+    pub solvency_buffer: Amount,
+    pub network: Network,
+    pub rpc_url: String,
+    pub public_rpc_url: String,
+    pub rinu_mint: Option<String>,
+    pub rinu_decimals: u8,
+    pub rinu_decimals_configured: bool,
+    pub token_symbol: String,
+    pub treasury_address: Option<String>,
+    pub treasury_private_key: Option<String>,
+    pub admin_wallet: Option<String>,
+    pub cors_origins: Vec<String>,
+    pub max_deposit_age_seconds: i64,
+    pub request_timeout: Duration,
+}
+
+impl Config {
+    pub fn from_env() -> Result<Arc<Self>> {
+        let network = Network::parse(&env_string("SOLANA_NETWORK"));
+
+        let rinu_decimals_raw = env_string("RINU_DECIMALS");
+        let rinu_decimals = parse_clamped(
+            &rinu_decimals_raw,
+            i128::from(DEFAULT_TOKEN_DECIMALS),
+            0,
+            18,
+        ) as u8;
+        let one_token = Amount::one_token(rinu_decimals);
+        let stake_default = one_token.get();
+
+        let auth_secret = env_string("AUTH_SECRET");
+        let using_default_secret = auth_secret.is_empty();
+
+        let bind_addr = env_string("BIND_ADDR");
+        let bind_addr = if bind_addr.is_empty() {
+            "0.0.0.0:8080".to_string()
+        } else {
+            bind_addr
+        };
+
+        // Ignore malformed mints instead of treating them as a zero treasury.
+        let rinu_mint =
+            non_empty(env_string("RINU_MINT")).filter(|mint| Pubkey::from_str(mint).is_ok());
+
+        Ok(Arc::new(Self {
+            database_url: required_env("DATABASE_URL")?,
+            bind_addr: SocketAddr::from_str(&bind_addr)
+                .with_context(|| format!("BIND_ADDR `{bind_addr}` is not a socket address"))?,
+            auth_secret: if using_default_secret {
+                DEV_AUTH_SECRET.to_string()
+            } else {
+                auth_secret
+            },
+            auth_domain: optional_or(&env_string("AUTH_DOMAIN"), "localhost"),
+            session_ttl_seconds: parse_clamped(
+                &env_string("SESSION_TTL_SECONDS"),
+                i128::from(DEFAULT_SESSION_TTL_SECONDS),
+                60,
+                60 * 60 * 24 * 365,
+            ) as i64,
+            game_duration_seconds: parse_clamped(
+                &env_string("GAME_DURATION_SECONDS"),
+                i128::from(DEFAULT_DURATION_SECONDS),
+                1,
+                120,
+            ) as i64,
+            stake_amount: Amount(parse_clamped(
+                &env_string("STAKE_AMOUNT"),
+                stake_default,
+                1,
+                MAX_STAKE_UNITS,
+            )),
+            solvency_buffer: Amount(parse_clamped(
+                &env_string("SOLVENCY_BUFFER_AMOUNT"),
+                0,
+                0,
+                MAX_STAKE_UNITS,
+            )),
+            network,
+            rpc_url: optional_or(&env_string("RPC_URL"), network.default_rpc()),
+            public_rpc_url: optional_or(&env_string("PUBLIC_RPC_URL"), network.default_rpc()),
+            rinu_mint,
+            rinu_decimals,
+            rinu_decimals_configured: !rinu_decimals_raw.trim().is_empty(),
+            token_symbol: optional_or(&env_string("TOKEN_SYMBOL"), "RINU"),
+            treasury_address: non_empty(env_string("TREASURY_ADDRESS")),
+            treasury_private_key: non_empty(env_string("TREASURY_PRIVATE_KEY")),
+            admin_wallet: non_empty(env_string("ADMIN_WALLET")),
+            cors_origins: env_string("CORS_ORIGINS")
+                .split(',')
+                .map(str::trim)
+                .filter(|origin| !origin.is_empty())
+                .map(str::to_string)
+                .collect(),
+            max_deposit_age_seconds: parse_clamped(
+                &env_string("MAX_DEPOSIT_AGE_SECONDS"),
+                7 * 24 * 60 * 60,
+                60,
+                365 * 24 * 60 * 60,
+            ) as i64,
+            request_timeout: Duration::from_millis(parse_clamped(
+                &env_string("REQUEST_TIMEOUT_MS"),
+                8_000,
+                500,
+                60_000,
+            ) as u64),
+        }))
+    }
+
+    pub fn using_default_auth_secret(&self) -> bool {
+        self.auth_secret == DEV_AUTH_SECRET
+    }
+}
+
+impl std::fmt::Debug for Config {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Config")
+            .field("database_url", &"<redacted>")
+            .field("bind_addr", &self.bind_addr)
+            .field("auth_secret", &"<redacted>")
+            .field("auth_domain", &self.auth_domain)
+            .field("session_ttl_seconds", &self.session_ttl_seconds)
+            .field("game_duration_seconds", &self.game_duration_seconds)
+            .field("stake_amount", &self.stake_amount)
+            .field("solvency_buffer", &self.solvency_buffer)
+            .field("network", &self.network)
+            .field("rpc_url", &self.rpc_url)
+            .field("public_rpc_url", &self.public_rpc_url)
+            .field("rinu_mint", &self.rinu_mint)
+            .field("rinu_decimals", &self.rinu_decimals)
+            .field("rinu_decimals_configured", &self.rinu_decimals_configured)
+            .field("token_symbol", &self.token_symbol)
+            .field("treasury_address", &self.treasury_address)
+            .field("treasury_private_key", &"<redacted>")
+            .field("admin_wallet", &self.admin_wallet)
+            .field("cors_origins", &self.cors_origins)
+            .field("max_deposit_age_seconds", &self.max_deposit_age_seconds)
+            .field("request_timeout", &self.request_timeout)
+            .finish()
+    }
+}
+
+fn env_string(key: &str) -> String {
+    env::var(key).unwrap_or_default()
+}
+
+fn optional_or(value: &str, fallback: &str) -> String {
+    let trimmed = value.trim();
+    if trimmed.is_empty() {
+        fallback.to_string()
+    } else {
+        trimmed.to_string()
+    }
+}
+
+fn non_empty(value: String) -> Option<String> {
+    let trimmed = value.trim();
+    if trimmed.is_empty() {
+        None
+    } else {
+        Some(trimmed.to_string())
+    }
+}
+
+fn required_env(key: &str) -> Result<String> {
+    let value = env_string(key);
+    if value.trim().is_empty() {
+        anyhow::bail!("{key} must be set");
+    }
+    Ok(value)
+}
+
+fn parse_clamped(raw: &str, fallback: i128, min: i128, max: i128) -> i128 {
+    raw.trim()
+        .parse::<i128>()
+        .ok()
+        .map(|value| value.clamp(min, max))
+        .unwrap_or(fallback)
+}

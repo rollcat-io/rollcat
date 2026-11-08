@@ -1,0 +1,164 @@
+use std::sync::Arc;
+
+use async_graphql::{Context, ID, Object};
+use uuid::Uuid;
+
+use crate::{
+    amount::Amount,
+    auth::{self, AuthContext, require_admin, require_user},
+    db::{self, admin, games, leaderboard},
+    error::{AppError, AppResult, GqlResult},
+    game,
+    graphql::types::{
+        AdminOverview, AdminTotalsView, Game, GameStateResult, Health, Leaderboard,
+        LeaderboardEntryView, Market, PublicConfig, ServerInfo, Session, TreasuryStatusView,
+    },
+    state::AppState,
+};
+
+#[derive(Default)]
+pub struct Query;
+
+#[Object]
+impl Query {
+    async fn health(&self) -> Health {
+        Health {
+            status: "ok".to_string(),
+            version: env!("CARGO_PKG_VERSION").to_string(),
+        }
+    }
+
+    async fn server_info(&self, ctx: &Context<'_>) -> GqlResult<ServerInfo> {
+        Ok(ServerInfo::from_config(&app_state(ctx)?.config))
+    }
+
+    async fn config(&self, ctx: &Context<'_>) -> GqlResult<PublicConfig> {
+        let state = app_state(ctx)?;
+        let status = crate::treasury::status(state, Amount::ZERO).await?;
+        Ok(PublicConfig {
+            duration_seconds: state.config.game_duration_seconds as i32,
+            stake_amount: state.config.stake_amount,
+            network: state.config.network,
+            treasury_address: status.address.clone(),
+            public_rpc_url: state.config.public_rpc_url.clone(),
+            token_mint: state.config.rinu_mint.clone(),
+            token_decimals: i32::from(state.config.rinu_decimals),
+            token_symbol: state.config.token_symbol.clone(),
+            play_enabled: status.play_enabled,
+            play_disabled_reason: status.reason,
+        })
+    }
+
+    async fn me(&self, ctx: &Context<'_>) -> GqlResult<Option<Session>> {
+        let state = app_state(ctx)?;
+        let auth = auth_context(ctx)?;
+        if auth.wallet.is_none() {
+            return Ok(None);
+        }
+        let user = require_user(state, auth).await?;
+        Ok(Some(Session {
+            user: (&user).into(),
+            is_admin: auth::is_admin(&state.config, &user.wallet),
+        }))
+    }
+
+    async fn leaderboard(&self, ctx: &Context<'_>) -> GqlResult<Leaderboard> {
+        let state = app_state(ctx)?;
+        let (winners, losers) = tokio::join!(
+            leaderboard::winners(&state.db, 5),
+            leaderboard::losers(&state.db, 8)
+        );
+        let winners: Vec<LeaderboardEntryView> = winners?.iter().map(Into::into).collect();
+        let winner_wallets: Vec<&str> = winners.iter().map(|entry| entry.wallet.as_str()).collect();
+        let losers: Vec<LeaderboardEntryView> = losers?
+            .iter()
+            .filter(|entry| !winner_wallets.contains(&entry.wallet.as_str()))
+            .take(5)
+            .map(Into::into)
+            .collect();
+        Ok(Leaderboard { winners, losers })
+    }
+
+    async fn market(&self, ctx: &Context<'_>, limit: Option<i32>) -> GqlResult<Market> {
+        let state = app_state(ctx)?;
+        let limit = i64::from(limit.unwrap_or(180));
+        match state.market.market(limit).await {
+            Ok(snapshot) => Ok(Market {
+                candles: snapshot.candles.iter().map(Into::into).collect(),
+                source: snapshot.source.to_string(),
+                server_now_ms: now_ms(),
+            }),
+            Err(error) => {
+                tracing::warn!(%error, "market query failed");
+                Ok(Market {
+                    candles: Vec::new(),
+                    source: "unavailable".to_string(),
+                    server_now_ms: now_ms(),
+                })
+            }
+        }
+    }
+
+    async fn pending_game(&self, ctx: &Context<'_>) -> GqlResult<Option<Game>> {
+        let state = app_state(ctx)?;
+        let user = require_user(state, auth_context(ctx)?).await?;
+        Ok(db::games::pending_for_user(&state.db, user.id)
+            .await?
+            .as_ref()
+            .map(Into::into))
+    }
+
+    async fn game(&self, ctx: &Context<'_>, id: ID) -> GqlResult<GameStateResult> {
+        let state = app_state(ctx)?;
+        let user = require_user(state, auth_context(ctx)?).await?;
+        let id = Uuid::parse_str(&id.0).map_err(|_| AppError::not_found("Game not found"))?;
+        let game = games::get_for_user(&state.db, id, user.id)
+            .await?
+            .ok_or_else(|| AppError::not_found("Game not found"))?;
+
+        let settlement = game::settle_if_due(state, game).await?;
+        let balance = db::users::get_by_id(&state.db, user.id)
+            .await?
+            .map(|user| user.balance)
+            .unwrap_or(user.balance);
+
+        Ok(GameStateResult {
+            game: (&settlement.game).into(),
+            balance,
+            server_now_ms: now_ms(),
+            retry_after_ms: settlement
+                .retry_after_ms
+                .map(|value| value.min(i64::from(i32::MAX)) as i32),
+        })
+    }
+
+    async fn admin_overview(&self, ctx: &Context<'_>) -> GqlResult<AdminOverview> {
+        let state = app_state(ctx)?;
+        require_admin(state, auth_context(ctx)?).await?;
+        let snapshot = admin::snapshot(&state.db).await?;
+        let treasury = crate::treasury::status(state, Amount::ZERO).await?;
+
+        Ok(AdminOverview {
+            totals: AdminTotalsView::from(&snapshot.totals),
+            recent_games: snapshot.recent_games.iter().map(Into::into).collect(),
+            recent_deposits: snapshot.recent_deposits.iter().map(Into::into).collect(),
+            recent_withdrawals: snapshot.recent_withdrawals.iter().map(Into::into).collect(),
+            treasury: TreasuryStatusView::from(&treasury),
+        })
+    }
+}
+
+pub(crate) fn app_state<'a>(ctx: &'a Context<'_>) -> AppResult<&'a AppState> {
+    ctx.data::<Arc<AppState>>()
+        .map(Arc::as_ref)
+        .map_err(|error| AppError::internal(anyhow::anyhow!(error.message)))
+}
+
+pub(crate) fn auth_context<'a>(ctx: &'a Context<'_>) -> AppResult<&'a AuthContext> {
+    ctx.data::<AuthContext>()
+        .map_err(|error| AppError::internal(anyhow::anyhow!(error.message)))
+}
+
+pub(crate) fn now_ms() -> f64 {
+    chrono::Utc::now().timestamp_millis() as f64
+}

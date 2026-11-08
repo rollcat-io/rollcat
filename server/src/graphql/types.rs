@@ -1,0 +1,396 @@
+use async_graphql::SimpleObject;
+use num_traits::ToPrimitive;
+
+use crate::{
+    amount::Amount,
+    config::{Config, Network},
+    db::{
+        AdminTotals, DepositRow, Direction, GameRow, GameStatus, LeaderboardEntry, UserRow,
+        WithdrawalRow, WithdrawalStatus,
+    },
+    market::Candle,
+    treasury::{PlayDisabledReason, TreasuryStatus},
+};
+
+use super::scalars::Timestamp;
+
+#[derive(SimpleObject)]
+pub struct Health {
+    pub status: String,
+    pub version: String,
+}
+
+#[derive(SimpleObject)]
+pub struct ServerInfo {
+    pub network: Network,
+    pub admin_wallet_configured: bool,
+    pub treasury_configured: bool,
+    pub warnings: Vec<String>,
+}
+
+#[derive(SimpleObject)]
+pub struct SessionUser {
+    pub wallet: String,
+    pub balance: Amount,
+    pub total_won: Amount,
+    pub total_spent: Amount,
+    pub games_played: i32,
+}
+
+#[derive(SimpleObject)]
+pub struct Session {
+    pub user: SessionUser,
+    pub is_admin: bool,
+}
+
+#[derive(SimpleObject)]
+pub struct PublicConfig {
+    pub duration_seconds: i32,
+    pub stake_amount: Amount,
+    pub network: Network,
+    pub treasury_address: Option<String>,
+    pub public_rpc_url: String,
+    pub token_mint: Option<String>,
+    pub token_decimals: i32,
+    pub token_symbol: String,
+    pub play_enabled: bool,
+    pub play_disabled_reason: Option<PlayDisabledReason>,
+}
+
+#[derive(SimpleObject)]
+pub struct Game {
+    pub id: String,
+    pub direction: Direction,
+    pub stake: Amount,
+    pub debit: Amount,
+    pub start_ts: Timestamp,
+    pub end_ts: Timestamp,
+    pub start_price: f64,
+    pub end_price: Option<f64>,
+    pub status: GameStatus,
+    pub payout: Amount,
+}
+
+#[derive(SimpleObject)]
+pub struct PlayResult {
+    pub game: Game,
+    pub balance: Amount,
+    pub server_now_ms: f64,
+}
+
+#[derive(SimpleObject)]
+pub struct GameStateResult {
+    pub game: Game,
+    pub balance: Amount,
+    pub server_now_ms: f64,
+    pub retry_after_ms: Option<i32>,
+}
+
+#[derive(SimpleObject)]
+pub struct LeaderboardEntryView {
+    pub wallet: String,
+    pub net: Amount,
+    pub games: i32,
+}
+
+#[derive(SimpleObject)]
+pub struct Leaderboard {
+    pub winners: Vec<LeaderboardEntryView>,
+    pub losers: Vec<LeaderboardEntryView>,
+}
+
+#[derive(SimpleObject)]
+pub struct CandleView {
+    pub time: Timestamp,
+    pub open: f64,
+    pub high: f64,
+    pub low: f64,
+    pub close: f64,
+    pub volume: f64,
+}
+
+#[derive(SimpleObject)]
+pub struct Market {
+    pub candles: Vec<CandleView>,
+    pub source: String,
+    pub server_now_ms: f64,
+}
+
+#[derive(SimpleObject)]
+pub struct TreasuryStatusView {
+    pub address: Option<String>,
+    pub balance: Option<Amount>,
+    pub liabilities: Amount,
+    pub pending_potential: Amount,
+    pub buffer: Amount,
+    pub required: Amount,
+    pub surplus: Option<Amount>,
+    pub paused: bool,
+    pub play_enabled: bool,
+    pub reason: Option<PlayDisabledReason>,
+    pub key_configured: bool,
+    pub key_matches_address: Option<bool>,
+}
+
+#[derive(SimpleObject)]
+pub struct LoginChallenge {
+    pub nonce: String,
+    pub message: String,
+    pub expires_at: Timestamp,
+}
+
+#[derive(SimpleObject)]
+pub struct AuthPayload {
+    pub token: String,
+    pub user: SessionUser,
+    pub is_admin: bool,
+}
+
+#[derive(SimpleObject)]
+pub struct DepositResult {
+    pub signature: String,
+    pub amount: Amount,
+    pub balance: Amount,
+    pub already_credited: bool,
+}
+
+#[derive(SimpleObject)]
+pub struct WithdrawResult {
+    pub signature: String,
+    pub confirmed: bool,
+    pub amount: Amount,
+    pub balance: Amount,
+}
+
+#[derive(SimpleObject)]
+pub struct AdminTotalsView {
+    pub users: i32,
+    pub games: i32,
+    pub pending_games: i32,
+    pub settled_games: i32,
+    pub total_stake: Amount,
+    pub settled_stake: Amount,
+    pub total_payout: Amount,
+    pub deposits_count: i32,
+    pub deposits_units: Amount,
+    pub withdrawals_count: i32,
+    pub pending_withdrawals: i32,
+    pub user_liability: Amount,
+    pub pending_potential: Amount,
+}
+
+#[derive(SimpleObject)]
+pub struct AdminGame {
+    pub id: String,
+    pub wallet: String,
+    pub direction: Direction,
+    pub stake: Amount,
+    pub start_price: Option<f64>,
+    pub end_price: Option<f64>,
+    pub status: GameStatus,
+    pub payout: Amount,
+    pub created_at: Timestamp,
+    pub settled_at: Option<Timestamp>,
+}
+
+#[derive(SimpleObject)]
+pub struct AdminDeposit {
+    pub signature: String,
+    pub wallet: String,
+    pub amount: Amount,
+    pub block_time: Option<Timestamp>,
+    pub created_at: Timestamp,
+}
+
+#[derive(SimpleObject)]
+pub struct AdminWithdrawal {
+    pub id: String,
+    pub wallet: String,
+    pub amount: Amount,
+    pub signature: Option<String>,
+    pub status: WithdrawalStatus,
+    pub error: Option<String>,
+    pub created_at: Timestamp,
+}
+
+#[derive(SimpleObject)]
+pub struct AdminOverview {
+    pub totals: AdminTotalsView,
+    pub recent_games: Vec<AdminGame>,
+    pub recent_deposits: Vec<AdminDeposit>,
+    pub recent_withdrawals: Vec<AdminWithdrawal>,
+    pub treasury: TreasuryStatusView,
+}
+
+impl From<&UserRow> for SessionUser {
+    fn from(row: &UserRow) -> Self {
+        Self {
+            wallet: row.wallet.clone(),
+            balance: row.balance,
+            total_won: row.total_won,
+            total_spent: row.total_spent,
+            games_played: clamp_count(row.games_played),
+        }
+    }
+}
+
+impl From<&GameRow> for Game {
+    fn from(row: &GameRow) -> Self {
+        Self {
+            id: row.id.to_string(),
+            direction: row.direction,
+            stake: row.stake,
+            debit: row.stake,
+            start_ts: Timestamp(row.start_ts),
+            end_ts: Timestamp(row.end_ts),
+            start_price: row.start_price.to_f64().unwrap_or_default(),
+            end_price: row.end_price.as_ref().and_then(ToPrimitive::to_f64),
+            status: row.status,
+            payout: row.payout,
+        }
+    }
+}
+
+impl From<&LeaderboardEntry> for LeaderboardEntryView {
+    fn from(row: &LeaderboardEntry) -> Self {
+        Self {
+            wallet: row.wallet.clone(),
+            net: row.net,
+            games: clamp_count(row.games),
+        }
+    }
+}
+
+impl From<&Candle> for CandleView {
+    fn from(candle: &Candle) -> Self {
+        Self {
+            time: Timestamp(candle.time),
+            open: candle.open,
+            high: candle.high,
+            low: candle.low,
+            close: candle.close,
+            volume: candle.volume,
+        }
+    }
+}
+
+impl From<&TreasuryStatus> for TreasuryStatusView {
+    fn from(status: &TreasuryStatus) -> Self {
+        Self {
+            address: status.address.clone(),
+            balance: status.balance,
+            liabilities: status.liabilities,
+            pending_potential: status.pending_potential,
+            buffer: status.buffer,
+            required: status.required,
+            surplus: status.surplus,
+            paused: status.paused,
+            play_enabled: status.play_enabled,
+            reason: status.reason,
+            key_configured: status.key_configured,
+            key_matches_address: status.key_matches_address,
+        }
+    }
+}
+
+impl From<&AdminTotals> for AdminTotalsView {
+    fn from(totals: &AdminTotals) -> Self {
+        Self {
+            users: clamp_count(totals.users),
+            games: clamp_count(totals.games),
+            pending_games: clamp_count(totals.pending_games),
+            settled_games: clamp_count(totals.settled_games),
+            total_stake: totals.total_stake,
+            settled_stake: totals.settled_stake,
+            total_payout: totals.total_payout,
+            deposits_count: clamp_count(totals.deposits_count),
+            deposits_units: totals.deposits_units,
+            withdrawals_count: clamp_count(totals.withdrawals_count),
+            pending_withdrawals: clamp_count(totals.pending_withdrawals),
+            user_liability: totals.user_liability,
+            pending_potential: totals.pending_potential,
+        }
+    }
+}
+
+impl From<&GameRow> for AdminGame {
+    fn from(row: &GameRow) -> Self {
+        Self {
+            id: row.id.to_string(),
+            wallet: row.wallet.clone(),
+            direction: row.direction,
+            stake: row.stake,
+            start_price: row.start_price.to_f64(),
+            end_price: row.end_price.as_ref().and_then(ToPrimitive::to_f64),
+            status: row.status,
+            payout: row.payout,
+            created_at: Timestamp::from(row.created_at),
+            settled_at: row.settled_at.map(Timestamp::from),
+        }
+    }
+}
+
+impl From<&DepositRow> for AdminDeposit {
+    fn from(row: &DepositRow) -> Self {
+        Self {
+            signature: row.signature.clone(),
+            wallet: row.wallet.clone(),
+            amount: row.amount,
+            block_time: row.block_time.map(Timestamp),
+            created_at: Timestamp::from(row.created_at),
+        }
+    }
+}
+
+impl From<&WithdrawalRow> for AdminWithdrawal {
+    fn from(row: &WithdrawalRow) -> Self {
+        Self {
+            id: row.id.to_string(),
+            wallet: row.wallet.clone(),
+            amount: row.amount,
+            signature: row.signature.clone(),
+            status: row.status,
+            error: row.error.clone(),
+            created_at: Timestamp::from(row.created_at),
+        }
+    }
+}
+
+impl ServerInfo {
+    pub fn from_config(config: &Config) -> Self {
+        Self {
+            network: config.network,
+            admin_wallet_configured: config.admin_wallet.is_some(),
+            treasury_configured: config.treasury_address.is_some()
+                || config.treasury_private_key.is_some(),
+            warnings: config_warnings(config),
+        }
+    }
+}
+
+fn config_warnings(config: &Config) -> Vec<String> {
+    let mut warnings = Vec::new();
+    if config.using_default_auth_secret() {
+        warnings.push("AUTH_SECRET is using the development fallback.".to_string());
+    }
+    if config.admin_wallet.is_none() {
+        warnings.push("ADMIN_WALLET is not set, so nobody can access the admin panel.".to_string());
+    }
+    if config.treasury_address.is_none() && config.treasury_private_key.is_none() {
+        warnings.push("No treasury address or signing key is configured.".to_string());
+    }
+    if config.treasury_private_key.is_none() {
+        warnings.push("No treasury signing key, withdrawals are disabled.".to_string());
+    }
+    if config.rinu_mint.is_none() {
+        warnings.push("RINU_MINT is not set, so live deposits are disabled.".to_string());
+    }
+    if !config.rinu_decimals_configured {
+        warnings.push("RINU_DECIMALS is not set; falling back to 6 decimals.".to_string());
+    }
+    warnings
+}
+
+fn clamp_count(value: i64) -> i32 {
+    value.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32
+}

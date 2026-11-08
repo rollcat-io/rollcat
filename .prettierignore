@@ -1,10 +1,17 @@
-.svelte-kit
-.assets-src
-.dev.vars.example
-GAME.md
-worker-configuration.d.ts
-static/og.png
-static/icons
-static/faces
-static/audio
+node_modules
+server/target
+
+# Client output
+client/.svelte-kit
+client/.output
+client/build
+
+# Generated assets
+client/.assets-src
+client/static/og.png
+client/static/icons
+client/static/faces
+client/static/audio
+
+# Lockfiles
 package-lock.json

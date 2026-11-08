@@ -1,17 +1,20 @@
 node_modules
 
-# Output
-.output
-.vercel
-.netlify
-/.svelte-kit
-/build
+# Rust
+server/target
+.env
+.pgdata
+/target
 
-# Local SQLite database
+# Client output
+client/.svelte-kit
+client/.output
+client/build
+client/.vercel
+client/.netlify
+
+# Local Postgres scratch data
 /data
-*.db
-*.db-shm
-*.db-wal
 
 # OS
 .DS_Store
@@ -24,10 +27,11 @@ Thumbs.db
 !.env.test
 
 # Vite
-vite.config.js.timestamp-*
-vite.config.ts.timestamp-*
+client/vite.config.js.timestamp-*
+client/vite.config.ts.timestamp-*
+
 # Playwright
-test-results
+client/test-results
 
 # Raw source art/music copied into the project temporarily
-.assets-src
+client/.assets-src

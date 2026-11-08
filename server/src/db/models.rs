@@ -1,0 +1,150 @@
+use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
+
+use crate::amount::Amount;
+
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, sqlx::Type, async_graphql::Enum,
+)]
+#[serde(rename_all = "lowercase")]
+#[sqlx(type_name = "game_direction", rename_all = "lowercase")]
+#[graphql(rename_items = "lowercase")]
+pub enum Direction {
+    Up,
+    Down,
+}
+
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, sqlx::Type, async_graphql::Enum,
+)]
+#[serde(rename_all = "lowercase")]
+#[sqlx(type_name = "game_status", rename_all = "lowercase")]
+#[graphql(rename_items = "lowercase")]
+pub enum GameStatus {
+    Pending,
+    Won,
+    Lost,
+    Void,
+}
+
+impl GameStatus {
+    pub fn is_pending(self) -> bool {
+        self == Self::Pending
+    }
+}
+
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, sqlx::Type, async_graphql::Enum,
+)]
+#[serde(rename_all = "lowercase")]
+#[sqlx(type_name = "withdrawal_status", rename_all = "lowercase")]
+#[graphql(rename_items = "lowercase")]
+pub enum WithdrawalStatus {
+    Pending,
+    Sent,
+    Confirmed,
+    Failed,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type)]
+#[sqlx(type_name = "ledger_kind", rename_all = "snake_case")]
+pub enum LedgerKind {
+    Deposit,
+    Withdraw,
+    WithdrawRefund,
+    Win,
+    Loss,
+    VoidRefund,
+}
+
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct UserRow {
+    pub id: i64,
+    pub wallet: String,
+    pub balance: Amount,
+    pub total_won: Amount,
+    pub total_spent: Amount,
+    pub games_played: i64,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct GameRow {
+    pub id: Uuid,
+    pub user_id: i64,
+    pub wallet: String,
+    pub direction: Direction,
+    pub stake: Amount,
+    pub start_ts: i64,
+    pub end_ts: i64,
+    pub start_price: bigdecimal::BigDecimal,
+    pub end_price: Option<bigdecimal::BigDecimal>,
+    pub price_source: String,
+    pub status: GameStatus,
+    pub payout: Amount,
+    pub created_at: DateTime<Utc>,
+    pub settled_at: Option<DateTime<Utc>>,
+}
+
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct DepositRow {
+    pub signature: String,
+    pub user_id: i64,
+    pub wallet: String,
+    pub amount: Amount,
+    pub block_time: Option<i64>,
+    pub created_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct WithdrawalRow {
+    pub id: Uuid,
+    pub user_id: i64,
+    pub wallet: String,
+    pub amount: Amount,
+    pub signature: Option<String>,
+    pub status: WithdrawalStatus,
+    pub error: Option<String>,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, Copy, Default)]
+pub struct AdminTotals {
+    pub users: i64,
+    pub games: i64,
+    pub pending_games: i64,
+    pub settled_games: i64,
+    pub total_stake: Amount,
+    pub settled_stake: Amount,
+    pub total_payout: Amount,
+    pub deposits_count: i64,
+    pub deposits_units: Amount,
+    pub withdrawals_count: i64,
+    pub pending_withdrawals: i64,
+    pub user_liability: Amount,
+    pub pending_potential: Amount,
+}
+
+#[derive(Debug, Clone)]
+pub struct AdminSnapshot {
+    pub totals: AdminTotals,
+    pub recent_games: Vec<GameRow>,
+    pub recent_deposits: Vec<DepositRow>,
+    pub recent_withdrawals: Vec<WithdrawalRow>,
+}
+
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct LeaderboardEntry {
+    pub wallet: String,
+    pub net: Amount,
+    pub games: i64,
+}
+
+#[derive(Debug, Clone, Copy, Default)]
+pub struct SolvencyNumbers {
+    pub liabilities: Amount,
+    pub pending_potential: Amount,
+}

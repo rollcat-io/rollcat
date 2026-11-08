@@ -1,0 +1,8 @@
+.svelte-kit
+.output
+build
+.assets-src
+static/og.png
+static/icons
+static/faces
+static/audio
