@@ -1,28 +1,29 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-	calcNetLamports,
-	calcPayoutLamports,
-	formatSignedSol,
-	formatSol,
+	calcNetUnits,
+	calcPayoutUnits,
+	formatSignedTokenAmount,
+	formatTokenAmount,
 	isFlatline,
-	parseSolToLamports,
+	parseTokenAmount,
 	resolveOutcome,
 	shortWallet
 } from './economics';
 
-const STAKE = 100_000_000; // 0.1 SOL
+const STAKE = 100_000_000;
+const DECIMALS = 6;
 
 describe('round economics', () => {
 	it('pays exactly 2x the stake on a win', () => {
-		expect(calcPayoutLamports(STAKE, true)).toBe(STAKE * 2);
-		expect(calcPayoutLamports(STAKE, false)).toBe(0);
+		expect(calcPayoutUnits(STAKE, true)).toBe(STAKE * 2);
+		expect(calcPayoutUnits(STAKE, false)).toBe(0);
 	});
 
 	it('reports the real balance change on the stake alone', () => {
-		expect(calcNetLamports('won', 200_000_000, 100_000_000)).toBe(100_000_000);
-		expect(calcNetLamports('lost', 0, 100_000_000)).toBe(-100_000_000);
-		expect(calcNetLamports('void', 0, 100_000_000)).toBe(0);
+		expect(calcNetUnits('won', 200_000_000, 100_000_000)).toBe(100_000_000);
+		expect(calcNetUnits('lost', 0, 100_000_000)).toBe(-100_000_000);
+		expect(calcNetUnits('void', 0, 100_000_000)).toBe(0);
 	});
 });
 
@@ -49,27 +50,32 @@ describe('isFlatline', () => {
 	});
 });
 
-describe('SOL formatting', () => {
+describe('token formatting', () => {
 	it('trims trailing zeros', () => {
-		expect(formatSol(1_000_000_000)).toBe('1');
-		expect(formatSol(99_000_000)).toBe('0.099');
-		expect(formatSol(100_000_000)).toBe('0.1');
-		expect(formatSol(0)).toBe('0');
+		expect(formatTokenAmount(1_000_000, DECIMALS)).toBe('1');
+		expect(formatTokenAmount(99_000, DECIMALS)).toBe('0.099');
+		expect(formatTokenAmount(100_000, DECIMALS)).toBe('0.1');
+		expect(formatTokenAmount(0, DECIMALS)).toBe('0');
 	});
 
 	it('signs deltas with a real minus glyph', () => {
-		expect(formatSignedSol(99_000_000)).toBe('+0.099');
-		expect(formatSignedSol(-101_000_000)).toBe('−0.101');
-		expect(formatSignedSol(0)).toBe('0');
+		expect(formatSignedTokenAmount(99_000, DECIMALS)).toBe('+0.099');
+		expect(formatSignedTokenAmount(-101_000, DECIMALS)).toBe('−0.101');
+		expect(formatSignedTokenAmount(0, DECIMALS)).toBe('0');
 	});
 
-	it('parses user SOL input without floating point drift', () => {
-		expect(parseSolToLamports('0.1')).toBe(100_000_000);
-		expect(parseSolToLamports('1')).toBe(1_000_000_000);
-		expect(parseSolToLamports('1.000000001')).toBe(1_000_000_001);
-		expect(parseSolToLamports('0.0000000001')).toBeNull();
-		expect(parseSolToLamports('-1')).toBeNull();
-		expect(parseSolToLamports('abc')).toBeNull();
+	it('parses user token input without floating point drift', () => {
+		expect(parseTokenAmount('0.1', DECIMALS)).toBe(100_000);
+		expect(parseTokenAmount('1', DECIMALS)).toBe(1_000_000);
+		expect(parseTokenAmount('1.000001', DECIMALS)).toBe(1_000_001);
+		expect(parseTokenAmount('0.0000001', DECIMALS)).toBeNull();
+		expect(parseTokenAmount('-1', DECIMALS)).toBeNull();
+		expect(parseTokenAmount('abc', DECIMALS)).toBeNull();
+	});
+
+	it('supports nine-decimal mints', () => {
+		expect(parseTokenAmount('1.000000001', 9)).toBe(1_000_000_001);
+		expect(formatTokenAmount(1_000_000_001, 9, 9)).toBe('1.000000001');
 	});
 });
 

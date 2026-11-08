@@ -1,4 +1,5 @@
 import type { GameMode, Leaderboard, PublicConfig, ResultFlash } from '#lib/game/types';
+import { unitsPerToken } from '#lib/game/economics';
 import type { ActiveBet } from '#lib/game/bet';
 import {
 	betDeltaPercent,
@@ -12,7 +13,11 @@ import type { AuthStore } from './auth.svelte';
 import type { MarketStore } from './market.svelte';
 import type { SoundStore } from './sound.svelte';
 
-export const DEMO_START_LAMPORTS = 10_000_000_000;
+export const DEMO_START_TOKENS = 10;
+
+export function demoStartAmount(decimals: number): number {
+	return DEMO_START_TOKENS * unitsPerToken(decimals);
+}
 
 /** Reactive game state and read-only derived values. */
 export class GameState {
@@ -21,7 +26,7 @@ export class GameState {
 	active = $state<ActiveBet | null>(null);
 	lastResult = $state<ResultFlash | null>(null);
 	leaderboard = $state<Leaderboard>({ winners: [], losers: [] });
-	demoBalanceLamports = $state(DEMO_START_LAMPORTS);
+	demoBalanceUnits = $state(0);
 	placing = $state(false);
 	error = $state<string | null>(null);
 	now = $state(Date.now());
@@ -44,9 +49,9 @@ export class GameState {
 		this.sound = sound;
 	}
 
-	get balanceLamports(): number {
-		if (this.mode === 'demo') return this.demoBalanceLamports;
-		return this.auth.session?.balanceLamports ?? 0;
+	get balanceUnits(): number {
+		if (this.mode === 'demo') return this.demoBalanceUnits;
+		return this.auth.session?.balanceUnits ?? 0;
 	}
 
 	get currentPrice(): number | null {

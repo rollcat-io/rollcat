@@ -13,9 +13,9 @@ export interface Candle {
 
 export interface SessionUser {
 	wallet: string;
-	balanceLamports: number;
-	totalWonLamports: number;
-	totalSpentLamports: number;
+	balanceUnits: number;
+	totalWonUnits: number;
+	totalSpentUnits: number;
 	gamesPlayed: number;
 }
 
@@ -24,10 +24,13 @@ export type PlayDisabledReason =
 
 export interface PublicConfig {
 	durationSeconds: number;
-	stakeLamports: number;
+	stakeAmount: number;
 	network: 'mainnet' | 'testnet' | 'localnet';
 	treasuryAddress: string | null;
 	publicRpcUrl: string;
+	tokenMint: string | null;
+	tokenDecimals: number;
+	tokenSymbol: string;
 	playEnabled: boolean;
 	playDisabledReason: PlayDisabledReason;
 }
@@ -35,19 +38,19 @@ export interface PublicConfig {
 export interface GameView {
 	id: string;
 	direction: Direction;
-	stakeLamports: number;
-	debitLamports: number;
+	stakeUnits: number;
+	debitUnits: number;
 	startTs: number;
 	endTs: number;
 	startPrice: number;
 	endPrice: number | null;
 	status: GameStatus;
-	payoutLamports: number;
+	payoutUnits: number;
 }
 
 export interface LeaderboardEntry {
 	wallet: string;
-	netLamports: number;
+	netUnits: number;
 	games: number;
 }
 
@@ -58,21 +61,21 @@ export interface Leaderboard {
 
 export interface WalletSession {
 	wallet: string;
-	balanceLamports: number;
-	totalWonLamports: number;
-	totalSpentLamports: number;
+	balanceUnits: number;
+	totalWonUnits: number;
+	totalSpentUnits: number;
 	gamesPlayed: number;
 }
 
 export interface PlayResponse {
 	game: GameView;
-	balanceLamports: number;
+	balanceUnits: number;
 	serverNow: number;
 }
 
 export interface GameResponse {
 	game: GameView;
-	balanceLamports: number;
+	balanceUnits: number;
 	serverNow: number;
 	retryAfterMs?: number;
 }
@@ -80,9 +83,9 @@ export interface GameResponse {
 export interface ResultFlash {
 	status: GameStatus;
 	direction: Direction;
-	stakeLamports: number;
-	payoutLamports: number;
-	debitLamports: number;
+	stakeUnits: number;
+	payoutUnits: number;
+	debitUnits: number;
 	startPrice: number;
 	endPrice: number | null;
 	face: string;

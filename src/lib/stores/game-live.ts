@@ -19,15 +19,15 @@ export async function pollLive(store: GameStore, bet: ActiveBet): Promise<void> 
 		}
 		if (status >= 400) throw new Error(data.error ?? 'Could not read the result');
 		if (!data.game) throw new Error('Missing game result');
-		if (typeof data.balanceLamports === 'number') {
-			store.auth.updateBalance(data.balanceLamports);
+		if (typeof data.balanceUnits === 'number') {
+			store.auth.updateBalance(data.balanceUnits);
 		}
 		if (data.game.status === 'pending') {
 			store.nextPollAt = store.now + Math.max(300, data.retryAfterMs ?? 900);
 			store.settling = false;
 			return;
 		}
-		finishRound(store, bet, data.game.status, data.game.payoutLamports, data.game.endPrice);
+		finishRound(store, bet, data.game.status, data.game.payoutUnits, data.game.endPrice);
 	} catch (error) {
 		if (store.active?.id !== bet.id) return;
 		store.settling = false;

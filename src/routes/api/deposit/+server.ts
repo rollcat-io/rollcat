@@ -19,28 +19,28 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 		try {
 			db.transaction(() => {
 				db.prepare<[string, number, string, number, number | null, number], unknown>(
-					`INSERT INTO deposits (signature, user_id, wallet, lamports, block_time, created_at)
+					`INSERT INTO deposits (signature, user_id, wallet, amount_units, block_time, created_at)
 					 VALUES (?, ?, ?, ?, ?, ?)`
 				).run(
 					signature,
 					locals.user!.id,
 					locals.user!.wallet,
-					deposit.lamports,
+					deposit.amount,
 					deposit.blockTime,
 					now
 				);
 				db.prepare<[string, number, number, number], unknown>(
-					`INSERT INTO ledger (ref, user_id, kind, amount_lamports, game_id, created_at)
+					`INSERT INTO ledger (ref, user_id, kind, amount_units, game_id, created_at)
 					 VALUES (?, ?, 'deposit', ?, NULL, ?)`
-				).run(`deposit:${signature}`, locals.user!.id, deposit.lamports, now);
+				).run(`deposit:${signature}`, locals.user!.id, deposit.amount, now);
 				db.prepare<[number, number, number], unknown>(
-					`UPDATE users SET balance_lamports = balance_lamports + ?, updated_at = ? WHERE id = ?`
-				).run(deposit.lamports, now, locals.user!.id);
+					`UPDATE users SET balance_units = balance_units + ?, updated_at = ? WHERE id = ?`
+				).run(deposit.amount, now, locals.user!.id);
 			})();
 		} catch (error) {
 			const existing = db
-				.prepare<[string, number], { lamports: number }>(
-					'SELECT lamports FROM deposits WHERE signature = ? AND user_id = ?'
+				.prepare<[string, number], { amount_units: number }>(
+					'SELECT amount_units FROM deposits WHERE signature = ? AND user_id = ?'
 				)
 				.get(signature, locals.user.id);
 			if (!existing) throw error;
@@ -48,8 +48,8 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 			return json(
 				{
 					alreadyCredited: true,
-					lamports: existing.lamports,
-					balanceLamports: user?.balance_lamports ?? locals.user.balance_lamports
+					amount: existing.amount_units,
+					balanceUnits: user?.balance_units ?? locals.user.balance_units
 				},
 				{ headers: { 'cache-control': 'no-store' } }
 			);
@@ -59,8 +59,8 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 		const user = await getUserById(db, locals.user.id);
 		return json(
 			{
-				lamports: deposit.lamports,
-				balanceLamports: user?.balance_lamports ?? locals.user.balance_lamports,
+				amount: deposit.amount,
+				balanceUnits: user?.balance_units ?? locals.user.balance_units,
 				signature
 			},
 			{ headers: { 'cache-control': 'no-store' } }

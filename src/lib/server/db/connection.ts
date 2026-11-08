@@ -9,20 +9,10 @@ import { SCHEMA_STATEMENTS } from '../schema';
 
 export type Db = Database.Database;
 
-// Legacy filename kept so existing installs keep their data.
 const DEFAULT_DB_PATH = 'data/upupgo.db';
 
 // A global cache keeps a single connection alive across Vite HMR reloads in dev.
 const globalForDb = globalThis as typeof globalThis & { __rollInuDb?: Database.Database };
-
-// Older databases still carry the removed entry-fee column. Drop it so inserts
-// that no longer reference the fee keep working.
-function dropLegacyFeeColumn(db: Db): void {
-	const columns = db.prepare<[], { name: string }>('PRAGMA table_info(games)').all();
-	if (columns.some((column) => column.name === 'fee_lamports')) {
-		db.exec('ALTER TABLE games DROP COLUMN fee_lamports');
-	}
-}
 
 export function getDb(): Db {
 	if (globalForDb.__rollInuDb) return globalForDb.__rollInuDb;
@@ -35,7 +25,6 @@ export function getDb(): Db {
 	db.pragma('foreign_keys = ON');
 	db.transaction(() => {
 		for (const statement of SCHEMA_STATEMENTS) db.exec(statement);
-		dropLegacyFeeColumn(db);
 	})();
 	globalForDb.__rollInuDb = db;
 	return db;

@@ -6,8 +6,8 @@ export async function getSolvencyNumbers(
 	const row = db
 		.prepare<[], { liabilities: number; pending_potential: number }>(
 			`SELECT
-				(SELECT COALESCE(SUM(balance_lamports), 0) FROM users) AS liabilities,
-				(SELECT COALESCE(SUM(stake_lamports * 2), 0) FROM games WHERE status = 'pending') AS pending_potential`
+				(SELECT COALESCE(SUM(balance_units), 0) FROM users) AS liabilities,
+				(SELECT COALESCE(SUM(stake_units * 2), 0) FROM games WHERE status = 'pending') AS pending_potential`
 		)
 		.get();
 	return {

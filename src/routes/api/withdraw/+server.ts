@@ -1,31 +1,29 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 
-import { parseSolToLamports } from '#lib/game/economics';
+import { parseTokenAmount, unitsPerToken } from '#lib/game/economics';
 import { ApiError, apiError, readJson } from '#lib/server/api';
 import { getServerConfig } from '#lib/server/config';
 import { getDb, getUserById, nowSec, type Db } from '#lib/server/db';
 import {
 	invalidateTreasuryBalance,
 	parseTreasuryKeypair,
-	sendSolFromTreasury
+	sendTokensFromTreasury
 } from '#lib/server/solana';
-
-const MIN_WITHDRAWAL_LAMPORTS = 1_000_000;
 
 export const POST: RequestHandler = async ({ request, locals }) => {
 	try {
 		if (!locals.user) throw new ApiError(401, 'Log in to withdraw');
-		const body = await readJson<{ amountSol?: string | number; destination?: string }>(request);
-		const lamports = parseSolToLamports(String(body.amountSol ?? ''));
-		if (lamports === null || lamports < MIN_WITHDRAWAL_LAMPORTS) {
-			throw new ApiError(400, 'Minimum withdrawal is 0.001 SOL');
+		const body = await readJson<{ amount?: string | number; destination?: string }>(request);
+		const config = getServerConfig();
+		const units = parseTokenAmount(String(body.amount ?? ''), config.rinuDecimals);
+		const minWithdrawal = unitsPerToken(config.rinuDecimals);
+		if (units === null || units < minWithdrawal) {
+			throw new ApiError(400, 'Minimum withdrawal is 1 RINU');
 		}
-		if (lamports > locals.user.balance_lamports) {
+		if (units > locals.user.balance_units) {
 			throw new ApiError(400, 'Withdrawal is larger than your balance');
 		}
-
-		const config = getServerConfig();
 		if (!parseTreasuryKeypair(config.treasuryPrivateKey)) {
 			throw new ApiError(503, 'Withdrawals are temporarily unavailable');
 		}
@@ -39,20 +37,20 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 			const debit = db
 				.prepare<[number, number, number, number], unknown>(
 					`UPDATE users
-					 SET balance_lamports = balance_lamports - ?, updated_at = ?
-					 WHERE id = ? AND balance_lamports >= ?`
+					 SET balance_units = balance_units - ?, updated_at = ?
+					 WHERE id = ? AND balance_units >= ?`
 				)
-				.run(lamports, now, locals.user!.id, lamports);
+				.run(units, now, locals.user!.id, units);
 			if (debit.changes === 0) return false;
 
 			db.prepare<[string, number, string, number, number, number], unknown>(
-				`INSERT INTO withdrawals (id, user_id, wallet, lamports, status, created_at, updated_at)
+				`INSERT INTO withdrawals (id, user_id, wallet, amount_units, status, created_at, updated_at)
 				 VALUES (?, ?, ?, ?, 'pending', ?, ?)`
-			).run(id, locals.user!.id, destination, lamports, now, now);
+			).run(id, locals.user!.id, destination, units, now, now);
 			db.prepare<[string, number, number, number], unknown>(
-				`INSERT INTO ledger (ref, user_id, kind, amount_lamports, game_id, created_at)
+				`INSERT INTO ledger (ref, user_id, kind, amount_units, game_id, created_at)
 				 VALUES (?, ?, 'withdraw', ?, NULL, ?)`
-			).run(`withdraw:${id}`, locals.user!.id, -lamports, now);
+			).run(`withdraw:${id}`, locals.user!.id, -units, now);
 			return true;
 		})();
 
@@ -61,9 +59,9 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 		}
 
 		try {
-			const broadcast = await sendSolFromTreasury(config, destination, lamports);
+			const broadcast = await sendTokensFromTreasury(config, destination, units);
 			if (broadcast.failed) {
-				await refundWithdrawal(db, locals.user.id, id, lamports, 'Transaction failed on-chain');
+				await refundWithdrawal(db, locals.user.id, id, units, 'Transaction failed on-chain');
 				throw new ApiError(502, 'The withdrawal failed on-chain. Your balance was refunded.');
 			}
 			db.prepare<[string, string, number, string], unknown>(
@@ -75,8 +73,8 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 				{
 					signature: broadcast.signature,
 					confirmed: broadcast.confirmed,
-					balanceLamports: user?.balance_lamports ?? 0,
-					lamports
+					balanceUnits: user?.balance_units ?? 0,
+					amount: units
 				},
 				{ headers: { 'cache-control': 'no-store' } }
 			);
@@ -84,7 +82,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 			// Only refund when the transaction never got broadcast. A confirmation
 			// timeout is intentionally not refunded to avoid a double payout.
 			if (error instanceof ApiError) {
-				await refundWithdrawal(db, locals.user.id, id, lamports, error.message);
+				await refundWithdrawal(db, locals.user.id, id, units, error.message);
 			}
 			throw error;
 		}
@@ -97,22 +95,22 @@ async function refundWithdrawal(
 	db: Db,
 	userId: number,
 	id: string,
-	lamports: number,
+	units: number,
 	reason: string
 ): Promise<void> {
 	const now = nowSec();
 	db.transaction(() => {
 		const credited = db
 			.prepare<[string, number, number, number], unknown>(
-				`INSERT OR IGNORE INTO ledger (ref, user_id, kind, amount_lamports, game_id, created_at)
+				`INSERT OR IGNORE INTO ledger (ref, user_id, kind, amount_units, game_id, created_at)
 				 VALUES (?, ?, 'withdraw-refund', ?, NULL, ?)`
 			)
-			.run(`withdraw-refund:${id}`, userId, lamports, now);
+			.run(`withdraw-refund:${id}`, userId, units, now);
 		if (credited.changes > 0) {
 			db.prepare<[number, number, number], unknown>(
-				`UPDATE users SET balance_lamports = balance_lamports + ?, updated_at = ?
+				`UPDATE users SET balance_units = balance_units + ?, updated_at = ?
 				 WHERE id = ?`
-			).run(lamports, now, userId);
+			).run(units, now, userId);
 		}
 		db.prepare<[string, number, string], unknown>(
 			`UPDATE withdrawals SET status = 'failed', error = ?, updated_at = ? WHERE id = ?`

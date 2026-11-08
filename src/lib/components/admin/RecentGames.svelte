@@ -1,17 +1,23 @@
 <script lang="ts">
-	import { formatSol, formatUtcTime, shortWallet } from '#lib/game/economics';
+	import { formatTokenAmount, formatUtcTime, shortWallet } from '#lib/game/economics';
 	import type { AdminGameRow } from '#lib/server/db';
 	import { CARD, CELL, HEAD_CELL, MONO, TABLE, statusClass } from './admin-styles';
 
 	let {
 		games,
 		durationSeconds,
-		stakeLamports
+		stakeAmount,
+		tokenDecimals,
+		tokenSymbol
 	}: {
 		games: AdminGameRow[];
 		durationSeconds: number;
-		stakeLamports: number;
+		stakeAmount: number;
+		tokenDecimals: number;
+		tokenSymbol: string;
 	} = $props();
+
+	const format = (units: number) => formatTokenAmount(units, tokenDecimals);
 </script>
 
 <section class="{CARD} mt-3.5 overflow-hidden border-white/7">
@@ -19,7 +25,9 @@
 		<h2 class="m-0 font-display text-[10px] font-bold tracking-[0.2em] text-[#dfe3ff]">
 			RECENT ROUNDS
 		</h2>
-		<span class="text-[8px] text-muted">{durationSeconds}s · {formatSol(stakeLamports)} SOL</span>
+		<span class="text-[8px] text-muted"
+			>{durationSeconds}s · {format(stakeAmount)} {tokenSymbol}</span
+		>
 	</div>
 	<div class="overflow-x-auto">
 		<table class={TABLE}>
@@ -45,9 +53,9 @@
 						</td>
 						<td class="{CELL} {MONO}">{row.start_price?.toFixed(2) ?? '—'}</td>
 						<td class="{CELL} {MONO}">{row.end_price?.toFixed(2) ?? '—'}</td>
-						<td class="{CELL} {MONO}">{formatSol(row.stake_lamports)}</td>
+						<td class="{CELL} {MONO}">{format(row.stake_units)}</td>
 						<td class="{CELL} {statusClass(row.status)}">{row.status.toUpperCase()}</td>
-						<td class="{CELL} {MONO}">{formatSol(row.payout_lamports)}</td>
+						<td class="{CELL} {MONO}">{format(row.payout_units)}</td>
 					</tr>
 				{:else}
 					<tr><td colspan="8" class="p-5 text-center text-muted">No rounds yet</td></tr>

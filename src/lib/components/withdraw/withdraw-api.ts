@@ -1,5 +1,5 @@
 import type { PublicConfig } from '#lib/game/types';
-import { formatSol } from '#lib/game/economics';
+import { formatTokenAmount } from '#lib/game/economics';
 
 export function explorerUrl(network: PublicConfig['network'], signature: string): string {
 	if (network === 'testnet') return `https://solscan.io/tx/${signature}?cluster=testnet`;
@@ -11,20 +11,21 @@ export function explorerUrl(network: PublicConfig['network'], signature: string)
 
 export interface WithdrawalResult {
 	signature: string;
-	balanceLamports?: number;
+	balanceUnits?: number;
 	confirmed?: boolean;
-	lamports?: number;
+	amount?: number;
 }
 
 export async function submitWithdrawal(
-	lamports: number,
-	destination: string
+	amount: number,
+	destination: string,
+	decimals: number
 ): Promise<WithdrawalResult> {
 	const response = await fetch('/api/withdraw', {
 		method: 'POST',
 		headers: { 'content-type': 'application/json' },
 		body: JSON.stringify({
-			amountSol: formatSol(lamports, 9),
+			amount: formatTokenAmount(amount, decimals, decimals),
 			destination: destination.trim()
 		})
 	});

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { formatSol, parseSolToLamports } from '#lib/game/economics';
+	import { formatTokenAmount, parseTokenAmount } from '#lib/game/economics';
 	import { useGameContext } from '#lib/game/context';
 	import Modal from './Modal.svelte';
 	import DepositAddress from './deposit/DepositAddress.svelte';
@@ -18,7 +18,9 @@
 	let copied = $state(false);
 
 	const address = $derived(game.config?.treasuryAddress ?? '');
-	const parsed = $derived(parseSolToLamports(amount));
+	const mint = $derived(game.config?.tokenMint ?? '');
+	const decimals = $derived(game.config?.tokenDecimals ?? 6);
+	const parsed = $derived(parseTokenAmount(amount, decimals));
 
 	async function copyAddress(): Promise<void> {
 		if (!address) return;
@@ -33,10 +35,10 @@
 
 	async function verify(signature: string, attempts = 1): Promise<void> {
 		const data = await verifyDepositSignature(signature, attempts);
-		if (typeof data.balanceLamports === 'number') auth.updateBalance(data.balanceLamports);
+		if (typeof data.balanceUnits === 'number') auth.updateBalance(data.balanceUnits);
 		success = data.alreadyCredited
 			? 'ALREADY CREDITED'
-			: `CREDITED ${formatSol(data.lamports ?? 0)} SOL`;
+			: `CREDITED ${formatTokenAmount(data.amount ?? 0, decimals)} RINU`;
 		pastedSignature = '';
 	}
 
@@ -69,7 +71,7 @@
 			error = 'Enter a valid amount';
 			return;
 		}
-		if (!address) {
+		if (!address || !mint) {
 			error = 'Deposits are unavailable';
 			return;
 		}
@@ -79,6 +81,8 @@
 				signer,
 				game.config!.publicRpcUrl,
 				address,
+				mint,
+				decimals,
 				parsed
 			);
 			success = 'TRANSACTION SENT — WAITING FOR CONFIRMATION';
@@ -93,14 +97,14 @@
 	}
 </script>
 
-<Modal title="DEPOSIT SOL" onclose={() => (game.depositOpen = false)} wide>
-	{#if !address}
+<Modal title="DEPOSIT RINU" onclose={() => (game.depositOpen = false)} wide>
+	{#if !address || !mint}
 		<div class="p-5 text-center text-[11px] text-muted">
 			Deposits are not configured on this deployment.
 		</div>
 	{:else}
 		<div class="grid grid-cols-[190px_1fr] gap-4.5 max-[560px]:grid-cols-1">
-			<DepositQr {address} bind:amount />
+			<DepositQr {address} {mint} {decimals} bind:amount />
 			<DepositAddress
 				{address}
 				{copied}

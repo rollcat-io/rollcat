@@ -1,9 +1,10 @@
 <script lang="ts">
-	import { formatSignedSol, shortWallet } from '#lib/game/economics';
+	import { formatSignedTokenAmount, shortWallet } from '#lib/game/economics';
 	import { useGameContext } from '#lib/game/context';
 
 	const { game } = useGameContext();
 
+	const decimals = $derived(game.config?.tokenDecimals ?? 6);
 	const winners = $derived(game.leaderboard.winners.slice(0, 4));
 	const losers = $derived(game.leaderboard.losers.slice(0, 4));
 </script>
@@ -26,7 +27,7 @@
 						>{shortWallet(entry.wallet, 3, 3)}</span
 					>
 					<span class="text-[8.5px] text-neon tabular-nums max-[760px]:text-[7.5px]"
-						>{formatSignedSol(entry.netLamports, 3)}</span
+						>{formatSignedTokenAmount(entry.netUnits, decimals, 3)}</span
 					>
 				</div>
 			{/each}
@@ -47,7 +48,7 @@
 						>{shortWallet(entry.wallet, 3, 3)}</span
 					>
 					<span class="text-[8.5px] text-hot tabular-nums max-[760px]:text-[7.5px]"
-						>{formatSignedSol(entry.netLamports, 3)}</span
+						>{formatSignedTokenAmount(entry.netUnits, decimals, 3)}</span
 					>
 				</div>
 			{/each}

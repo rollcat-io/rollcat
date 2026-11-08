@@ -1,9 +1,15 @@
 <script lang="ts">
-	import { formatSol } from '#lib/game/economics';
+	import { formatTokenAmount } from '#lib/game/economics';
 	import type { AdminTotals } from '#lib/server/db';
 	import { CARD, netClass } from './admin-styles';
 
-	let { totals, houseNet }: { totals: AdminTotals; houseNet: number } = $props();
+	let {
+		totals,
+		houseNet,
+		tokenDecimals
+	}: { totals: AdminTotals; houseNet: number; tokenDecimals: number } = $props();
+
+	const format = (units: number) => formatTokenAmount(units, tokenDecimals);
 
 	const cards = $derived([
 		{ label: 'PLAYERS', value: String(totals.users), hint: '', tone: '' },
@@ -15,20 +21,20 @@
 		},
 		{
 			label: 'WAGERED',
-			value: formatSol(totals.totalStakeLamports),
+			value: format(totals.totalStakeUnits),
 			hint: '',
 			tone: ''
 		},
-		{ label: 'PAYOUTS', value: formatSol(totals.totalPayoutLamports), hint: '', tone: '' },
+		{ label: 'PAYOUTS', value: format(totals.totalPayoutUnits), hint: '', tone: '' },
 		{
 			label: 'HOUSE NET',
-			value: formatSol(houseNet),
+			value: format(houseNet),
 			hint: 'settled rounds',
 			tone: netClass(houseNet)
 		},
 		{
 			label: 'DEPOSITS',
-			value: formatSol(totals.depositsLamports),
+			value: format(totals.depositsUnits),
 			hint: `${totals.depositsCount} tx`,
 			tone: ''
 		},

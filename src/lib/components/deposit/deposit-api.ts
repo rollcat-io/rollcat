@@ -1,14 +1,33 @@
+import { address, type createSolanaRpc, type Instruction } from '@solana/kit';
 import type { WalletSigner } from '@solana/kit-plugin-wallet';
-import { formatSol } from '#lib/game/economics';
+
+import { formatTokenAmount } from '#lib/game/economics';
+import {
+	findAssociatedTokenAddress,
+	getCreateAssociatedTokenIdempotentInstruction,
+	getTransferCheckedInstruction
+} from '#lib/solana/token';
 
 export interface DepositCheck {
-	lamports: number;
-	balanceLamports?: number;
+	amount: number;
+	balanceUnits?: number;
 	alreadyCredited?: boolean;
 }
 
-export function buildDepositUri(address: string, lamports: number): string {
-	return `solana:${address}?amount=${formatSol(lamports, 9)}&label=ROLL%20INU&message=Deposit`;
+/** Solana Pay URI for a Token-2022 transfer. Wallets resolve it to the treasury ATA. */
+export function buildDepositUri(
+	recipient: string,
+	mint: string,
+	amount: number,
+	decimals: number
+): string {
+	const params = new URLSearchParams({
+		amount: formatTokenAmount(amount, decimals, decimals),
+		'spl-token': mint,
+		label: 'ROLL INU',
+		message: 'Deposit RINU'
+	});
+	return `solana:${recipient}?${params.toString()}`;
 }
 
 export async function createQrDataUrl(uri: string): Promise<string> {
@@ -42,17 +61,100 @@ export async function verifyDepositSignature(
 	throw new Error('Verification failed');
 }
 
-/** Sends a plain SOL transfer from the connected wallet to the treasury. */
+interface ParsedTokenAccountEntry {
+	pubkey: string;
+	account: {
+		data: {
+			parsed?: {
+				info?: {
+					mint?: string;
+					owner?: string;
+					tokenAmount?: { amount?: string | number; decimals?: number };
+				};
+			};
+		};
+	};
+}
+
+async function listOwnedTokenAccounts(
+	rpc: ReturnType<typeof createSolanaRpc>,
+	owner: string,
+	mint: string
+): Promise<{ address: string; amount: number; decimals: number }[]> {
+	const response = await rpc
+		.getTokenAccountsByOwner(
+			address(owner),
+			{ mint: address(mint) },
+			{ commitment: 'confirmed', encoding: 'jsonParsed' }
+		)
+		.send();
+	return (response.value as unknown as ParsedTokenAccountEntry[])
+		.map((entry) => {
+			const info = entry.account.data.parsed?.info;
+			if (!info) return null;
+			return {
+				address: entry.pubkey,
+				amount: Number(info.tokenAmount?.amount ?? 0),
+				decimals: Number(info.tokenAmount?.decimals ?? 0)
+			};
+		})
+		.filter((entry): entry is { address: string; amount: number; decimals: number } => {
+			return entry !== null && Number.isFinite(entry.amount);
+		});
+}
+
+/** Sends RINU from the connected wallet to the treasury using Token-2022. */
 export async function sendWalletDeposit(
 	signer: WalletSigner,
 	rpcUrl: string,
-	destination: string,
-	lamports: number
+	treasury: string,
+	mint: string,
+	decimals: number,
+	amount: number
 ): Promise<string> {
 	const kit = await import('@solana/kit');
-	const { getTransferSolInstruction } = await import('@solana-program/system');
 
 	const rpc = kit.createSolanaRpc(rpcUrl);
+	const owner = signer.address as unknown as string;
+	const senderAccounts = await listOwnedTokenAccounts(rpc, owner, mint);
+	const source = senderAccounts
+		.filter((account) => account.amount >= amount)
+		.sort((a, b) => b.amount - a.amount)[0];
+	if (!source) {
+		throw new Error(
+			`You do not have enough RINU in this wallet. Sent amount: ${formatTokenAmount(amount, decimals, decimals)} RINU.`
+		);
+	}
+
+	const treasuryAccounts = await listOwnedTokenAccounts(rpc, treasury, mint);
+	const treasuryTokenAccount = treasuryAccounts[0]?.address;
+	const mintAddress = kit.address(mint);
+	const destination =
+		(treasuryTokenAccount ? kit.address(treasuryTokenAccount) : null) ??
+		(await findAssociatedTokenAddress(kit.address(treasury), mintAddress));
+
+	const instructions: Instruction[] = [];
+	if (!treasuryTokenAccount) {
+		instructions.push(
+			getCreateAssociatedTokenIdempotentInstruction({
+				payer: signer.address,
+				owner: kit.address(treasury),
+				mint: mintAddress,
+				associatedToken: destination
+			})
+		);
+	}
+	instructions.push(
+		getTransferCheckedInstruction({
+			source: kit.address(source.address),
+			mint: mintAddress,
+			destination,
+			authority: signer.address,
+			amount: BigInt(amount),
+			decimals: source.decimals
+		})
+	);
+
 	const { value: latestBlockhash } = await rpc
 		.getLatestBlockhash({ commitment: 'confirmed' })
 		.send();
@@ -60,15 +162,7 @@ export async function sendWalletDeposit(
 		kit.createTransactionMessage({ version: 'legacy' }),
 		(tx) => kit.setTransactionMessageFeePayerSigner(signer, tx),
 		(tx) => kit.setTransactionMessageLifetimeUsingBlockhash(latestBlockhash, tx),
-		(tx) =>
-			kit.appendTransactionMessageInstruction(
-				getTransferSolInstruction({
-					source: signer,
-					destination: kit.address(destination),
-					amount: kit.lamports(BigInt(lamports))
-				}),
-				tx
-			)
+		(tx) => kit.appendTransactionMessageInstructions(instructions, tx)
 	);
 
 	// Wallets that can hand back a signed transaction go through our own RPC so

@@ -2,47 +2,113 @@ import bs58 from 'bs58';
 import nacl from 'tweetnacl';
 import { describe, expect, it } from 'vitest';
 
-import { parseTreasuryKeypair, sumTreasuryTransfers, type ParsedTransactionLike } from './solana';
+import {
+	extractTokenTransfers,
+	parseTreasuryKeypair,
+	sumTreasuryTokenDelta,
+	type ParsedTransactionLike
+} from './solana';
 
 function randomAddress(): string {
 	return bs58.encode(nacl.sign.keyPair().publicKey);
 }
 
-function transfer(source: string, destination: string, lamports: number) {
+function transfer(
+	source: string,
+	destination: string,
+	amount: number,
+	mint?: string,
+	type: 'transfer' | 'transferChecked' = 'transferChecked'
+) {
+	if (type === 'transferChecked') {
+		return {
+			program: 'spl-token-2022',
+			programId: 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb',
+			parsed: {
+				type,
+				info: { source, destination, mint, authority: source, tokenAmount: { amount, decimals: 6 } }
+			}
+		};
+	}
 	return {
-		program: 'system',
-		programId: '11111111111111111111111111111111',
-		parsed: { type: 'transfer', info: { source, destination, lamports } }
+		program: 'spl-token-2022',
+		programId: 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb',
+		parsed: { type, info: { source, destination, authority: source, amount } }
 	};
 }
 
-function parsedTransaction(instructions: unknown[]): ParsedTransactionLike {
+function parsedTransaction(
+	instructions: unknown[],
+	meta?: ParsedTransactionLike['meta']
+): ParsedTransactionLike {
 	return {
-		transaction: { message: { accountKeys: [], instructions } }
+		transaction: { message: { accountKeys: [], instructions } },
+		meta: meta ?? null
 	} as ParsedTransactionLike;
 }
 
 describe('deposit transfer extraction', () => {
-	const sender = randomAddress();
+	const senderTokenAccount = randomAddress();
+	const treasuryTokenAccount = randomAddress();
 	const other = randomAddress();
-	const treasury = randomAddress();
+	const mint = randomAddress();
 
-	it('sums only transfers from the session wallet to the treasury', () => {
+	it('extracts token transfers for the configured mint', () => {
 		const tx = parsedTransaction([
-			transfer(sender, treasury, 100_000_000),
-			transfer(sender, other, 9_000_000),
-			transfer(other, treasury, 9_000_000),
-			transfer(sender, treasury, 50_000_000),
-			{ program: 'spl-token', parsed: { type: 'transfer', info: {} } }
+			transfer(senderTokenAccount, treasuryTokenAccount, 100_000_000, mint),
+			transfer(senderTokenAccount, other, 9_000_000, mint),
+			transfer(senderTokenAccount, treasuryTokenAccount, 50_000_000, randomAddress()),
+			transfer(senderTokenAccount, treasuryTokenAccount, 25_000_000, mint, 'transfer'),
+			{ program: 'system', parsed: { type: 'transfer', info: {} } }
 		]);
-		expect(sumTreasuryTransfers(tx, sender, treasury)).toBe(150_000_000);
+		const transfers = extractTokenTransfers(tx, mint);
+		// The untyped `transfer` has no mint field; its mint is resolved from the
+		// token account later, so extraction keeps it as a candidate.
+		expect(transfers).toHaveLength(3);
+		expect(transfers.reduce((total, item) => total + item.amount, 0)).toBe(134_000_000);
 	});
 
-	it('returns zero for an unrelated transaction', () => {
-		expect(sumTreasuryTransfers(parsedTransaction([]), sender, treasury)).toBe(0);
+	it('returns nothing for unrelated transactions', () => {
+		expect(extractTokenTransfers(parsedTransaction([]), mint)).toHaveLength(0);
 		expect(
-			sumTreasuryTransfers(parsedTransaction([transfer(other, other, 100)]), sender, treasury)
-		).toBe(0);
+			extractTokenTransfers(
+				parsedTransaction([transfer(senderTokenAccount, treasuryTokenAccount, 0, mint)]),
+				mint
+			)
+		).toHaveLength(0);
+	});
+});
+
+describe('treasury token delta', () => {
+	const treasury = randomAddress();
+	const mint = randomAddress();
+
+	it('sums only increases of treasury-owned accounts for the mint', () => {
+		const tx = parsedTransaction([], {
+			preTokenBalances: [
+				{ accountIndex: 2, mint, owner: treasury, uiTokenAmount: { amount: '100' } },
+				{ accountIndex: 3, mint, owner: treasury, uiTokenAmount: { amount: '500' } },
+				{ accountIndex: 4, mint, owner: randomAddress(), uiTokenAmount: { amount: '0' } }
+			],
+			postTokenBalances: [
+				{ accountIndex: 2, mint, owner: treasury, uiTokenAmount: { amount: '400' } },
+				{ accountIndex: 3, mint, owner: treasury, uiTokenAmount: { amount: '500' } },
+				{ accountIndex: 4, mint, owner: randomAddress(), uiTokenAmount: { amount: '900' } }
+			]
+		});
+		expect(sumTreasuryTokenDelta(tx, treasury, mint)).toBe(300);
+	});
+
+	it('ignores a different mint', () => {
+		const tx = parsedTransaction([], {
+			preTokenBalances: [
+				{ accountIndex: 2, mint, owner: treasury, uiTokenAmount: { amount: '0' } }
+			],
+			postTokenBalances: [
+				{ accountIndex: 2, mint, owner: treasury, uiTokenAmount: { amount: '400' } }
+			]
+		});
+		expect(sumTreasuryTokenDelta(tx, treasury, randomAddress())).toBe(0);
 	});
 });
 

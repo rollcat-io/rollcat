@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Direction } from '#lib/game/types';
-	import { formatSol } from '#lib/game/economics';
+	import { formatTokenAmount } from '#lib/game/economics';
 	import { useGameContext } from '#lib/game/context';
 	import CatDial from './cat/CatDial.svelte';
 
@@ -117,7 +117,7 @@
 				{statusLabel}
 			</div>
 			<div class="text-[8.5px] tracking-[0.2em] text-muted-strong/70">
-				{formatSol(config?.stakeLamports ?? 0, 2)} SOL PER ROUND
+				{formatTokenAmount(config?.stakeAmount ?? 0, config?.tokenDecimals ?? 6, 2)} RINU PER ROUND
 			</div>
 		{/if}
 	</div>

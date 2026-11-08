@@ -5,8 +5,8 @@ export interface ActiveBet extends BetFaces {
 	id: string;
 	mode: GameMode;
 	direction: Direction;
-	stakeLamports: number;
-	debitLamports: number;
+	stakeUnits: number;
+	debitUnits: number;
 	startTs: number;
 	endTs: number;
 	entryPrice: number;
@@ -15,8 +15,8 @@ export interface ActiveBet extends BetFaces {
 export interface DemoBetInput {
 	id: string;
 	direction: Direction;
-	stakeLamports: number;
-	debitLamports: number;
+	stakeUnits: number;
+	debitUnits: number;
 	startTs: number;
 	endTs: number;
 	entryPrice: number;
@@ -27,8 +27,8 @@ export function createDemoBet(input: DemoBetInput): ActiveBet {
 		id: input.id,
 		mode: 'demo',
 		direction: input.direction,
-		stakeLamports: input.stakeLamports,
-		debitLamports: input.debitLamports,
+		stakeUnits: input.stakeUnits,
+		debitUnits: input.debitUnits,
 		startTs: input.startTs,
 		endTs: input.endTs,
 		entryPrice: input.entryPrice,
@@ -41,8 +41,8 @@ export function liveBetFromGame(game: GameView): ActiveBet {
 		id: game.id,
 		mode: 'live',
 		direction: game.direction,
-		stakeLamports: game.stakeLamports,
-		debitLamports: game.debitLamports,
+		stakeUnits: game.stakeUnits,
+		debitUnits: game.debitUnits,
 		startTs: game.startTs,
 		endTs: game.endTs,
 		entryPrice: game.startPrice,

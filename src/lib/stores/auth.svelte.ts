@@ -98,9 +98,9 @@ export class AuthStore {
 		}
 	}
 
-	updateBalance(balanceLamports: number): void {
+	updateBalance(balanceUnits: number): void {
 		if (!this.session) return;
-		this.session = { ...this.session, balanceLamports };
+		this.session = { ...this.session, balanceUnits };
 	}
 
 	/** The connected wallet's signer, when it matches the authenticated session. */

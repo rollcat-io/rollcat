@@ -1,19 +1,25 @@
 <script lang="ts">
-	import { formatSol } from '#lib/game/economics';
+	import { formatTokenAmount } from '#lib/game/economics';
 	import type { TreasuryStatus } from '#lib/server/treasury';
 	import { CARD, netClass } from './admin-styles';
 
 	let {
 		treasury,
+		tokenDecimals,
+		tokenSymbol,
 		toggling,
 		toggleError,
 		ontoggle
 	}: {
 		treasury: TreasuryStatus;
+		tokenDecimals: number;
+		tokenSymbol: string;
 		toggling: boolean;
 		toggleError: string | null;
 		ontoggle: () => void;
 	} = $props();
+
+	const format = (units: number) => formatTokenAmount(units, tokenDecimals);
 </script>
 
 <section class="grid grid-cols-[1fr_1.35fr] gap-3.5 max-[900px]:grid-cols-1">
@@ -36,7 +42,7 @@
 			{:else if treasury.reason === 'treasury_low'}
 				Treasury cannot cover current liabilities
 			{:else if treasury.reason === 'treasury_unconfigured'}
-				No treasury wallet configured
+				No treasury wallet or RINU mint configured
 			{:else if treasury.reason === 'rpc_unavailable'}
 				Solana RPC is unreachable
 			{:else}
@@ -59,7 +65,8 @@
 		<div
 			class="mt-1 font-display text-[clamp(24px,4vw,36px)] font-bold text-[#f3f8ff] tabular-nums"
 		>
-			{formatSol(treasury.balanceLamports ?? 0)} SOL
+			{format(treasury.balanceUnits ?? 0)}
+			{tokenSymbol}
 		</div>
 		<div class="mt-0.75 font-mono text-[9px] wrap-anywhere text-muted">
 			{treasury.address ?? 'NOT CONFIGURED'}
@@ -68,29 +75,29 @@
 			<div class="flex flex-col gap-0.75">
 				<span class="text-[7.5px] tracking-[0.14em] text-muted">LIABILITIES</span>
 				<b class="font-display text-xs font-semibold text-[#dfe4ff] tabular-nums"
-					>{formatSol(treasury.liabilitiesLamports)}</b
+					>{format(treasury.liabilitiesUnits)}</b
 				>
 			</div>
 			<div class="flex flex-col gap-0.75">
 				<span class="text-[7.5px] tracking-[0.14em] text-muted">PENDING PAYOUTS</span>
 				<b class="font-display text-xs font-semibold text-[#dfe4ff] tabular-nums"
-					>{formatSol(treasury.pendingPotentialLamports)}</b
+					>{format(treasury.pendingPotentialUnits)}</b
 				>
 			</div>
 			<div class="flex flex-col gap-0.75">
 				<span class="text-[7.5px] tracking-[0.14em] text-muted">BUFFER</span>
 				<b class="font-display text-xs font-semibold text-[#dfe4ff] tabular-nums"
-					>{formatSol(treasury.bufferLamports)}</b
+					>{format(treasury.bufferUnits)}</b
 				>
 			</div>
 			<div class="flex flex-col gap-0.75">
 				<span class="text-[7.5px] tracking-[0.14em] text-muted">SURPLUS</span>
 				<b
 					class="font-display text-xs font-semibold tabular-nums {netClass(
-						treasury.surplusLamports ?? 0
+						treasury.surplusUnits ?? 0
 					)}"
 				>
-					{treasury.surplusLamports === null ? '—' : formatSol(treasury.surplusLamports)}
+					{treasury.surplusUnits === null ? '—' : format(treasury.surplusUnits)}
 				</b>
 			</div>
 		</div>

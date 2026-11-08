@@ -1,25 +1,29 @@
 import {
+	appendTransactionMessageInstructions,
 	address,
-	appendTransactionMessageInstruction,
 	createKeyPairSignerFromBytes,
 	createTransactionMessage,
 	getBase64EncodedWireTransaction,
 	getSignatureFromTransaction,
 	isAddress,
-	lamports,
 	pipe,
 	setTransactionMessageFeePayerSigner,
 	setTransactionMessageLifetimeUsingBlockhash,
 	signTransactionMessageWithSigners,
 	type Signature
 } from '@solana/kit';
-import { getTransferSolInstruction } from '@solana-program/system';
 import bs58 from 'bs58';
 import nacl from 'tweetnacl';
 
+import {
+	findAssociatedTokenAddress,
+	getCreateAssociatedTokenIdempotentInstruction,
+	getTransferCheckedInstruction
+} from '#lib/solana/token';
+
 import { ApiError } from '../api';
 import type { ServerConfig } from '../config';
-import { getRpc, invalidateTreasuryBalance, type SolanaRpc } from './connection';
+import { getRpc, invalidateTreasuryBalance, listTokenAccounts, type SolanaRpc } from './connection';
 
 export interface TreasuryKeypair {
 	secretKey: Uint8Array;
@@ -101,10 +105,14 @@ async function waitForConfirmation(
 	return 'timeout';
 }
 
-export async function sendSolFromTreasury(
+/**
+ * Sends RINU (Token-2022) from the treasury to `destination`'s associated token
+ * account, creating that account if needed. The treasury wallet pays the fee.
+ */
+export async function sendTokensFromTreasury(
 	config: ServerConfig,
 	destination: string,
-	lamportsToSend: number
+	amount: number
 ): Promise<WithdrawalBroadcast> {
 	const treasuryKey = parseTreasuryKeypair(config.treasuryPrivateKey);
 	if (!treasuryKey) {
@@ -117,6 +125,24 @@ export async function sendSolFromTreasury(
 	if (!isAddress(destination)) {
 		throw new ApiError(400, 'Invalid destination wallet');
 	}
+	if (!config.rinuMint) {
+		throw new ApiError(503, 'The RINU mint is not configured');
+	}
+	if (!Number.isSafeInteger(amount) || amount <= 0) {
+		throw new ApiError(400, 'Invalid withdrawal amount');
+	}
+
+	const mint = address(config.rinuMint);
+	const accounts = await listTokenAccounts(config, treasuryKey.address, config.rinuMint);
+	const source = accounts
+		.filter((account) => account.amount >= amount)
+		.sort((a, b) => b.amount - a.amount)[0];
+	if (!source) {
+		throw new ApiError(503, 'The treasury does not hold enough RINU for that withdrawal');
+	}
+
+	const destinationOwner = address(destination);
+	const destinationTokenAccount = await findAssociatedTokenAddress(destinationOwner, mint);
 
 	const signer = await createKeyPairSignerFromBytes(treasuryKey.secretKey);
 	const rpc = getRpc(config);
@@ -129,12 +155,23 @@ export async function sendSolFromTreasury(
 		(tx) => setTransactionMessageFeePayerSigner(signer, tx),
 		(tx) => setTransactionMessageLifetimeUsingBlockhash(latestBlockhash, tx),
 		(tx) =>
-			appendTransactionMessageInstruction(
-				getTransferSolInstruction({
-					source: signer,
-					destination: address(destination),
-					amount: lamports(BigInt(lamportsToSend))
-				}),
+			appendTransactionMessageInstructions(
+				[
+					getCreateAssociatedTokenIdempotentInstruction({
+						payer: signer.address,
+						owner: destinationOwner,
+						mint,
+						associatedToken: destinationTokenAccount
+					}),
+					getTransferCheckedInstruction({
+						source: address(source.address),
+						mint,
+						destination: destinationTokenAccount,
+						authority: signer.address,
+						amount: BigInt(amount),
+						decimals: source.decimals
+					})
+				],
 				tx
 			)
 	);

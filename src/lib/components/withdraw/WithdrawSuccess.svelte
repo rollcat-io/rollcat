@@ -1,17 +1,21 @@
 <script lang="ts">
-	import { formatSol } from '#lib/game/economics';
+	import { formatTokenAmount } from '#lib/game/economics';
 	import type { PublicConfig } from '#lib/game/types';
 	import { explorerUrl } from './withdraw-api';
 
 	let {
 		signature,
 		confirmed,
-		lamports,
+		amount,
+		decimals,
+		symbol,
 		network
 	}: {
 		signature: string;
 		confirmed: boolean;
-		lamports: number;
+		amount: number;
+		decimals: number;
+		symbol: string;
 		network: PublicConfig['network'];
 	} = $props();
 </script>
@@ -22,7 +26,10 @@
 	>
 		SENT
 	</div>
-	<div class="mt-1.5 font-display text-base text-[#edfff8]">{formatSol(lamports)} SOL</div>
+	<div class="mt-1.5 font-display text-base text-[#edfff8]">
+		{formatTokenAmount(amount, decimals)}
+		{symbol}
+	</div>
 	<div class="mt-2.5 text-[9px] text-muted">
 		{confirmed ? 'Confirmed on-chain.' : 'Broadcast. Confirmation is still pending.'}
 	</div>

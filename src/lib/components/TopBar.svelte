@@ -12,7 +12,7 @@
 	let menuOpen = $state(false);
 	let wrap = $state<HTMLDivElement | null>(null);
 
-	const balance = $derived(game.balanceLamports);
+	const balance = $derived(game.balanceUnits);
 	const mode = $derived(game.mode);
 	const session = $derived(auth.session);
 	const showBalance = $derived(Boolean(mode));
@@ -50,6 +50,8 @@
 			<BalancePill
 				{mode}
 				{balance}
+				decimals={game.config?.tokenDecimals ?? 6}
+				symbol={game.config?.tokenSymbol ?? 'RINU'}
 				onclick={() => {
 					menuOpen = false;
 					if (mode === 'live') game.openDeposit();

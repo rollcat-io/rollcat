@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { calcNetLamports, formatSignedSol, isFlatline } from '#lib/game/economics';
+	import { calcNetUnits, formatSignedTokenAmount, isFlatline } from '#lib/game/economics';
 	import { useGameContext } from '#lib/game/context';
 	import { reactionBubble, type ReactorTone } from './reactor/reactions';
 	import { chipToneClass } from './reactor/reactor-styles';
@@ -44,8 +44,9 @@
 	});
 
 	const delta = $derived(game.deltaPercent);
+	const decimals = $derived(game.config?.tokenDecimals ?? 6);
 	const net = $derived(
-		result ? calcNetLamports(result.status, result.payoutLamports, result.debitLamports) : 0
+		result ? calcNetUnits(result.status, result.payoutUnits, result.debitUnits) : 0
 	);
 
 	const idleMotion = $derived(
@@ -82,7 +83,7 @@
 				{:else if result?.status === 'void'}
 					REFUNDED
 				{:else}
-					{formatSignedSol(net, 2)} SOL
+					{formatSignedTokenAmount(net, decimals, 2)} RINU
 				{/if}
 			</div>
 		{/key}

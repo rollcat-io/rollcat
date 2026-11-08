@@ -7,8 +7,9 @@
 ## Architecture
 
 - Pure centralized server, no smart contract.
-- The deposit token is SOL.
+- The deposit token is $RINU (Token-2022). Bets still resolve against the SOL price feed.
 - Deposit to centralized wallet whose private key is stored in server. When acknowledged, credit balance to DB.
+- `RINU_MINT` and `RINU_DECIMALS` configure the token.
 - Games should be instant
 
 ### Approaches for tracking deposits
@@ -50,13 +51,13 @@ Display top winners and losers on top left size in small font overlaid on the ch
 - Minimal UI
   - SOL chart in the centre. Highly zoomed in because we track 5 second intervals.
   - A circular cat dial at the bottom centre, overlaid on the chart. Drag it up to call UP, down to call DOWN (mouse, touch, or arrow keys).
-  - Balance displayed at top bar
+  - RINU balance displayed at top bar
 
 - Continuous game loop. Win or loss will display a game style announcement but it will not interrupt the flow by showing a blocking popup. 
 
 - DO NOT ADD ticker bar, unnecessary text or rules. Instead we have a "demo" vs "login" selector at start, overlaid at the bottom on the chart. Demo mode- play without logging in or wagering. Start with some balance, track this balance in memory.
 
-- No amount selector. Wagers of 0.1 SOL only.
+- No amount selector. Fixed wager in $RINU only.
 
 - Get assets from ../upupgo-assets. Convert to webp and resize as necessary.
 - Get music and sounds from ../upupgo-sounds. Optimize size and convert to ogg as necessary.
@@ -75,7 +76,7 @@ Display top winners and losers on top left size in small font overlaid on the ch
 
 ```
 ----------------------
-                30 SOL
+                30 RINU
 ----------------------
 
 leader

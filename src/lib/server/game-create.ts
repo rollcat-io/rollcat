@@ -46,7 +46,7 @@ export async function createGame(
 		throw new ApiError(503, 'Price feed was too slow. Try again.');
 	}
 
-	const debitLamports = config.stakeLamports;
+	const debitUnits = config.stakeAmount;
 	const id = crypto.randomUUID();
 	const now = Date.now();
 	const nowSeconds = Math.floor(now / 1000);
@@ -57,12 +57,12 @@ export async function createGame(
 			const debit = db
 				.prepare<[number, number, number, number, number], unknown>(
 					`UPDATE users
-					 SET balance_lamports = balance_lamports - ?,
-					total_spent_lamports = total_spent_lamports + ?,
+					 SET balance_units = balance_units - ?,
+					total_spent_units = total_spent_units + ?,
 					updated_at = ?
-					 WHERE id = ? AND balance_lamports >= ?`
+					 WHERE id = ? AND balance_units >= ?`
 				)
-				.run(debitLamports, debitLamports, nowSeconds, user.id, debitLamports);
+				.run(debitUnits, debitUnits, nowSeconds, user.id, debitUnits);
 			if (debit.changes === 0) return false;
 
 			db.prepare<
@@ -70,8 +70,8 @@ export async function createGame(
 				unknown
 			>(
 				`INSERT INTO games (
-					id, user_id, wallet, direction, stake_lamports,
-					start_ts, end_ts, start_price, price_source, status, payout_lamports, created_at
+					id, user_id, wallet, direction, stake_units,
+					start_ts, end_ts, start_price, price_source, status, payout_units, created_at
 				)
 				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 0, ?)`
 			).run(
@@ -79,7 +79,7 @@ export async function createGame(
 				user.id,
 				user.wallet,
 				direction,
-				config.stakeLamports,
+				config.stakeAmount,
 				startTs,
 				endTs,
 				startPrice,

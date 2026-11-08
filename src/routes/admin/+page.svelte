@@ -20,9 +20,9 @@
 			data.wallet
 				? {
 						wallet: data.wallet,
-						balanceLamports: 0,
-						totalWonLamports: 0,
-						totalSpentLamports: 0,
+						balanceUnits: 0,
+						totalWonUnits: 0,
+						totalSpentUnits: 0,
 						gamesPlayed: 0
 					}
 				: null,
@@ -36,7 +36,7 @@
 
 	const totals = $derived(data.snapshot?.totals ?? null);
 	const treasury = $derived(data.treasury);
-	const houseNet = $derived(totals ? totals.settledStakeLamports - totals.totalPayoutLamports : 0);
+	const houseNet = $derived(totals ? totals.settledStakeUnits - totals.totalPayoutUnits : 0);
 
 	async function refresh(): Promise<void> {
 		await invalidateAll();
@@ -87,19 +87,29 @@
 				onswitch={switchWallet}
 			/>
 		{:else if totals && treasury}
-			<TreasuryPanel {treasury} {toggling} {toggleError} ontoggle={toggleGame} />
+			<TreasuryPanel
+				{treasury}
+				tokenDecimals={data.tokenDecimals}
+				tokenSymbol={data.tokenSymbol}
+				{toggling}
+				{toggleError}
+				ontoggle={toggleGame}
+			/>
 			{#if data.configWarnings.length}
 				<ConfigWarnings warnings={data.configWarnings} />
 			{/if}
-			<AdminStats {totals} {houseNet} />
+			<AdminStats {totals} {houseNet} tokenDecimals={data.tokenDecimals} />
 			<RecentGames
 				games={data.snapshot?.recentGames ?? []}
 				durationSeconds={data.durationSeconds}
-				stakeLamports={data.stakeLamports}
+				stakeAmount={data.stakeAmount}
+				tokenDecimals={data.tokenDecimals}
+				tokenSymbol={data.tokenSymbol}
 			/>
 			<RecentActivity
 				deposits={data.snapshot?.recentDeposits ?? []}
 				withdrawals={data.snapshot?.recentWithdrawals ?? []}
+				tokenDecimals={data.tokenDecimals}
 			/>
 		{/if}
 	</div>

@@ -1,12 +1,19 @@
 <script lang="ts">
-	import { formatSol, formatUtcTime, shortWallet } from '#lib/game/economics';
+	import { formatTokenAmount, formatUtcTime, shortWallet } from '#lib/game/economics';
 	import type { AdminDepositRow, AdminWithdrawalRow } from '#lib/server/db';
 	import { CARD, CELL, HEAD_CELL, MONO, TABLE, withdrawalStatusClass } from './admin-styles';
 
 	let {
 		deposits,
-		withdrawals
-	}: { deposits: AdminDepositRow[]; withdrawals: AdminWithdrawalRow[] } = $props();
+		withdrawals,
+		tokenDecimals
+	}: {
+		deposits: AdminDepositRow[];
+		withdrawals: AdminWithdrawalRow[];
+		tokenDecimals: number;
+	} = $props();
+
+	const format = (units: number) => formatTokenAmount(units, tokenDecimals);
 </script>
 
 <div class="grid grid-cols-2 gap-3.5 max-[900px]:grid-cols-1">
@@ -31,7 +38,7 @@
 						<tr>
 							<td class="{CELL} {MONO}">{formatUtcTime(row.created_at)}</td>
 							<td class="{CELL} {MONO}">{shortWallet(row.wallet)}</td>
-							<td class="{CELL} {MONO} text-neon">{formatSol(row.lamports)}</td>
+							<td class="{CELL} {MONO} text-neon">{format(row.amount_units)}</td>
 							<td class="{CELL} {MONO}">{shortWallet(row.signature, 5, 5)}</td>
 						</tr>
 					{:else}
@@ -63,7 +70,7 @@
 						<tr>
 							<td class="{CELL} {MONO}">{formatUtcTime(row.created_at)}</td>
 							<td class="{CELL} {MONO}">{shortWallet(row.wallet)}</td>
-							<td class="{CELL} {MONO}">{formatSol(row.lamports)}</td>
+							<td class="{CELL} {MONO}">{format(row.amount_units)}</td>
 							<td class="{CELL} {withdrawalStatusClass(row.status)}">
 								{row.status.toUpperCase()}
 							</td>

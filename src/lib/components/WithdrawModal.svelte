@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { formatSol, parseSolToLamports } from '#lib/game/economics';
+	import { formatTokenAmount, parseTokenAmount } from '#lib/game/economics';
 	import { useGameContext } from '#lib/game/context';
 	import Modal from './Modal.svelte';
 	import WithdrawForm from './withdraw/WithdrawForm.svelte';
@@ -14,14 +14,16 @@
 	let error = $state<string | null>(null);
 	let signature = $state<string | null>(null);
 	let confirmed = $state(false);
-	let withdrawnLamports = $state(0);
+	let withdrawnAmount = $state(0);
 
-	const balance = $derived(auth.session?.balanceLamports ?? 0);
-	const parsed = $derived(parseSolToLamports(amount));
+	const balance = $derived(auth.session?.balanceUnits ?? 0);
+	const decimals = $derived(game.config?.tokenDecimals ?? 6);
+	const symbol = $derived(game.config?.tokenSymbol ?? 'RINU');
+	const parsed = $derived(parseTokenAmount(amount, decimals));
 	const network = $derived(game.config?.network ?? 'mainnet');
 
 	function maxAmount(): void {
-		amount = formatSol(balance, 9);
+		amount = formatTokenAmount(balance, decimals, decimals);
 	}
 
 	async function submit(): Promise<void> {
@@ -41,11 +43,11 @@
 		busy = true;
 		signature = null;
 		try {
-			const data = await submitWithdrawal(parsed, destination);
+			const data = await submitWithdrawal(parsed, destination, decimals);
 			signature = data.signature;
 			confirmed = Boolean(data.confirmed);
-			withdrawnLamports = data.lamports ?? parsed;
-			if (typeof data.balanceLamports === 'number') auth.updateBalance(data.balanceLamports);
+			withdrawnAmount = data.amount ?? parsed;
+			if (typeof data.balanceUnits === 'number') auth.updateBalance(data.balanceUnits);
 			amount = '';
 		} catch (err) {
 			error = err instanceof Error ? err.message : 'Withdrawal failed';
@@ -55,12 +57,21 @@
 	}
 </script>
 
-<Modal title="WITHDRAW SOL" onclose={() => (game.withdrawOpen = false)}>
+<Modal title="WITHDRAW RINU" onclose={() => (game.withdrawOpen = false)}>
 	{#if signature}
-		<WithdrawSuccess {signature} {confirmed} lamports={withdrawnLamports} {network} />
+		<WithdrawSuccess
+			{signature}
+			{confirmed}
+			amount={withdrawnAmount}
+			{decimals}
+			{symbol}
+			{network}
+		/>
 	{:else}
 		<WithdrawForm
 			{balance}
+			{decimals}
+			{symbol}
 			bind:amount
 			bind:destination
 			{busy}

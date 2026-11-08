@@ -19,7 +19,7 @@ export const GET: RequestHandler = async ({ params, locals }) => {
 		return json(
 			{
 				game: mapGame(result.game),
-				balanceLamports: user?.balance_lamports ?? locals.user.balance_lamports,
+				balanceUnits: user?.balance_units ?? locals.user.balance_units,
 				serverNow: Date.now(),
 				...(result.settled ? {} : { retryAfterMs: result.retryAfterMs ?? 800 })
 			},

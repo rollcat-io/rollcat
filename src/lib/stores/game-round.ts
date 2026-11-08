@@ -1,6 +1,6 @@
 import type { Direction, GameView } from '#lib/game/types';
 import { generateUUID } from '#lib/game/uuid';
-import { calcPayoutLamports, resolveOutcome } from '#lib/game/economics';
+import { calcPayoutUnits, resolveOutcome } from '#lib/game/economics';
 import { createDemoBet, liveBetFromGame, type ActiveBet } from '#lib/game/bet';
 import { liveDisabledText } from '#lib/game/messages';
 import { requestPlaceBet } from '#lib/game/requests';
@@ -42,20 +42,20 @@ export async function placeBet(store: GameStore, direction: Direction): Promise<
 		return;
 	}
 
-	const debitLamports = config.stakeLamports;
-	if (store.mode === 'demo' && store.demoBalanceLamports < debitLamports) {
-		store.fail('Out of demo SOL. Reset the demo from the menu.');
+	const debitUnits = config.stakeAmount;
+	if (store.mode === 'demo' && store.demoBalanceUnits < debitUnits) {
+		store.fail('Out of demo RINU. Reset the demo from the menu.');
 		return;
 	}
-	if (store.mode === 'live' && store.balanceLamports < debitLamports) {
-		store.fail('Not enough balance. Deposit SOL to keep playing.');
+	if (store.mode === 'live' && store.balanceUnits < debitUnits) {
+		store.fail('Not enough balance. Deposit RINU to keep playing.');
 		return;
 	}
 
 	if (store.mode === 'demo') {
 		placeDemo(store, direction, {
-			stakeLamports: config.stakeLamports,
-			debitLamports,
+			stakeUnits: config.stakeAmount,
+			debitUnits,
 			durationSeconds: config.durationSeconds
 		});
 		return;
@@ -67,8 +67,8 @@ function placeDemo(
 	store: GameStore,
 	direction: Direction,
 	bet: {
-		stakeLamports: number;
-		debitLamports: number;
+		stakeUnits: number;
+		debitUnits: number;
 		durationSeconds: number;
 	}
 ): void {
@@ -79,12 +79,12 @@ function placeDemo(
 	}
 	const startTs = Math.floor(store.now / 1000);
 	const id = `demo-${generateUUID()}`;
-	store.demoBalanceLamports -= bet.debitLamports;
+	store.demoBalanceUnits -= bet.debitUnits;
 	store.active = createDemoBet({
 		id,
 		direction,
-		stakeLamports: bet.stakeLamports,
-		debitLamports: bet.debitLamports,
+		stakeUnits: bet.stakeUnits,
+		debitUnits: bet.debitUnits,
 		startTs,
 		endTs: startTs + bet.durationSeconds,
 		entryPrice: price
@@ -102,12 +102,12 @@ async function placeLive(store: GameStore, direction: Direction): Promise<void> 
 			return;
 		}
 		if (status >= 400) throw new Error(data.error ?? 'Could not place that bet');
-		if (!data.game || typeof data.balanceLamports !== 'number' || !data.serverNow) {
+		if (!data.game || typeof data.balanceUnits !== 'number' || !data.serverNow) {
 			throw new Error('Unexpected response from the game server');
 		}
 		store.serverOffset = data.serverNow - Date.now();
 		store.now = data.serverNow;
-		store.auth.updateBalance(data.balanceLamports);
+		store.auth.updateBalance(data.balanceUnits);
 		attachLiveGame(store, data.game);
 	} catch (error) {
 		store.fail(error instanceof Error ? error.message : 'Could not place that bet');
@@ -120,7 +120,7 @@ export function settleDemo(store: GameStore, bet: ActiveBet): void {
 	if (store.active?.id !== bet.id) return;
 	const endPrice = store.market.price ?? bet.entryPrice;
 	const status = resolveOutcome(bet.direction, bet.entryPrice, endPrice);
-	const payout = calcPayoutLamports(bet.stakeLamports, status === 'won');
-	store.demoBalanceLamports += payout;
+	const payout = calcPayoutUnits(bet.stakeUnits, status === 'won');
+	store.demoBalanceUnits += payout;
 	finishRound(store, bet, status, payout, endPrice);
 }

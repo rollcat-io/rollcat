@@ -1,16 +1,17 @@
 <script lang="ts">
-	import { formatSol, isFlatline } from '#lib/game/economics';
+	import { formatTokenAmount, isFlatline } from '#lib/game/economics';
 	import { useGameContext } from '#lib/game/context';
 
 	const { game } = useGameContext();
 	const result = $derived(game.lastResult);
+	const decimals = $derived(game.config?.tokenDecimals ?? 6);
 
 	const net = $derived(
 		result
 			? result.status === 'won'
-				? result.stakeLamports
+				? result.stakeUnits
 				: result.status === 'lost'
-					? -result.stakeLamports
+					? -result.stakeUnits
 					: 0
 			: 0
 	);
@@ -89,9 +90,9 @@
 					class="mt-1.5 font-display text-[clamp(14px,2vw,19px)] font-bold tracking-[0.14em] tabular-nums {amountTone}"
 				>
 					{#if result.status === 'void'}
-						REFUNDED {formatSol(result.debitLamports)} SOL
+						REFUNDED {formatTokenAmount(result.debitUnits, decimals)} RINU
 					{:else}
-						{net > 0 ? '+' : net < 0 ? '−' : ''}{formatSol(Math.abs(net))} SOL
+						{net > 0 ? '+' : net < 0 ? '−' : ''}{formatTokenAmount(Math.abs(net), decimals)} RINU
 					{/if}
 				</div>
 			</div>

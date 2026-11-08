@@ -31,7 +31,8 @@ contract. Demo mode needs no wallet and no funds.
 No client-provided prices, times, amounts, or outcomes are trusted. The wager comes from an
 environment variable.
 
-Wagers are fixed at **0.1 SOL** by default and there is no entry fee.
+Wagers are paid in **$RINU** (Token-2022) and fixed at one whole token by default. Rounds still
+resolve against the **SOL/USD** price feed. There is no entry fee.
 
 ## Local development
 
@@ -49,14 +50,13 @@ Open http://localhost:5173. **Demo** works immediately. Fill `.env` with the gen
 `TREASURY_ADDRESS`, `TREASURY_PRIVATE_KEY`, and `ADMIN_WALLET` to try live mode locally.
 
 Live play is disabled unless the treasury can cover all player balances, pending payouts, and the
-configured buffer. Fund the treasury or lower `SOLVENCY_BUFFER_LAMPORTS` for local testing.
+configured buffer. Fund the treasury or lower `SOLVENCY_BUFFER_AMOUNT` for local testing.
 
 ### Local SQLite
 
 The server creates the database file and bootstraps the schema on first use. It defaults to
-`data/upupgo.db`; the legacy filename is kept so existing installs retain their data. Set
-`DATABASE_PATH` to use a different location. `npm run db:migrate` applies the SQL files in
-`migrations/` to that database if you prefer to set it up ahead of time.
+`data/upupgo.db`. Set `DATABASE_PATH` to use a different location. `npm run db:migrate` applies the
+SQL files in `migrations/` to that database if you prefer to set it up ahead of time.
 
 ## Environment
 
@@ -64,49 +64,59 @@ Non-secret defaults live in the code. Secrets belong in `.env` locally and in th
 environment in production. SvelteKit loads `.env` automatically in `dev`; use
 `node --env-file=.env build` for a production preview that reads the same file.
 
-| Name                       | Default          | Notes                                                          |
-| -------------------------- | ---------------- | -------------------------------------------------------------- |
-| `SOLANA_NETWORK`           | `mainnet`        | `mainnet`, `testnet`, or `localnet`                            |
-| `GAME_DURATION_SECONDS`    | `5`              | Clamped 1–120                                                  |
-| `STAKE_LAMPORTS`           | `100000000`      | 0.1 SOL                                                        |
-| `TREASURY_ADDRESS`         | —                | Deposit address; derived from the key if omitted               |
-| `TREASURY_PRIVATE_KEY`     | —                | Base58 secret key or JSON byte array. Required for withdrawals |
-| `ADMIN_WALLET`             | —                | Wallet address allowed into `/admin`                           |
-| `AUTH_SECRET`              | dev fallback     | HMAC secret for session cookies. **Set in production**         |
-| `RPC_URL`                  | network default  | Server-side Solana RPC. Can contain an API key                 |
-| `PUBLIC_RPC_URL`           | network default  | Exposed to the browser for wallet-sent deposits                |
-| `SOLVENCY_BUFFER_LAMPORTS` | `50000000`       | Extra house buffer above liabilities                           |
-| `DATABASE_PATH`            | `data/upupgo.db` | SQLite file (legacy name; relative to working dir)             |
+| Name                     | Default          | Notes                                                           |
+| ------------------------ | ---------------- | --------------------------------------------------------------- |
+| `SOLANA_NETWORK`         | `mainnet`        | `mainnet`, `testnet`, or `localnet`                             |
+| `GAME_DURATION_SECONDS`  | `5`              | Clamped 1–120                                                   |
+| `RINU_MINT`              | —                | Token-2022 mint address. Required for live deposits/withdrawals |
+| `RINU_DECIMALS`          | `6`              | Decimals of the RINU mint                                       |
+| `STAKE_AMOUNT`           | `1` whole token  | Fixed stake per round, in RINU base units                       |
+| `TREASURY_ADDRESS`       | —                | Deposit address; derived from the key if omitted                |
+| `TREASURY_PRIVATE_KEY`   | —                | Base58 secret key or JSON byte array. Required for withdrawals  |
+| `ADMIN_WALLET`           | —                | Wallet address allowed into `/admin`                            |
+| `AUTH_SECRET`            | dev fallback     | HMAC secret for session cookies. **Set in production**          |
+| `RPC_URL`                | network default  | Server-side Solana RPC. Can contain an API key                  |
+| `PUBLIC_RPC_URL`         | network default  | Exposed to the browser for wallet-sent deposits                 |
+| `SOLVENCY_BUFFER_AMOUNT` | `0`              | Extra house buffer above liabilities, in RINU base units        |
+| `DATABASE_PATH`          | `data/upupgo.db` | SQLite file, relative to the working directory                  |
 
-The admin panel warns when `AUTH_SECRET`, the treasury key, or the admin wallet is missing.
+The admin panel warns when `AUTH_SECRET`, the treasury key, the admin wallet, or the RINU mint is
+missing.
 
 ## Deposits and withdrawals
 
 ### Deposits
 
-The deposit modal shows the treasury address, a Solana Pay QR code, an amount, and two paths:
+The deposit modal shows the treasury address, a Solana Pay QR code carrying the RINU mint, an
+amount, and two paths:
 
-- **Send with wallet** builds a SOL transfer instruction with `@solana-program/system`, signs it
-  through the connected Wallet Standard wallet, and submits the signature to `POST /api/deposit`.
+- **Send with wallet** builds a Token-2022 `transferChecked` instruction from the wallet's RINU token
+  account to the treasury, creating the treasury's associated token account if needed. It signs
+  through the connected Wallet Standard wallet and submits the signature to `POST /api/deposit`.
 - **Paste signature** verifies any already-broadcast transaction, which is the fallback for deposits
   made outside the app.
 
 The server fetches the parsed transaction, verifies it succeeded, verifies the session wallet signed
-it, and sums transfers from that wallet to the treasury. The `deposits.signature` primary key and a
-ledger entry make crediting idempotent. Deposits from another wallet are not credited—by design.
+it, and resolves the source/destination token accounts to confirm they are owned by the session
+wallet and the treasury for the configured `RINU_MINT`. The credited amount comes from the observed
+treasury token-account delta when the RPC exposes it, so Token-2022 transfer fees are handled. The
+`deposits.signature` primary key and a ledger entry make crediting idempotent. Deposits from another
+wallet are not credited—by design.
 
 ### Withdrawals
 
-`POST /api/withdraw` debits the internal balance, broadcasts a transfer from the treasury key, and
-records the signature. A broadcast failure is refunded. A confirmation timeout is **not** refunded,
-because the transaction may still land; the admin can reconcile it.
+`POST /api/withdraw` debits the internal balance, broadcasts a Token-2022 transfer from the
+treasury's RINU token account, and records the signature. The destination's associated token account
+is created if needed; the treasury wallet pays that rent and the network fee. A broadcast failure is
+refunded. A confirmation timeout is **not** refunded, because the transaction may still land; the
+admin can reconcile it.
 
 ## Admin panel
 
 `/admin` is gated by a signed message from `ADMIN_WALLET`. It shows:
 
 - live/disabled status, pause/resume
-- treasury balance, player liabilities, pending payout exposure, buffer, and surplus
+- treasury RINU balance, player liabilities, pending payout exposure, buffer, and surplus
 - signing-key presence and key/address match
 - players, rounds, wagers, payouts, house net, deposits, withdrawals
 - recent rounds, deposits, and withdrawals

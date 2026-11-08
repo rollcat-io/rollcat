@@ -18,7 +18,11 @@ export const load: PageServerLoad = async ({ locals }) => {
 			!config.treasuryAddress && !config.treasuryPrivateKey
 				? 'No treasury address or signing key is configured.'
 				: null,
-			!config.treasuryPrivateKey ? 'No treasury signing key, withdrawals are disabled.' : null
+			!config.treasuryPrivateKey ? 'No treasury signing key, withdrawals are disabled.' : null,
+			!config.rinuMint ? 'RINU_MINT is not set, so live deposits are disabled.' : null,
+			!config.rinuDecimalsConfigured
+				? 'RINU_DECIMALS is not set; falling back to 6 decimals.'
+				: null
 		].filter((warning): warning is string => warning !== null)
 	};
 
@@ -27,8 +31,10 @@ export const load: PageServerLoad = async ({ locals }) => {
 			...base,
 			snapshot: null,
 			treasury: null,
-			stakeLamports: config.stakeLamports,
+			stakeAmount: config.stakeAmount,
 			durationSeconds: config.durationSeconds,
+			tokenDecimals: config.rinuDecimals,
+			tokenSymbol: 'RINU',
 			serverNow: Date.now()
 		};
 	}
@@ -43,8 +49,10 @@ export const load: PageServerLoad = async ({ locals }) => {
 		...base,
 		snapshot,
 		treasury,
-		stakeLamports: config.stakeLamports,
+		stakeAmount: config.stakeAmount,
 		durationSeconds: config.durationSeconds,
+		tokenDecimals: config.rinuDecimals,
+		tokenSymbol: 'RINU',
 		serverNow: Date.now()
 	};
 };

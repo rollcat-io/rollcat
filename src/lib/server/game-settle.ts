@@ -1,5 +1,5 @@
 import type { GameStatus, GameView } from '#lib/game/types';
-import { calcPayoutLamports, resolveOutcome } from '#lib/game/economics';
+import { calcPayoutUnits, resolveOutcome } from '#lib/game/economics';
 
 import { mapGame, nowSec, type Db, type GameRow } from './db';
 import { getPriceAt } from './price';
@@ -49,31 +49,31 @@ export async function settleGameIfDue(db: Db, game: GameRow): Promise<Settlement
 	}
 
 	const status = resolveOutcome(game.direction, game.start_price, endPrice);
-	const payoutLamports = calcPayoutLamports(game.stake_lamports, status === 'won');
+	const payoutUnits = calcPayoutUnits(game.stake_units, status === 'won');
 	const nowSecValue = Math.floor(now / 1000);
 	const ledgerKind = status === 'won' ? 'win' : 'loss';
 
 	db.transaction(() => {
 		db.prepare<[string, number, number, number, string], unknown>(
 			`UPDATE games
-			 SET status = ?, end_price = ?, payout_lamports = ?, settled_at = ?
+			 SET status = ?, end_price = ?, payout_units = ?, settled_at = ?
 			 WHERE id = ? AND status = 'pending'`
-		).run(status, endPrice, payoutLamports, nowSecValue, game.id);
+		).run(status, endPrice, payoutUnits, nowSecValue, game.id);
 		const credited = db
 			.prepare<[string, number, string, number, string, number], unknown>(
-				`INSERT OR IGNORE INTO ledger (ref, user_id, kind, amount_lamports, game_id, created_at)
+				`INSERT OR IGNORE INTO ledger (ref, user_id, kind, amount_units, game_id, created_at)
 				 VALUES (?, ?, ?, ?, ?, ?)`
 			)
-			.run(`settle:${game.id}`, game.user_id, ledgerKind, payoutLamports, game.id, nowSecValue);
+			.run(`settle:${game.id}`, game.user_id, ledgerKind, payoutUnits, game.id, nowSecValue);
 		if (credited.changes > 0) {
 			db.prepare<[number, number, number, number], unknown>(
 				`UPDATE users
-				 SET balance_lamports = balance_lamports + ?,
-					total_won_lamports = total_won_lamports + ?,
+				 SET balance_units = balance_units + ?,
+					total_won_units = total_won_units + ?,
 					games_played = games_played + 1,
 					updated_at = ?
 				 WHERE id = ?`
-			).run(payoutLamports, payoutLamports, nowSecValue, game.user_id);
+			).run(payoutUnits, payoutUnits, nowSecValue, game.user_id);
 		}
 	})();
 
@@ -83,7 +83,7 @@ export async function settleGameIfDue(db: Db, game: GameRow): Promise<Settlement
 }
 
 async function voidGame(db: Db, game: GameRow): Promise<GameRow> {
-	const refund = game.stake_lamports;
+	const refund = game.stake_units;
 	const now = nowSec();
 	db.transaction(() => {
 		db.prepare<[number, string], unknown>(
@@ -91,15 +91,15 @@ async function voidGame(db: Db, game: GameRow): Promise<GameRow> {
 		).run(now, game.id);
 		const credited = db
 			.prepare<[string, number, number, string, number], unknown>(
-				`INSERT OR IGNORE INTO ledger (ref, user_id, kind, amount_lamports, game_id, created_at)
+				`INSERT OR IGNORE INTO ledger (ref, user_id, kind, amount_units, game_id, created_at)
 				 VALUES (?, ?, 'void-refund', ?, ?, ?)`
 			)
 			.run(`void:${game.id}`, game.user_id, refund, game.id, now);
 		if (credited.changes > 0) {
 			db.prepare<[number, number, number, number], unknown>(
 				`UPDATE users
-				 SET balance_lamports = balance_lamports + ?,
-					total_spent_lamports = total_spent_lamports - ?,
+				 SET balance_units = balance_units + ?,
+					total_spent_units = total_spent_units - ?,
 					updated_at = ?
 				 WHERE id = ?`
 			).run(refund, refund, now, game.user_id);

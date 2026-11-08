@@ -1,16 +1,17 @@
 import type { PlayDisabledReason } from '#lib/game/types';
 import type { ServerConfig } from './config';
 import { getSetting, getSolvencyNumbers, type Db } from './db';
-import { getSolanaBalance, resolveTreasuryAddress, treasuryKeyMatchesAddress } from './solana';
+import { getTokenBalance, resolveTreasuryAddress, treasuryKeyMatchesAddress } from './solana';
 
 export interface TreasuryStatus {
 	address: string | null;
-	balanceLamports: number | null;
-	liabilitiesLamports: number;
-	pendingPotentialLamports: number;
-	bufferLamports: number;
-	requiredLamports: number;
-	surplusLamports: number | null;
+	/** Treasury RINU balance in base units. */
+	balanceUnits: number | null;
+	liabilitiesUnits: number;
+	pendingPotentialUnits: number;
+	bufferUnits: number;
+	requiredUnits: number;
+	surplusUnits: number | null;
 	paused: boolean;
 	playEnabled: boolean;
 	reason: PlayDisabledReason;
@@ -21,7 +22,7 @@ export interface TreasuryStatus {
 export async function getTreasuryStatus(
 	db: Db,
 	config: ServerConfig,
-	options: { prospectiveOutcomeLamports?: number } = {}
+	options: { prospectiveOutcomeUnits?: number } = {}
 ): Promise<TreasuryStatus> {
 	const [pausedValue, solvency] = await Promise.all([
 		getSetting(db, 'game_enabled', '1'),
@@ -29,29 +30,31 @@ export async function getTreasuryStatus(
 	]);
 	const paused = pausedValue === '0';
 	const address = resolveTreasuryAddress(config);
-	const balance = address ? await getSolanaBalance(config, address) : null;
+	const balance =
+		address && config.rinuMint ? await getTokenBalance(config, address, config.rinuMint) : null;
 	const keyConfigured = Boolean(config.treasuryPrivateKey);
+	const mintConfigured = Boolean(config.rinuMint);
 
 	const required =
 		solvency.liabilities +
 		solvency.pendingPotential +
-		Math.max(0, options.prospectiveOutcomeLamports ?? 0) +
-		config.solvencyBufferLamports;
+		Math.max(0, options.prospectiveOutcomeUnits ?? 0) +
+		config.solvencyBufferAmount;
 
 	let reason: PlayDisabledReason = null;
 	if (paused) reason = 'paused';
-	else if (!address) reason = 'treasury_unconfigured';
+	else if (!address || !mintConfigured) reason = 'treasury_unconfigured';
 	else if (balance === null) reason = 'rpc_unavailable';
 	else if (balance < required) reason = 'treasury_low';
 
 	return {
 		address,
-		balanceLamports: balance,
-		liabilitiesLamports: solvency.liabilities,
-		pendingPotentialLamports: solvency.pendingPotential,
-		bufferLamports: config.solvencyBufferLamports,
-		requiredLamports: required,
-		surplusLamports: balance === null ? null : balance - required,
+		balanceUnits: balance,
+		liabilitiesUnits: solvency.liabilities,
+		pendingPotentialUnits: solvency.pendingPotential,
+		bufferUnits: config.solvencyBufferAmount,
+		requiredUnits: required,
+		surplusUnits: balance === null ? null : balance - required,
 		paused,
 		playEnabled: reason === null,
 		reason,
@@ -65,7 +68,7 @@ export function describeDisabledReason(reason: PlayDisabledReason): string {
 		case 'paused':
 			return 'Live play is paused';
 		case 'treasury_unconfigured':
-			return 'Treasury wallet is not configured';
+			return 'Treasury wallet or RINU mint is not configured';
 		case 'treasury_low':
 			return 'House balance too low for payouts';
 		case 'rpc_unavailable':

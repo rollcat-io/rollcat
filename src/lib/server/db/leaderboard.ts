@@ -8,7 +8,7 @@ interface LeaderboardRow {
 	games: number;
 }
 
-const NET_EXPRESSION = '(total_won_lamports - total_spent_lamports)';
+const NET_EXPRESSION = '(total_won_units - total_spent_units)';
 
 export async function getLeaderboard(db: Db): Promise<Leaderboard> {
 	const winnersResult = db
@@ -32,7 +32,7 @@ export async function getLeaderboard(db: Db): Promise<Leaderboard> {
 
 	const winners = winnersResult.map((row) => ({
 		wallet: row.wallet,
-		netLamports: Number(row.net),
+		netUnits: Number(row.net),
 		games: Number(row.games)
 	}));
 	const winnerWallets = new Set(winners.map((entry) => entry.wallet));
@@ -41,7 +41,7 @@ export async function getLeaderboard(db: Db): Promise<Leaderboard> {
 		.slice(0, 5)
 		.map((row) => ({
 			wallet: row.wallet,
-			netLamports: Number(row.net),
+			netUnits: Number(row.net),
 			games: Number(row.games)
 		}));
 

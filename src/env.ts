@@ -22,9 +22,17 @@ export const variables = defineEnvVars({
 		schema: optionalString,
 		description: 'Round length in seconds, clamped 1-120.'
 	},
-	STAKE_LAMPORTS: {
+	STAKE_AMOUNT: {
 		schema: optionalString,
-		description: 'Fixed stake per round in lamports.'
+		description: 'Fixed stake per round in RINU base units.'
+	},
+	RINU_MINT: {
+		schema: optionalString,
+		description: 'Token-2022 mint address of the $RINU token used for deposits and withdrawals.'
+	},
+	RINU_DECIMALS: {
+		schema: optionalString,
+		description: 'Decimals of the $RINU mint. Defaults to 6.'
 	},
 	TREASURY_ADDRESS: {
 		schema: optionalString,
@@ -42,12 +50,12 @@ export const variables = defineEnvVars({
 		schema: optionalString,
 		description: 'HMAC secret for session cookies. Set in production.'
 	},
-	SOLVENCY_BUFFER_LAMPORTS: {
+	SOLVENCY_BUFFER_AMOUNT: {
 		schema: optionalString,
-		description: 'Extra house buffer above liabilities.'
+		description: 'Extra house buffer above liabilities, in RINU base units.'
 	},
 	DATABASE_PATH: {
 		schema: optionalString,
-		description: 'SQLite database file. Defaults to data/upupgo.db (legacy filename).'
+		description: 'SQLite database file. Defaults to data/upupgo.db.'
 	}
 });

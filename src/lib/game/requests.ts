@@ -2,14 +2,14 @@ import type { Direction, GameView, Leaderboard } from './types';
 
 interface PlayResponse {
 	game?: GameView;
-	balanceLamports?: number;
+	balanceUnits?: number;
 	serverNow?: number;
 	error?: string;
 }
 
 interface GameResponse {
 	game?: GameView;
-	balanceLamports?: number;
+	balanceUnits?: number;
 	retryAfterMs?: number;
 	error?: string;
 }

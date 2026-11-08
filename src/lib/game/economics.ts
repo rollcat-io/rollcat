@@ -1,18 +1,12 @@
 import type { Direction, GameStatus } from './types';
 
-export const LAMPORTS_PER_SOL = 1_000_000_000;
-
-export function calcPayoutLamports(stakeLamports: number, won: boolean): number {
-	return won ? stakeLamports * 2 : 0;
+export function calcPayoutUnits(stakeUnits: number, won: boolean): number {
+	return won ? stakeUnits * 2 : 0;
 }
 
-export function calcNetLamports(
-	status: GameStatus,
-	payoutLamports: number,
-	debitLamports: number
-): number {
-	if (status === 'won') return payoutLamports - debitLamports;
-	if (status === 'lost') return -debitLamports;
+export function calcNetUnits(status: GameStatus, payoutUnits: number, debitUnits: number): number {
+	if (status === 'won') return payoutUnits - debitUnits;
+	if (status === 'lost') return -debitUnits;
 	return 0;
 }
 
@@ -41,14 +35,20 @@ export function isFlatline(
 	return status === 'lost' && endPrice !== null && endPrice === startPrice;
 }
 
-export function formatSol(lamports: number, maxDecimals = 4): string {
-	const value = lamports / LAMPORTS_PER_SOL;
-	return trimZeros(value.toFixed(maxDecimals));
+/** Number of base units in one whole token. */
+export function unitsPerToken(decimals: number): number {
+	return 10 ** Math.max(0, Math.min(18, Math.trunc(decimals)));
 }
 
-export function formatSignedSol(lamports: number, maxDecimals = 4): string {
-	const sign = lamports > 0 ? '+' : lamports < 0 ? '−' : '';
-	return `${sign}${formatSol(Math.abs(lamports), maxDecimals)}`;
+export function formatTokenAmount(units: number, decimals: number, maxDecimals = 4): string {
+	const places = Math.max(0, Math.min(decimals, maxDecimals));
+	const value = units / unitsPerToken(decimals);
+	return trimZeros(value.toFixed(places));
+}
+
+export function formatSignedTokenAmount(units: number, decimals: number, maxDecimals = 4): string {
+	const sign = units > 0 ? '+' : units < 0 ? '−' : '';
+	return `${sign}${formatTokenAmount(Math.abs(units), decimals, maxDecimals)}`;
 }
 
 export function formatPrice(price: number | null | undefined): string {
@@ -59,12 +59,18 @@ export function formatPrice(price: number | null | undefined): string {
 	});
 }
 
-export function parseSolToLamports(input: string): number | null {
+/**
+ * Parses a human token amount into raw base units without floating point drift.
+ * Rejects more precision than the mint supports.
+ */
+export function parseTokenAmount(input: string, decimals: number): number | null {
+	const places = Math.max(0, Math.min(18, Math.trunc(decimals)));
 	const value = input.trim();
-	if (!/^\d{1,7}(\.\d{0,9})?$/.test(value)) return null;
+	if (!/^\d{1,12}(\.\d*)?$/.test(value)) return null;
 	const [whole, fraction = ''] = value.split('.');
-	const lamports = Number(whole) * LAMPORTS_PER_SOL + Number(fraction.padEnd(9, '0').slice(0, 9));
-	return Number.isSafeInteger(lamports) ? lamports : null;
+	if (fraction.length > places) return null;
+	const units = Number(whole) * unitsPerToken(places) + Number(fraction.padEnd(places, '0'));
+	return Number.isSafeInteger(units) ? units : null;
 }
 
 export function shortWallet(wallet: string, head = 4, tail = 4): string {

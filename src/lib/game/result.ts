@@ -6,7 +6,7 @@ import { isFlatline } from './economics';
 export function buildResultFlash(
 	bet: ActiveBet,
 	status: GameStatus,
-	payoutLamports: number,
+	payoutUnits: number,
 	endPrice: number | null,
 	at = Date.now()
 ): ResultFlash {
@@ -14,9 +14,9 @@ export function buildResultFlash(
 	return {
 		status,
 		direction: bet.direction,
-		stakeLamports: bet.stakeLamports,
-		payoutLamports,
-		debitLamports: bet.debitLamports,
+		stakeUnits: bet.stakeUnits,
+		payoutUnits,
+		debitUnits: bet.debitUnits,
 		startPrice: bet.entryPrice,
 		endPrice,
 		face:

@@ -20,7 +20,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 		const config = getServerConfig();
 		const db = getDb();
 		const treasury = await getTreasuryStatus(db, config, {
-			prospectiveOutcomeLamports: config.stakeLamports * 2
+			prospectiveOutcomeUnits: config.stakeAmount * 2
 		});
 		if (!treasury.playEnabled) {
 			throw new ApiError(503, describeDisabledReason(treasury.reason), {
@@ -32,7 +32,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 		return json(
 			{
 				game: mapGame(created.game),
-				balanceLamports: created.user.balance_lamports,
+				balanceUnits: created.user.balance_units,
 				serverNow: Date.now()
 			},
 			{ headers: { 'cache-control': 'no-store' } }

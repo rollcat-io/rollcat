@@ -1,11 +1,18 @@
 <script lang="ts">
-	import { parseSolToLamports } from '#lib/game/economics';
+	import { parseTokenAmount } from '#lib/game/economics';
 	import { buildDepositUri, createQrDataUrl } from './deposit-api';
 
-	let { address, amount = $bindable() }: { address: string; amount: string } = $props();
+	let {
+		address,
+		mint,
+		decimals,
+		amount = $bindable()
+	}: { address: string; mint: string; decimals: number; amount: string } = $props();
 
-	const parsed = $derived(parseSolToLamports(amount));
-	const uri = $derived(address && parsed && parsed > 0 ? buildDepositUri(address, parsed) : '');
+	const parsed = $derived(parseTokenAmount(amount, decimals));
+	const uri = $derived(
+		address && mint && parsed && parsed > 0 ? buildDepositUri(address, mint, parsed, decimals) : ''
+	);
 	let qrDataUrl = $state<string | null>(null);
 
 	$effect(() => {
@@ -33,7 +40,7 @@
 		class="grid aspect-square place-items-center overflow-hidden rounded-xl border border-ice/22 bg-panel p-2 max-[560px]:w-42.5"
 	>
 		{#if qrDataUrl}
-			<img class="size-full rounded-md" src={qrDataUrl} alt="Solana deposit QR code" />
+			<img class="size-full rounded-md" src={qrDataUrl} alt="RINU deposit QR code" />
 		{:else}
 			<div
 				class="size-full rounded-md bg-[repeating-linear-gradient(45deg,rgba(34,232,255,0.06)_0_8px,transparent_8px_16px)]"
@@ -50,7 +57,7 @@
 			inputmode="decimal"
 			autocomplete="off"
 		/>
-		<span class="text-[8px] text-muted">SOL</span>
+		<span class="text-[8px] text-muted">RINU</span>
 	</label>
 	{#if uri}
 		<!-- eslint-disable svelte/no-navigation-without-resolve -->

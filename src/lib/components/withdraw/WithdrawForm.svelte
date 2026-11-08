@@ -1,8 +1,10 @@
 <script lang="ts">
-	import { formatSol } from '#lib/game/economics';
+	import { formatTokenAmount } from '#lib/game/economics';
 
 	let {
 		balance,
+		decimals,
+		symbol,
 		amount = $bindable(),
 		destination = $bindable(),
 		busy,
@@ -11,6 +13,8 @@
 		onsubmit
 	}: {
 		balance: number;
+		decimals: number;
+		symbol: string;
 		amount: string;
 		destination: string;
 		busy: boolean;
@@ -23,7 +27,7 @@
 <div class="mb-4 flex items-baseline justify-between text-[8px] tracking-[0.2em] text-muted">
 	<span>AVAILABLE</span>
 	<span class="font-display text-[15px] font-bold tracking-[0.04em] text-[#f1f5ff]"
-		>{formatSol(balance)} SOL</span
+		>{formatTokenAmount(balance, decimals)} {symbol}</span
 	>
 </div>
 
@@ -56,7 +60,7 @@
 </label>
 
 <p class="mt-1 mb-3.5 text-[9px] leading-normal text-muted">
-	Withdrawals are sent on-chain from the house wallet. Minimum 0.001 SOL.
+	Withdrawals are sent on-chain from the house wallet. Minimum 1 {symbol}.
 </p>
 
 {#if error}

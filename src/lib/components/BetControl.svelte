@@ -24,7 +24,7 @@
 					class="font-display text-[19px] font-extrabold tracking-[0.2em] text-[#f2f5ff] max-sm:text-base"
 					>DEMO</span
 				>
-				<span class="text-[8px] tracking-[0.22em] text-muted">10 SOL ON THE HOUSE</span>
+				<span class="text-[8px] tracking-[0.22em] text-muted">10 RINU ON THE HOUSE</span>
 			</button>
 			<button
 				type="button"
@@ -35,7 +35,7 @@
 					class="font-display text-[19px] font-extrabold tracking-[0.2em] text-[#f2f5ff] max-sm:text-base"
 					>CONNECT</span
 				>
-				<span class="text-[8px] tracking-[0.22em] text-muted">PLAY FOR SOL</span>
+				<span class="text-[8px] tracking-[0.22em] text-muted">PLAY FOR RINU</span>
 			</button>
 		</div>
 	{:else}
