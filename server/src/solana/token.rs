@@ -10,6 +10,7 @@ use solana_sdk::{
 use crate::config::Config;
 
 pub const TOKEN_2022_PROGRAM: &str = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb";
+pub const LEGACY_TOKEN_PROGRAM: &str = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
 pub const ASSOCIATED_TOKEN_PROGRAM: &str = "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL";
 pub const SYSTEM_PROGRAM: &str = "11111111111111111111111111111111";
 
@@ -19,6 +20,11 @@ const CREATE_ASSOCIATED_TOKEN_IDEMPOTENT: [u8; 1] = [1];
 pub fn token_2022_program() -> Pubkey {
     static PROGRAM: OnceLock<Pubkey> = OnceLock::new();
     *PROGRAM.get_or_init(|| Pubkey::from_str(TOKEN_2022_PROGRAM).expect("valid token program id"))
+}
+
+pub fn legacy_token_program() -> Pubkey {
+    static PROGRAM: OnceLock<Pubkey> = OnceLock::new();
+    *PROGRAM.get_or_init(|| Pubkey::from_str(LEGACY_TOKEN_PROGRAM).expect("valid token program id"))
 }
 
 fn associated_token_program() -> Pubkey {
@@ -78,8 +84,16 @@ pub fn treasury_key_matches_address(config: &Config) -> Option<bool> {
 }
 
 pub fn associated_token_address(owner: &Pubkey, mint: &Pubkey) -> Pubkey {
+    associated_token_address_with_program(owner, mint, &token_2022_program())
+}
+
+pub fn associated_token_address_with_program(
+    owner: &Pubkey,
+    mint: &Pubkey,
+    token_program: &Pubkey,
+) -> Pubkey {
     Pubkey::find_program_address(
-        &[owner.as_ref(), token_2022_program().as_ref(), mint.as_ref()],
+        &[owner.as_ref(), token_program.as_ref(), mint.as_ref()],
         &associated_token_program(),
     )
     .0

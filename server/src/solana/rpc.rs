@@ -7,6 +7,9 @@ use solana_sdk::pubkey::Pubkey;
 use tokio::sync::RwLock;
 
 use crate::amount::Amount;
+use crate::solana::token::{
+    associated_token_address_with_program, legacy_token_program, token_2022_program,
+};
 
 const BALANCE_TTL_MS: u64 = 15_000;
 
@@ -86,44 +89,29 @@ impl SolanaClient {
         Ok(value.and_then(|value| parse_token_account(&address.to_string(), value)))
     }
 
-    pub async fn get_token_accounts_by_owner(
-        &self,
-        owner: &str,
-        mint: &str,
-    ) -> Result<Vec<TokenAccount>> {
-        let (Ok(owner), Ok(mint)) = (Pubkey::from_str(owner), Pubkey::from_str(mint)) else {
-            return Ok(Vec::new());
-        };
+    /// The ATA (associated token account) for `owner` and `mint`, if it exists.
+    /// The ATA is derived for both token programs so legacy SPL mints also
+    /// resolve when mocking RINU.
+    pub async fn get_token_account(&self, owner: &str, mint: &str) -> Result<Option<TokenAccount>> {
+        let owner = Pubkey::from_str(owner).context("invalid token owner")?;
+        let mint = Pubkey::from_str(mint).context("invalid token mint")?;
 
-        let result = self
-            .call(
-                "getTokenAccountsByOwner",
-                json!([
-                    owner.to_string(),
-                    {"mint": mint.to_string()},
-                    {"commitment": "confirmed", "encoding": "jsonParsed"}
-                ]),
-            )
-            .await?;
+        for token_program in [token_2022_program(), legacy_token_program()] {
+            let address = associated_token_address_with_program(&owner, &mint, &token_program);
+            if let Some(account) = self.get_account_info(&address.to_string()).await?
+                && account.mint == mint.to_string()
+                && account.owner == owner.to_string()
+            {
+                return Ok(Some(account));
+            }
+        }
 
-        let entries = result
-            .get("value")
-            .and_then(Value::as_array)
-            .cloned()
-            .unwrap_or_default();
-
-        Ok(entries
-            .iter()
-            .filter_map(|entry| {
-                let address = entry.get("pubkey")?.as_str()?;
-                let account = entry.get("account")?;
-                parse_token_account(address, account)
-            })
-            .collect())
+        Ok(None)
     }
 
-    /// Sum of all token accounts for a mint, cached briefly. `None` means the RPC
-    /// could not answer, which the treasury check treats as unavailable.
+    /// Balance of the owner's ATA (associated token account) for `mint`, cached
+    /// briefly. `None` means the RPC could not answer, which the treasury check
+    /// treats as unavailable.
     pub async fn token_balance(&self, owner: &str, mint: &str) -> Option<Amount> {
         let key = format!("{owner}:{mint}");
         {
@@ -135,12 +123,9 @@ impl SolanaClient {
             }
         }
 
-        let value = match self.get_token_accounts_by_owner(owner, mint).await {
-            Ok(accounts) => Some(
-                accounts
-                    .iter()
-                    .fold(Amount::ZERO, |total, account| total + account.amount),
-            ),
+        let value = match self.get_token_account(owner, mint).await {
+            Ok(Some(account)) => Some(account.amount),
+            Ok(None) => Some(Amount::ZERO),
             Err(error) => {
                 tracing::warn!(%error, owner, mint, "solana token balance lookup failed");
                 None

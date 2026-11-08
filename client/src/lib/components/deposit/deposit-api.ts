@@ -1,4 +1,4 @@
-import { address, type createSolanaRpc, type Instruction } from '@solana/kit';
+import { type Address, type createSolanaRpc, type Instruction } from '@solana/kit';
 import type { WalletSigner } from '@solana/kit-plugin-wallet';
 
 import { VERIFY_DEPOSIT_MUTATION } from '#lib/api/documents';
@@ -71,46 +71,29 @@ export async function verifyDepositSignature(
 	throw new Error('Verification failed');
 }
 
-interface ParsedTokenAccountEntry {
-	pubkey: string;
-	account: {
-		data: {
-			parsed?: {
-				info?: {
-					mint?: string;
-					owner?: string;
-					tokenAmount?: { amount?: string | number; decimals?: number };
-				};
-			};
+interface ParsedTokenAccountData {
+	parsed?: {
+		info?: {
+			tokenAmount?: { amount?: string | number; decimals?: number };
 		};
 	};
 }
 
-async function listOwnedTokenAccounts(
+/** Reads the ATA (associated token account) directly; `null` means it does not exist yet. */
+async function readTokenAccount(
 	rpc: ReturnType<typeof createSolanaRpc>,
-	owner: string,
-	mint: string
-): Promise<{ address: string; amount: number; decimals: number }[]> {
-	const response = await rpc
-		.getTokenAccountsByOwner(
-			address(owner),
-			{ mint: address(mint) },
-			{ commitment: 'confirmed', encoding: 'jsonParsed' }
-		)
+	tokenAccount: Address
+): Promise<{ amount: number; decimals: number } | null> {
+	const { value } = await rpc
+		.getAccountInfo(tokenAccount, { commitment: 'confirmed', encoding: 'jsonParsed' })
 		.send();
-	return (response.value as unknown as ParsedTokenAccountEntry[])
-		.map((entry) => {
-			const info = entry.account.data.parsed?.info;
-			if (!info) return null;
-			return {
-				address: entry.pubkey,
-				amount: Number(info.tokenAmount?.amount ?? 0),
-				decimals: Number(info.tokenAmount?.decimals ?? 0)
-			};
-		})
-		.filter((entry): entry is { address: string; amount: number; decimals: number } => {
-			return entry !== null && Number.isFinite(entry.amount);
-		});
+	if (!value) return null;
+
+	const info = (value.data as ParsedTokenAccountData).parsed?.info;
+	const amount = Number(info?.tokenAmount?.amount ?? Number.NaN);
+	const decimals = Number(info?.tokenAmount?.decimals ?? Number.NaN);
+	if (!Number.isFinite(amount) || !Number.isFinite(decimals)) return null;
+	return { amount, decimals };
 }
 
 /** Sends RINU from the connected wallet to the treasury using Token-2022. */
@@ -125,45 +108,34 @@ export async function sendWalletDeposit(
 	const kit = await import('@solana/kit');
 
 	const rpc = kit.createSolanaRpc(rpcUrl);
-	const owner = signer.address as unknown as string;
-	const senderAccounts = await listOwnedTokenAccounts(rpc, owner, mint);
-	const source = senderAccounts
-		.filter((account) => account.amount >= amount)
-		.sort((a, b) => b.amount - a.amount)[0];
-	if (!source) {
+	const owner = signer.address;
+	const mintAddress = kit.address(mint);
+	const senderTokenAccount = await findAssociatedTokenAddress(owner, mintAddress);
+	const source = await readTokenAccount(rpc, senderTokenAccount);
+	if (!source || source.amount < amount) {
 		throw new Error(
 			`You do not have enough RINU in this wallet. Sent amount: ${formatTokenAmount(amount, decimals, decimals)} RINU.`
 		);
 	}
 
-	const treasuryAccounts = await listOwnedTokenAccounts(rpc, treasury, mint);
-	const treasuryTokenAccount = treasuryAccounts[0]?.address;
-	const mintAddress = kit.address(mint);
-	const destination =
-		(treasuryTokenAccount ? kit.address(treasuryTokenAccount) : null) ??
-		(await findAssociatedTokenAddress(kit.address(treasury), mintAddress));
+	const destination = await findAssociatedTokenAddress(kit.address(treasury), mintAddress);
 
-	const instructions: Instruction[] = [];
-	if (!treasuryTokenAccount) {
-		instructions.push(
-			getCreateAssociatedTokenIdempotentInstruction({
-				payer: signer.address,
-				owner: kit.address(treasury),
-				mint: mintAddress,
-				associatedToken: destination
-			})
-		);
-	}
-	instructions.push(
+	const instructions: Instruction[] = [
+		getCreateAssociatedTokenIdempotentInstruction({
+			payer: signer.address,
+			owner: kit.address(treasury),
+			mint: mintAddress,
+			associatedToken: destination
+		}),
 		getTransferCheckedInstruction({
-			source: kit.address(source.address),
+			source: senderTokenAccount,
 			mint: mintAddress,
 			destination,
 			authority: signer.address,
 			amount: BigInt(amount),
 			decimals: source.decimals
 		})
-	);
+	];
 
 	const { value: latestBlockhash } = await rpc
 		.getLatestBlockhash({ commitment: 'confirmed' })

@@ -101,7 +101,13 @@ impl Query {
 
     async fn pending_game(&self, ctx: &Context<'_>) -> GqlResult<Option<Game>> {
         let state = app_state(ctx)?;
-        let user = require_user(state, auth_context(ctx)?).await?;
+        let auth = auth_context(ctx)?;
+        // `pendingGame` is nullable and part of the anonymous bootstrap query, so
+        // a logged-out visitor has no pending game rather than an error.
+        if auth.wallet.is_none() {
+            return Ok(None);
+        }
+        let user = require_user(state, auth).await?;
         Ok(db::games::pending_for_user(&state.db, user.id)
             .await?
             .as_ref()

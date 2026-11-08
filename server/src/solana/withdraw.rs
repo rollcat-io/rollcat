@@ -51,18 +51,14 @@ pub async fn send_tokens_from_treasury(
     let amount_units = u64::try_from(amount.get())
         .map_err(|_| AppError::bad_request("Invalid withdrawal amount"))?;
 
-    let accounts = client
-        .get_token_accounts_by_owner(&treasury_address.to_string(), mint_text)
+    let source = client
+        .get_token_account(&treasury_address.to_string(), mint_text)
         .await
         .map_err(|error| {
-            tracing::error!(%error, "treasury token accounts lookup failed");
+            tracing::error!(%error, "treasury token account lookup failed");
             AppError::unavailable("Could not reach Solana RPC. Try again in a moment.")
-        })?;
-
-    let source = accounts
-        .iter()
+        })?
         .filter(|account| account.amount >= amount)
-        .max_by_key(|account| account.amount.get())
         .ok_or_else(|| {
             AppError::unavailable("The treasury does not hold enough RINU for that withdrawal")
         })?;
