@@ -75,6 +75,11 @@ Open http://localhost:5173. **Demo** works immediately. Fill `server/.env` with 
 `ADMIN_WALLET` to try live mode locally. The API exposes GraphiQL at http://localhost:8080/graphql
 and the SDL at http://localhost:8080/schema.graphql.
 
+Set `DEMO_MODE=true` on the client to ship a demo-only game: the page starts in demo mode, never
+shows wallet login, deposits, withdrawals, or the mode selector, and the admin route redirects home.
+The browser reads SOL/USD history and the live feed from Binance directly, so the Rust API is
+optional in this mode.
+
 Live play is disabled unless the treasury can cover all player balances, pending payouts, and the
 configured buffer. Fund the treasury or lower `SOLVENCY_BUFFER_AMOUNT` for local testing.
 
@@ -177,9 +182,10 @@ defaults live in code.
 
 ## Client environment
 
-| Name          | Default                       | Notes                                              |
-| ------------- | ----------------------------- | -------------------------------------------------- |
+| Name          | Default                         | Notes                                              |
+| ------------- | ------------------------------- | -------------------------------------------------- |
 | `GRAPHQL_URL` | `http://127.0.0.1:8080/graphql` | Absolute URL of the Rust GraphQL API (server-side) |
+| `DEMO_MODE`   | `false`                         | Demo-only game: no wallet UI, starts in demo mode  |
 
 The browser only calls same-origin `/api/graphql` and `/api/auth/*`; the API URL and bearer token
 never reach client JavaScript.

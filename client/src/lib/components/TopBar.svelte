@@ -14,9 +14,10 @@
 
 	const balance = $derived(game.balanceUnits);
 	const mode = $derived(game.mode);
+	const demoOnly = $derived(game.demoOnly);
 	const session = $derived(auth.session);
 	const showBalance = $derived(Boolean(mode));
-	const showAccount = $derived(Boolean(session) || mode === 'demo');
+	const showAccount = $derived(!demoOnly && (Boolean(session) || mode === 'demo'));
 
 	function toggleMenu(): void {
 		menuOpen = !menuOpen;
@@ -60,6 +61,18 @@
 		{/if}
 
 		<SoundToggle />
+
+		{#if demoOnly}
+			<button
+				type="button"
+				class="inline-flex h-9.5 cursor-pointer items-center rounded-full border border-ice/28 bg-panel/55 px-3.5 text-[10px] font-semibold tracking-[0.18em] text-muted-strong transition-colors hover:border-ice/55 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 max-sm:h-8.5 max-sm:px-2.5"
+				onclick={() => game.resetDemo()}
+				disabled={Boolean(game.active)}
+				aria-label="Reset demo balance"
+			>
+				RESET
+			</button>
+		{/if}
 
 		{#if showAccount}
 			<div class="relative" bind:this={wrap}>

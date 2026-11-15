@@ -23,6 +23,7 @@ export function demoStartAmount(decimals: number): number {
 export class GameState {
 	config = $state<PublicConfig | null>(null);
 	mode = $state<GameMode | null>(null);
+	demoOnly = $state(false);
 	active = $state<ActiveBet | null>(null);
 	lastResult = $state<ResultFlash | null>(null);
 	leaderboard = $state<Leaderboard>({ winners: [], losers: [] });

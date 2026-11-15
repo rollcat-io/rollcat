@@ -11,10 +11,12 @@ export function graphqlEndpoint(): string {
 export function serverGql<T>(
 	query: string,
 	variables: Record<string, unknown> | undefined,
-	token: string | null
+	token: string | null,
+	signal?: AbortSignal
 ): Promise<T> {
 	return executeGraphql<T>(query, variables, {
 		endpoint: graphqlEndpoint(),
-		token
+		token,
+		signal
 	});
 }

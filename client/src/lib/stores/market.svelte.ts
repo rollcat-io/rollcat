@@ -3,6 +3,7 @@ import { requestMarket } from '#lib/api/game';
 import type { Candle } from '#lib/game/types';
 import { MAX_CANDLES, mergeCandles, upsertCandle } from '#lib/game/candles';
 import { BinanceSocket } from '#lib/game/binance-socket';
+import { fetchBinanceCandles } from '#lib/game/binance-rest';
 
 const POLL_INTERVAL_MS = 1600;
 
@@ -15,6 +16,7 @@ export class MarketStore {
 	private started = false;
 	private pollTimer: ReturnType<typeof setTimeout> | null = null;
 	private polling = false;
+	private directFeed = false;
 
 	private socket = new BinanceSocket({
 		onOpen: () => {
@@ -35,6 +37,11 @@ export class MarketStore {
 		if (!candles.length) return;
 		this.candles = candles.slice(-MAX_CANDLES);
 		this.price = this.candles[this.candles.length - 1].close;
+	}
+
+	/** Demo-only deployments read history from Binance instead of the API. */
+	setDirectFeed(enabled: boolean): void {
+		this.directFeed = enabled;
 	}
 
 	start(): void {
@@ -67,13 +74,15 @@ export class MarketStore {
 	}
 
 	private async refreshHistory(limit = 260): Promise<void> {
-		const data = await requestMarket(limit);
-		if (!data) {
+		const candles = this.directFeed
+			? await fetchBinanceCandles(limit)
+			: ((await requestMarket(limit))?.candles ?? null);
+		if (!candles) {
 			if (this.source !== 'ws') this.source = 'offline';
 			return;
 		}
-		if (!data.candles.length) return;
-		this.mergeHistory(data.candles);
+		if (!candles.length) return;
+		this.mergeHistory(candles);
 		if (this.source !== 'ws') this.source = 'poll';
 	}
 

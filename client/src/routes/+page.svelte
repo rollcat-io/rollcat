@@ -28,12 +28,14 @@
 	untrack(() => {
 		auth.hydrate(data.session, data.isAdmin, data.config.network);
 		market.seed(data.initialCandles);
+		market.setDirectFeed(data.demoMode);
 		game.hydrate({
 			config: data.config,
 			session: data.session,
 			leaderboard: data.leaderboard,
 			pendingGame: data.pendingGame,
-			serverNow: data.serverNow
+			serverNow: data.serverNow,
+			demoMode: data.demoMode
 		});
 	});
 
@@ -41,7 +43,7 @@
 
 	onMount(() => {
 		sound.init();
-		void auth.initWallets();
+		if (!data.demoMode) void auth.initWallets();
 		market.start();
 		game.startClock();
 		// Warm the cat sprites so a round starts spinning without a blank frame.
@@ -80,18 +82,20 @@
 	<TopBar />
 	<PriceHud />
 	<Reactor />
-	<Leaderboard />
+	{#if !data.demoMode}
+		<Leaderboard />
+	{/if}
 	<ResultFlash />
 	<ErrorToast />
 	<BetControl />
 
-	{#if auth.modalOpen}
+	{#if auth.modalOpen && !data.demoMode}
 		<LoginModal {auth} onAuthenticated={() => game.onAuthenticated()} />
 	{/if}
-	{#if game.depositOpen}
+	{#if game.depositOpen && !data.demoMode}
 		<DepositModal />
 	{/if}
-	{#if game.withdrawOpen}
+	{#if game.withdrawOpen && !data.demoMode}
 		<WithdrawModal />
 	{/if}
 </main>

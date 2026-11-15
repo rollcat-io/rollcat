@@ -1,5 +1,7 @@
+import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 
+import { DEMO_MODE } from '$app/env/private';
 import { ADMIN_BASE_QUERY, ADMIN_OVERVIEW_QUERY } from '#lib/api/documents';
 import type { AdminBaseDto, AdminOverviewDto } from '#lib/api/dto';
 import { mapAdminOverview, mapConfig, mapServerInfo, mapSessionUser } from '#lib/api/mappers';
@@ -7,6 +9,8 @@ import { TOKEN_COOKIE } from '#lib/server/auth';
 import { serverGql } from '#lib/server/backend';
 
 export const load: PageServerLoad = async ({ cookies }) => {
+	if (DEMO_MODE) throw redirect(307, '/');
+
 	const token = cookies.get(TOKEN_COOKIE) ?? null;
 	const base = await serverGql<AdminBaseDto>(ADMIN_BASE_QUERY, undefined, token);
 	const config = mapConfig(base.config);

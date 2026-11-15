@@ -45,7 +45,11 @@ export async function placeBet(store: GameStore, direction: Direction): Promise<
 
 	const debitUnits = config.stakeAmount;
 	if (store.mode === 'demo' && store.demoBalanceUnits < debitUnits) {
-		store.fail('Out of demo RINU. Reset the demo from the menu.');
+		store.fail(
+			store.demoOnly
+				? 'Out of demo RINU. Tap RESET to top up.'
+				: 'Out of demo RINU. Reset the demo from the menu.'
+		);
 		return;
 	}
 	if (store.mode === 'live' && store.balanceUnits < debitUnits) {

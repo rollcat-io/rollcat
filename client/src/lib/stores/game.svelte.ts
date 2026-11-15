@@ -26,16 +26,23 @@ export class GameStore extends GameState {
 		leaderboard: Leaderboard;
 		pendingGame: GameView | null;
 		serverNow: number;
+		demoMode: boolean;
 	}): void {
 		this.config = input.config;
 		this.leaderboard = input.leaderboard;
 		this.serverOffset = input.serverNow - Date.now();
 		this.now = input.serverNow;
 		this.demoBalanceUnits = demoStartAmount(input.config.tokenDecimals);
-		this.mode = input.session ? 'live' : null;
+		this.demoOnly = input.demoMode;
+		this.mode = input.demoMode ? 'demo' : input.session ? 'live' : null;
 		this.lastResult = null;
 		this.active = null;
-		if (input.session && input.pendingGame && input.pendingGame.status === 'pending') {
+		if (
+			!input.demoMode &&
+			input.session &&
+			input.pendingGame &&
+			input.pendingGame.status === 'pending'
+		) {
 			attachLiveGame(this, input.pendingGame);
 		}
 	}
@@ -59,7 +66,7 @@ export class GameStore extends GameState {
 	}
 
 	setMode(mode: GameMode): void {
-		if (this.active) return;
+		if (this.demoOnly || this.active) return;
 		if (mode === 'live' && !this.auth.session) {
 			this.auth.openModal();
 			return;
@@ -69,18 +76,19 @@ export class GameStore extends GameState {
 	}
 
 	enterLobby(): void {
-		if (this.active) return;
+		if (this.demoOnly || this.active) return;
 		this.mode = null;
 		this.lastResult = null;
 	}
 
 	onAuthenticated(): void {
+		if (this.demoOnly) return;
 		this.mode = 'live';
 		this.error = null;
 	}
 
 	async logout(): Promise<void> {
-		if (this.active) return;
+		if (this.demoOnly || this.active) return;
 		await this.auth.logout();
 		this.mode = null;
 		this.lastResult = null;
@@ -95,6 +103,7 @@ export class GameStore extends GameState {
 	}
 
 	openDeposit(): void {
+		if (this.demoOnly) return;
 		if (!this.auth.session) {
 			this.auth.openModal();
 			return;
@@ -103,6 +112,7 @@ export class GameStore extends GameState {
 	}
 
 	openWithdraw(): void {
+		if (this.demoOnly) return;
 		if (!this.auth.session) {
 			this.auth.openModal();
 			return;
@@ -115,6 +125,7 @@ export class GameStore extends GameState {
 	}
 
 	async refreshLeaderboard(): Promise<void> {
+		if (this.demoOnly) return;
 		const leaderboard = await requestLeaderboard().catch(() => null);
 		if (leaderboard) this.leaderboard = leaderboard;
 	}
