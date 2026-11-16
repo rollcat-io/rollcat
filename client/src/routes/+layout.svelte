@@ -16,7 +16,7 @@
 </script>
 
 <svelte:head>
-	<title>ROLLCAT — 5 second SOL prediction</title>
+	<title>Rollcat | SOL prediction</title>
 	<meta
 		name="description"
 		content="Roll with the cat. Call SOL up or down in the next 5 seconds. Double your SOL if you are right. Demo mode included. No smart contract."
