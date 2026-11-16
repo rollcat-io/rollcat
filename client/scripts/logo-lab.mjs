@@ -4,7 +4,7 @@
  * backgrounds, a face-only crop, "confused" stars and a propeller cap.
  *
  * Run with: npm run logo:lab
- * Source art: ../upupgo-gallery/token-icon/spinning-cat-clean.png
+ * Source art: ../upupgo-gallery/token-icon/spinning-cat-clean-high-res.png
  */
 import { existsSync } from 'node:fs';
 import { mkdir, readdir, unlink } from 'node:fs/promises';
@@ -15,18 +15,20 @@ import sharp from 'sharp';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const assetDir = process.env.ASSET_DIR ?? path.resolve(root, '../../upupgo-gallery');
-const source = path.join(assetDir, 'token-icon', 'spinning-cat-clean.png');
+const source = path.join(assetDir, 'token-icon', 'spinning-cat-clean-high-res.png');
 const outDir = path.join(root, 'static', 'logo-lab');
 
-const SIZE = 512;
+// Render at 1024. Overlay art is authored on a 512 design grid and scaled up
+// via the SVG viewBox, so every mark gets a native high-resolution raster.
+const SIZE = 1024;
+const DESIGN = 512;
 
 /**
- * The cutout is 508px; the head is centred on x317 and starts around y48. The
- * crop is sized so the shoulder cuts land just outside the canvas, leaving the
- * chest to bleed off the bottom edge instead of showing a hard rectangle.
+ * Cut from the 894px source. Chosen so the eyes and head land where they did
+ * in the 512 explorations.
  */
-const faceCrop = { left: 164, top: 16, width: 306, height: 270 };
-const catHeight = 452;
+const faceCrop = { left: 350, top: 116, width: 428, height: 378 };
+const catHeight = 904;
 
 const palettes = {
 	green: { top: '#a6ffb8', bottom: '#00bf52', glow: '#f2fff5', cap: '#e33b3b', capInk: '#241504' },
@@ -36,7 +38,7 @@ const palettes = {
 };
 
 const background = ({ top, bottom, glow }) => `
-<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${SIZE}">
+<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${SIZE}" viewBox="0 0 ${DESIGN} ${DESIGN}">
 	<defs>
 		<linearGradient id="bg" x1=".08" y1="0" x2=".55" y2="1">
 			<stop offset="0" stop-color="${top}"/>
@@ -53,9 +55,9 @@ const background = ({ top, bottom, glow }) => `
 			<stop offset="1" stop-color="#000" stop-opacity=".18"/>
 		</radialGradient>
 	</defs>
-	<rect width="${SIZE}" height="${SIZE}" fill="url(#bg)"/>
+	<rect width="${DESIGN}" height="${DESIGN}" fill="url(#bg)"/>
 	<circle cx="256" cy="322" r="248" fill="url(#halo)"/>
-	<rect width="${SIZE}" height="${SIZE}" fill="url(#vignette)"/>
+	<rect width="${DESIGN}" height="${DESIGN}" fill="url(#vignette)"/>
 </svg>`;
 
 const starPath = (cx, cy, r, rot = 0) => {
@@ -76,7 +78,7 @@ const starMark = (cx, cy, r, rot) => `
 
 /** Three tilted stars with a few orbiting specks — "the cat is rolling". */
 const starsOverlay = () => `
-<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${SIZE}">
+<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${SIZE}" viewBox="0 0 ${DESIGN} ${DESIGN}">
 	<g>
 		${starMark(352, 68, 45, -0.18)}
 		${starMark(447, 131, 28, 0.32)}
@@ -125,7 +127,7 @@ const orbitOverlay = (half) => {
 		})
 		.join('');
 	return `
-<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${SIZE}">
+<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${SIZE}" viewBox="0 0 ${DESIGN} ${DESIGN}">
 	<defs>
 		<clipPath id="orbit-front">
 			<rect x="-320" y="0" width="640" height="320" transform="translate(${orbit.cx} ${orbit.cy}) rotate(${orbit.tilt})"/>
@@ -145,7 +147,7 @@ const orbitBuffers = async () => ({
 
 /** Flat propeller beanie, tilted onto the crown of the head. */
 const capOverlay = ({ cap, capInk }) => `
-<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${SIZE}">
+<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${SIZE}" viewBox="0 0 ${DESIGN} ${DESIGN}">
 	<g transform="translate(256 150) rotate(-7)">
 		<g stroke="${capInk}" stroke-width="7" stroke-linejoin="round" stroke-linecap="round">
 			<path d="M-88 -16 C-88 -108 88 -108 88 -16 Z" fill="${cap}"/>
@@ -188,7 +190,7 @@ async function catLayer() {
 		.resize(SIZE, catHeight, { fit: 'fill', kernel: 'lanczos3' })
 		.modulate({ saturation: 1.18, brightness: 1.05 })
 		.linear(1.05, -5)
-		.sharpen({ sigma: 1.1 })
+		.sharpen({ sigma: 1.4 })
 		.png()
 		.toBuffer();
 	return { cat, left: 0, top: SIZE - catHeight };
@@ -197,14 +199,14 @@ async function catLayer() {
 async function catBodyLayer() {
 	const cat = await sharp(source)
 		.trim({ threshold: 8 })
-		.resize({ height: 470, kernel: 'lanczos3' })
+		.resize({ height: 940, kernel: 'lanczos3' })
 		.modulate({ saturation: 1.18, brightness: 1.05 })
 		.linear(1.05, -5)
-		.sharpen({ sigma: 1.1 })
+		.sharpen({ sigma: 1.4 })
 		.png()
 		.toBuffer();
 	const { width, height } = await sharp(cat).metadata();
-	return { cat, left: Math.round((SIZE - width) / 2), top: SIZE - height - 24 };
+	return { cat, left: Math.round((SIZE - width) / 2), top: SIZE - height - 48 };
 }
 
 async function buildIcon({ palette, variant }) {
@@ -217,14 +219,14 @@ async function buildIcon({ palette, variant }) {
 	if (dizzy) layers.push({ input: dizzy.back, left: 0, top: 0 });
 
 	const shadow = await silhouette(cat, {
-		blur: 16,
+		blur: 32,
 		color: [0, 0, 0],
 		opacity: 0.32,
-		dx: left + 4,
-		dy: top + 20
+		dx: left + 8,
+		dy: top + 40
 	});
 	const keyline = await silhouette(cat, {
-		grow: 6,
+		grow: 12,
 		color: [255, 255, 255],
 		opacity: 0.95,
 		dx: left,
@@ -243,7 +245,10 @@ async function buildIcon({ palette, variant }) {
 		.toBuffer();
 
 	const name = `${palette}-${variant}`;
-	await sharp(composed).toFile(path.join(outDir, `${name}.png`));
+	// Palette PNG keeps the 1024 marks near 340 KB each with no visible loss.
+	await sharp(composed)
+		.png({ palette: true, quality: 92, colours: 256, compressionLevel: 9 })
+		.toFile(path.join(outDir, `${name}.png`));
 	for (const small of [64, 32, 16]) {
 		await sharp(composed)
 			.resize(small, small, { kernel: 'lanczos3' })
