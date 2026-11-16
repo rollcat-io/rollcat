@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { formatPrice } from '#lib/game/economics';
 	import { useGameContext } from '#lib/game/context';
+	import solanaIcon from '../assets/solana-icon.svg';
 
 	const { game, market } = useGameContext();
 
@@ -17,7 +18,6 @@
 	const state = $derived(
 		delta === null || Math.abs(delta) < 0.0001 ? 'flat' : delta > 0 ? 'up' : 'down'
 	);
-	const source = $derived(market.source);
 
 	const priceTone = $derived(
 		state === 'up'
@@ -26,28 +26,22 @@
 				? 'text-[#ffd2e6] [text-shadow:0_0_28px_rgba(255,46,136,0.28)]'
 				: 'text-[#f4f7ff] [text-shadow:0_0_26px_rgba(34,232,255,0.18)]'
 	);
-	const dotTone = $derived(
-		source === 'ws' || source === 'poll'
-			? 'bg-neon shadow-[0_0_8px_var(--color-neon)] motion-safe:animate-pulse-dot'
-			: source === 'offline'
-				? 'bg-warn shadow-[0_0_8px_var(--color-warn)]'
-				: 'bg-muted'
-	);
 	const deltaTone = $derived(
 		state === 'up' ? 'text-neon' : state === 'down' ? 'text-hot' : 'text-muted-strong'
 	);
 </script>
 
 <div
-	class="pointer-events-none absolute top-[calc(70px+env(safe-area-inset-top,0px))] left-1/2 z-20 flex -translate-x-1/2 flex-col items-center gap-0.5 text-center max-sm:top-[calc(58px+env(safe-area-inset-top,0px))]"
+	class="pointer-events-none absolute top-[calc(70px+env(safe-area-inset-top,0px))] left-1/2 z-20 flex -translate-x-1/2 flex-col items-center gap-1 text-center max-sm:top-[calc(58px+env(safe-area-inset-top,0px))]"
 >
-	<div
-		class="flex items-center gap-2 font-display text-sm font-semibold tracking-[0.28em] text-muted-strong [text-shadow:0_0_10px_rgba(174,179,208,0.35)] max-sm:text-[13px] max-sm:tracking-[0.24em]"
-	>
-		<span class="size-1.5 rounded-full {dotTone}"></span>
-		SOL / USD
-	</div>
-	<div class="flex items-baseline gap-2">
+	<div class="flex items-center gap-2.5">
+		<span class="sr-only">SOL</span>
+		<span
+			class="grid size-12 shrink-0 place-items-center overflow-hidden rounded-full border border-white/10 bg-[#07050f] max-sm:size-10"
+			aria-hidden="true"
+		>
+			<img src={solanaIcon} alt="" class="size-10 max-sm:size-8" draggable="false" />
+		</span>
 		<span
 			class="font-display text-[clamp(26px,4.4vw,44px)] leading-none font-bold tracking-[0.01em] tabular-nums transition-[color,text-shadow] duration-250 {priceTone}"
 		>
