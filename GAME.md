@@ -51,7 +51,7 @@ Display top winners and losers on top left size in small font overlaid on the ch
 - Minimal UI
   - SOL chart in the centre. Highly zoomed in because we track 5 second intervals.
   - A circular cat dial at the bottom centre, overlaid on the chart. Drag it up to call UP, down to call DOWN (mouse, touch, or arrow keys).
-  - RC balance displayed at top bar
+  - RC balance shown in an oval thought balloon at the cat dial's upper right
 
 - Continuous game loop. Win or loss will display a game style announcement but it will not interrupt the flow by showing a blocking popup.
 

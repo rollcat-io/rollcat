@@ -2,7 +2,6 @@
 	import { shortWallet } from '#lib/game/economics';
 	import { useGameContext } from '#lib/game/context';
 	import AccountMenu from './topbar/AccountMenu.svelte';
-	import BalancePill from './topbar/BalancePill.svelte';
 	import SoundToggle from './topbar/SoundToggle.svelte';
 
 	const { auth, game } = useGameContext();
@@ -10,11 +9,9 @@
 	let menuOpen = $state(false);
 	let wrap = $state<HTMLDivElement | null>(null);
 
-	const balance = $derived(game.balanceUnits);
 	const mode = $derived(game.mode);
 	const demoOnly = $derived(game.demoOnly);
 	const session = $derived(auth.session);
-	const showBalance = $derived(Boolean(mode));
 	const showAccount = $derived(!demoOnly && (Boolean(session) || mode === 'demo'));
 
 	function toggleMenu(): void {
@@ -37,24 +34,6 @@
 	class="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-center justify-end gap-3 bg-[linear-gradient(180deg,rgba(5,3,12,0.94)_0%,rgba(5,3,12,0.6)_55%,transparent_100%)] px-4.5 pt-[calc(14px+env(safe-area-inset-top,0px))] pb-7.5 max-sm:gap-2 max-sm:px-3 max-sm:pt-[calc(10px+env(safe-area-inset-top,0px))] max-sm:pb-6.5"
 >
 	<div class="pointer-events-auto flex items-center gap-2">
-		{#if showBalance && mode}
-			{#if mode === 'demo'}
-				<span
-					class="text-[9.5px] font-semibold tracking-[0.22em] text-ice/75 max-sm:text-[9px]"
-					aria-hidden="true">DEMO</span
-				>
-			{/if}
-			<BalancePill
-				{mode}
-				{balance}
-				decimals={game.config?.tokenDecimals ?? 6}
-				onclick={() => {
-					menuOpen = false;
-					if (mode === 'live') game.openDeposit();
-				}}
-			/>
-		{/if}
-
 		<SoundToggle />
 
 		{#if demoOnly}

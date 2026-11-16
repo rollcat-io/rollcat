@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Direction } from '#lib/game/types';
 	import { useGameContext } from '#lib/game/context';
+	import BalanceBubble from './cat/BalanceBubble.svelte';
 	import CatDial from './cat/CatDial.svelte';
 
 	const { game, market } = useGameContext();
@@ -8,6 +9,8 @@
 	const active = $derived(game.active);
 	const config = $derived(game.config);
 	const mode = $derived(game.mode);
+	const balance = $derived(game.balanceUnits);
+	const decimals = $derived(config?.tokenDecimals ?? 6);
 	const tied = $derived(Boolean(active) && game.isTied);
 	const losing = $derived(Boolean(active) && !tied && !game.isWinning);
 	const livePaused = $derived(mode === 'live' && !config?.playEnabled);
@@ -71,19 +74,30 @@
 		</div>
 	{/if}
 
-	<CatDial
-		{active}
-		{spinning}
-		{tied}
-		{losing}
-		{blocked}
-		{arcColor}
-		{ringRadius}
-		{ringLength}
-		{ringOffset}
-		onPlace={place}
-		onDragChange={(value) => (dragging = value)}
-	/>
+	<div class="relative">
+		<CatDial
+			{active}
+			{spinning}
+			{tied}
+			{losing}
+			{blocked}
+			{arcColor}
+			{ringRadius}
+			{ringLength}
+			{ringOffset}
+			onPlace={place}
+			onDragChange={(value) => (dragging = value)}
+		/>
+		<!-- Shallow ~30° up-right of the cat, a little clear of the dial. -->
+		<div class="pointer-events-none absolute bottom-[calc(50%+25%)] left-[calc(50%+42%)] z-10">
+			<BalanceBubble
+				{balance}
+				{decimals}
+				symbol={config?.tokenSymbol ?? 'RC'}
+				live={mode === 'live'}
+			/>
+		</div>
+	</div>
 
 	<div
 		class="absolute top-full left-1/2 mt-1 flex -translate-x-1/2 flex-col items-center gap-1 whitespace-nowrap transition-opacity duration-150 {dragging
