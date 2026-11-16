@@ -18,9 +18,6 @@
 		delta === null || Math.abs(delta) < 0.0001 ? 'flat' : delta > 0 ? 'up' : 'down'
 	);
 	const source = $derived(market.source);
-	const sourceLabel = $derived(
-		source === 'ws' ? 'LIVE' : source === 'poll' ? 'FEED' : source === 'offline' ? 'STALE' : 'SYNC'
-	);
 
 	const priceTone = $derived(
 		state === 'up'
@@ -63,6 +60,5 @@
 				{state === 'up' ? '+' : ''}{delta.toFixed(3)}%
 			</span>
 		{/if}
-		<span class="text-[10px] tracking-[0.24em] opacity-65">{sourceLabel}</span>
 	</div>
 </div>

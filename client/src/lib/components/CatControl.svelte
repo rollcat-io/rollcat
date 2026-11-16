@@ -1,6 +1,5 @@
 <script lang="ts">
 	import type { Direction } from '#lib/game/types';
-	import { formatTokenAmount } from '#lib/game/economics';
 	import { useGameContext } from '#lib/game/context';
 	import CatDial from './cat/CatDial.svelte';
 
@@ -30,7 +29,7 @@
 				? 'LIVE PAUSED'
 				: waitingForPrice
 					? 'SYNCING FEED'
-					: 'DRAG UP OR DOWN'
+					: null
 	);
 
 	const arcColor = $derived(
@@ -57,7 +56,7 @@
 </script>
 
 <div
-	class="stage pointer-events-auto flex flex-col items-center gap-4 motion-safe:animate-cat-in [@media(max-height:720px)]:gap-2"
+	class="stage pointer-events-auto relative flex flex-col items-center gap-4 motion-safe:animate-cat-in [@media(max-height:720px)]:gap-2"
 	aria-label={spinning ? `${active?.direction} round in progress` : 'Place a bet'}
 >
 	{#if spinning}
@@ -87,19 +86,19 @@
 	/>
 
 	<div
-		class="flex min-h-8.5 flex-col items-center gap-1 transition-opacity duration-150 {dragging
+		class="absolute top-full left-1/2 mt-1 flex -translate-x-1/2 flex-col items-center gap-1 whitespace-nowrap transition-opacity duration-150 {dragging
 			? 'opacity-0'
 			: 'opacity-100'}"
 	>
 		{#if spinning}
 			<div
-				class="timer font-display text-[12px] font-semibold tracking-[0.18em] tabular-nums {timerTone}"
+				class="timer font-display text-[12px] leading-none font-semibold tracking-[0.18em] tabular-nums {timerTone}"
 			>
 				{tied ? 'FLATLINED' : `${secondsLeft}s`}
 			</div>
 			{#if delta !== null}
 				<div
-					class="text-[9px] tracking-[0.2em] tabular-nums {tied
+					class="text-[9px] leading-none tracking-[0.2em] tabular-nums {tied
 						? 'text-flat/70'
 						: losing
 							? 'text-hot/70'
@@ -108,16 +107,13 @@
 					{delta > 0 ? '+' : ''}{delta.toFixed(3)}%
 				</div>
 			{/if}
-		{:else}
+		{:else if statusLabel}
 			<div
 				class="font-display text-[10px] font-semibold tracking-[0.22em] {blocked
 					? 'text-warn/90'
 					: 'text-[#dfe3f7]/80'}"
 			>
 				{statusLabel}
-			</div>
-			<div class="text-[8.5px] tracking-[0.2em] text-muted-strong/70">
-				{formatTokenAmount(config?.stakeAmount ?? 0, config?.tokenDecimals ?? 6, 2)} RC PER ROUND
 			</div>
 		{/if}
 	</div>

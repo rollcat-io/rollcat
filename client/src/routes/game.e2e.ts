@@ -65,9 +65,9 @@ test('demo mode runs a complete non-blocking round', async ({ page }) => {
 	test.setTimeout(40_000);
 	await page.goto('/');
 
-	await expect(page.getByText('ROLLCAT', { exact: false }).first()).toBeVisible();
+	await expect(page).toHaveTitle(/ROLLCAT/);
 	await expect(page.getByRole('button', { name: /DEMO/ })).toBeVisible();
-	await expect(page.getByRole('button', { name: /LOG IN/ })).toBeVisible();
+	await expect(page.getByRole('button', { name: /CONNECT/ })).toBeVisible();
 
 	await page.getByRole('button', { name: /DEMO/ }).click();
 	const pad = page.locator('.cat-pad');

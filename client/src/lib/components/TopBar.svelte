@@ -1,8 +1,6 @@
 <script lang="ts">
-	import { resolve } from '$app/paths';
 	import { shortWallet } from '#lib/game/economics';
 	import { useGameContext } from '#lib/game/context';
-	import Logo from './Logo.svelte';
 	import AccountMenu from './topbar/AccountMenu.svelte';
 	import BalancePill from './topbar/BalancePill.svelte';
 	import SoundToggle from './topbar/SoundToggle.svelte';
@@ -36,23 +34,20 @@
 <svelte:window onpointerdown={closeOnOutside} onkeydown={closeOnEscape} />
 
 <header
-	class="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-center justify-between gap-3 bg-[linear-gradient(180deg,rgba(5,3,12,0.94)_0%,rgba(5,3,12,0.6)_55%,transparent_100%)] px-4.5 pt-[calc(14px+env(safe-area-inset-top,0px))] pb-7.5 max-sm:gap-2 max-sm:px-3 max-sm:pt-[calc(10px+env(safe-area-inset-top,0px))] max-sm:pb-6.5"
+	class="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-center justify-end gap-3 bg-[linear-gradient(180deg,rgba(5,3,12,0.94)_0%,rgba(5,3,12,0.6)_55%,transparent_100%)] px-4.5 pt-[calc(14px+env(safe-area-inset-top,0px))] pb-7.5 max-sm:gap-2 max-sm:px-3 max-sm:pt-[calc(10px+env(safe-area-inset-top,0px))] max-sm:pb-6.5"
 >
-	<a
-		class="pointer-events-auto text-inherit no-underline outline-offset-[6px]"
-		href={resolve('/')}
-		aria-label="ROLLCAT home"
-	>
-		<Logo />
-	</a>
-
 	<div class="pointer-events-auto flex items-center gap-2">
 		{#if showBalance && mode}
+			{#if mode === 'demo'}
+				<span
+					class="text-[9.5px] font-semibold tracking-[0.22em] text-ice/75 max-sm:text-[9px]"
+					aria-hidden="true">DEMO</span
+				>
+			{/if}
 			<BalancePill
 				{mode}
 				{balance}
 				decimals={game.config?.tokenDecimals ?? 6}
-				symbol={game.config?.tokenSymbol ?? 'RC'}
 				onclick={() => {
 					menuOpen = false;
 					if (mode === 'live') game.openDeposit();
@@ -91,7 +86,7 @@
 							>{shortWallet(session.wallet)}</span
 						>
 					{:else}
-						<span>DEMO</span>
+						<span>LOG IN</span>
 					{/if}
 				</button>
 
