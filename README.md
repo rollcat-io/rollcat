@@ -1,4 +1,4 @@
-# ROLL INU
+# ROLLCAT
 
 Roll with the cat. Call SOL up or down. Five seconds later, it either doubled or it didn't.
 
@@ -43,7 +43,7 @@ Both sides are workspaces: npm workspaces for `client/` and a Cargo workspace fo
    stake is refunded.
 
 No client-provided prices, times, amounts, or outcomes are trusted. The wager is configured on the
-server. Wagers are paid in **$RINU** (Token-2022); rounds still resolve against the **SOL/USD**
+server. Wagers are paid in **$RC** (Token-2022); rounds still resolve against the **SOL/USD**
 price feed.
 
 ## Local development
@@ -59,12 +59,12 @@ brew services run postgresql
 # Set as service
 brew services start postgresql
 
-createdb roll_inu
+createdb rollcat
 cp server/.env.example server/.env      # edit DATABASE_URL
 cp client/.env.example client/.env      # GRAPHQL_URL
 
 # 2. API (runs migrations automatically on boot)
-cargo run -p roll-inu-server
+cargo run -p rollcat-server
 
 # 3. Client (separate terminal)
 npm install
@@ -85,19 +85,19 @@ configured buffer. Fund the treasury or lower `SOLVENCY_BUFFER_AMOUNT` for local
 
 ### Useful commands
 
-| Command                   | Purpose                                            |
-| ------------------------- | -------------------------------------------------- |
-| `npm run dev`             | SvelteKit dev server                               |
-| `npm run build`           | Build the client (Node adapter by default)         |
-| `npm run check`           | Svelte/TypeScript diagnostics                      |
-| `npm run lint`            | Prettier + ESLint                                  |
-| `npm run test`            | Vitest + Playwright (needs the API and Postgres)   |
-| `npm run server:dev`      | Run the Rust API                                   |
-| `npm run server:test`     | Rust unit tests                                    |
-| `npm run server:clippy`   | Clippy with warnings denied                        |
-| `npm run server:fmt`      | Format Rust code                                   |
-| `npm run assets`          | Rebuild static art, icons, and audio               |
-| `npm run wallet:new`      | Generate a base58 treasury/admin keypair           |
+| Command                 | Purpose                                          |
+| ----------------------- | ------------------------------------------------ |
+| `npm run dev`           | SvelteKit dev server                             |
+| `npm run build`         | Build the client (Node adapter by default)       |
+| `npm run check`         | Svelte/TypeScript diagnostics                    |
+| `npm run lint`          | Prettier + ESLint                                |
+| `npm run test`          | Vitest + Playwright (needs the API and Postgres) |
+| `npm run server:dev`    | Run the Rust API                                 |
+| `npm run server:test`   | Rust unit tests                                  |
+| `npm run server:clippy` | Clippy with warnings denied                      |
+| `npm run server:fmt`    | Format Rust code                                 |
+| `npm run assets`        | Rebuild static art, icons, and audio             |
+| `npm run wallet:new`    | Generate a base58 treasury/admin keypair         |
 
 ## GraphQL API
 
@@ -111,21 +111,21 @@ The API is deliberately usable without the bundled client.
 
 ```graphql
 mutation {
-  loginChallenge(wallet: "<base58 solana address>") {
-    nonce
-    message
-  }
+	loginChallenge(wallet: "<base58 solana address>") {
+		nonce
+		message
+	}
 }
 
 mutation {
-  login(wallet: "<address>", nonce: "<nonce>", signature: "<base64 ed25519 signature>") {
-    token
-    user {
-      wallet
-      balance
-    }
-    isAdmin
-  }
+	login(wallet: "<address>", nonce: "<nonce>", signature: "<base64 ed25519 signature>") {
+		token
+		user {
+			wallet
+			balance
+		}
+		isAdmin
+	}
 }
 ```
 
@@ -139,7 +139,7 @@ curl -s http://localhost:8080/graphql \
   -d '{"query":"{ me { user { balance gamesPlayed } } }"}'
 ```
 
-Amounts are decimal strings in token base units (`"1000000"` is 1 RINU at 6 decimals). The API and
+Amounts are decimal strings in token base units (`"1000000"` is 1 RC at 6 decimals). The API and
 Postgres keep full precision; browser code converts them to JS numbers for gameplay arithmetic.
 GraphQL errors carry a machine-readable `extensions.code` (`UNAUTHENTICATED`, `CONFLICT`, `FORBIDDEN`,
 `SERVICE_UNAVAILABLE`, …). A play conflict also carries `extensions.gameId`; a disabled game carries
@@ -157,28 +157,28 @@ Mutations: `loginChallenge`, `login`, `play`, `verifyDeposit`, `withdraw`, `setG
 Secrets belong in `server/.env` locally and in the process environment in production. Non-secret
 defaults live in code.
 
-| Name                     | Default          | Notes                                                            |
-| ------------------------ | ---------------- | ---------------------------------------------------------------- |
-| `DATABASE_URL`           | —                | **Required** Postgres connection string                          |
-| `BIND_ADDR`              | `0.0.0.0:8080`   | Listen address                                                   |
-| `AUTH_SECRET`            | dev fallback     | HMAC secret for bearer tokens. **Set in production**             |
-| `AUTH_DOMAIN`            | `localhost`      | Domain shown in the signed login message                         |
-| `SESSION_TTL_SECONDS`    | 30 days          | Bearer token lifetime                                            |
-| `SOLANA_NETWORK`         | `mainnet`        | `mainnet`, `testnet`, or `localnet`                              |
-| `RPC_URL`                | network default  | Server-side Solana RPC. Can contain an API key                   |
-| `PUBLIC_RPC_URL`         | network default  | Exposed to the browser for wallet-sent deposits                  |
-| `GAME_DURATION_SECONDS`  | `5`              | Clamped 1–120                                                    |
-| `RINU_MINT`              | —                | Token-2022 mint address. Required for live deposits/withdrawals  |
-| `RINU_DECIMALS`          | `6`              | Decimals of the RINU mint                                        |
-| `TOKEN_SYMBOL`           | `RINU`           | Display symbol                                                   |
-| `STAKE_AMOUNT`           | 1 whole token    | Fixed stake per round, in RINU base units                        |
-| `TREASURY_ADDRESS`       | —                | Deposit address; derived from the key if omitted                 |
-| `TREASURY_PRIVATE_KEY`   | —                | Base58 secret key or JSON byte array. Required for withdrawals   |
-| `ADMIN_WALLET`           | —                | Wallet address allowed into the admin API                        |
-| `SOLVENCY_BUFFER_AMOUNT` | `0`              | Extra house buffer above liabilities, in RINU base units         |
-| `CORS_ORIGINS`           | any              | Comma-separated allowlist; empty allows any origin               |
-| `MAX_DEPOSIT_AGE_SECONDS`| `604800`         | Deposits older than this are rejected                            |
-| `REQUEST_TIMEOUT_MS`     | `8000`           | Timeout for external RPC/price calls                             |
+| Name                      | Default         | Notes                                                           |
+| ------------------------- | --------------- | --------------------------------------------------------------- |
+| `DATABASE_URL`            | —               | **Required** Postgres connection string                         |
+| `BIND_ADDR`               | `0.0.0.0:8080`  | Listen address                                                  |
+| `AUTH_SECRET`             | dev fallback    | HMAC secret for bearer tokens. **Set in production**            |
+| `AUTH_DOMAIN`             | `localhost`     | Domain shown in the signed login message                        |
+| `SESSION_TTL_SECONDS`     | 30 days         | Bearer token lifetime                                           |
+| `SOLANA_NETWORK`          | `mainnet`       | `mainnet`, `testnet`, or `localnet`                             |
+| `RPC_URL`                 | network default | Server-side Solana RPC. Can contain an API key                  |
+| `PUBLIC_RPC_URL`          | network default | Exposed to the browser for wallet-sent deposits                 |
+| `GAME_DURATION_SECONDS`   | `5`             | Clamped 1–120                                                   |
+| `ROLLCAT_MINT`            | —               | Token-2022 mint address. Required for live deposits/withdrawals |
+| `ROLLCAT_DECIMALS`        | `6`             | Decimals of the RC mint                                         |
+| `TOKEN_SYMBOL`            | `RC`            | Display symbol                                                  |
+| `STAKE_AMOUNT`            | 1 whole token   | Fixed stake per round, in RC base units                         |
+| `TREASURY_ADDRESS`        | —               | Deposit address; derived from the key if omitted                |
+| `TREASURY_PRIVATE_KEY`    | —               | Base58 secret key or JSON byte array. Required for withdrawals  |
+| `ADMIN_WALLET`            | —               | Wallet address allowed into the admin API                       |
+| `SOLVENCY_BUFFER_AMOUNT`  | `0`             | Extra house buffer above liabilities, in RC base units          |
+| `CORS_ORIGINS`            | any             | Comma-separated allowlist; empty allows any origin              |
+| `MAX_DEPOSIT_AGE_SECONDS` | `604800`        | Deposits older than this are rejected                           |
+| `REQUEST_TIMEOUT_MS`      | `8000`          | Timeout for external RPC/price calls                            |
 
 ## Client environment
 
@@ -194,10 +194,10 @@ never reach client JavaScript.
 
 ### Deposits
 
-The deposit modal shows the treasury address, a Solana Pay QR code carrying the RINU mint, an amount,
+The deposit modal shows the treasury address, a Solana Pay QR code carrying the RC mint, an amount,
 and two paths:
 
-- **Send with wallet** builds a Token-2022 `transferChecked` instruction from the wallet's RINU token
+- **Send with wallet** builds a Token-2022 `transferChecked` instruction from the wallet's RC token
   account to the treasury, creating the treasury's associated token account if needed. It signs
   through the connected Wallet Standard wallet and submits the signature to `verifyDeposit`.
 - **Paste signature** verifies any already-broadcast transaction, which is the fallback for deposits
@@ -205,7 +205,7 @@ and two paths:
 
 The API fetches the parsed transaction, verifies it succeeded, verifies the session wallet signed it,
 and resolves the source/destination token accounts to confirm they are owned by the session wallet
-and the treasury for the configured `RINU_MINT`. The credited amount comes from the observed treasury
+and the treasury for the configured `ROLLCAT_MINT`. The credited amount comes from the observed treasury
 token-account delta when the RPC exposes it, so Token-2022 transfer fees are handled. The
 `deposits.signature` primary key makes crediting idempotent. Deposits from another wallet are not
 credited—by design.
@@ -213,7 +213,7 @@ credited—by design.
 ### Withdrawals
 
 `withdraw(amount, destination)` debits the internal balance, broadcasts a Token-2022 transfer from
-the treasury's RINU token account, and records the signature. The destination's associated token
+the treasury's RC token account, and records the signature. The destination's associated token
 account is created if needed; the treasury wallet pays that rent and the network fee. A broadcast
 failure is refunded. A confirmation timeout is **not** refunded, because the transaction may still
 land; the admin can reconcile it.
@@ -221,7 +221,7 @@ land; the admin can reconcile it.
 ## Admin
 
 `/admin` is gated by a signed message from `ADMIN_WALLET`. It shows live/disabled status, pause and
-resume, treasury RINU balance, player liabilities, pending payout exposure, buffer, surplus, signing
+resume, treasury RC balance, player liabilities, pending payout exposure, buffer, surplus, signing
 key presence, players, rounds, wagers, payouts, house net, deposits, and withdrawals.
 
 The corresponding API operations are the `adminOverview` query and the `setGameEnabled` mutation.
@@ -245,8 +245,8 @@ about one second.
 ### Rust API on EC2
 
 ```sh
-cargo build --release -p roll-inu-server
-DATABASE_URL=postgres://... AUTH_SECRET=... ./target/release/roll-inu-server
+cargo build --release -p rollcat-server
+DATABASE_URL=postgres://... AUTH_SECRET=... ./target/release/rollcat-server
 ```
 
 Migrations run at startup from `server/migrations/`. Run the binary under systemd or in a container,
@@ -257,7 +257,7 @@ enabling live play. `GET /healthz` is the liveness probe.
 
 ```sh
 npm ci
-npm run build -w @roll-inu/client
+npm run build -w @rollcat/client
 GRAPHQL_URL=https://api.example.com/graphql node client/build
 ```
 
@@ -267,7 +267,7 @@ behind a proxy.
 ### Client on Cloudflare
 
 ```sh
-SVELTEKIT_ADAPTER=cloudflare npm run build -w @roll-inu/client
+SVELTEKIT_ADAPTER=cloudflare npm run build -w @rollcat/client
 ```
 
 Deploy the generated `.svelte-kit/cloudflare` output with Wrangler and set `GRAPHQL_URL` as a

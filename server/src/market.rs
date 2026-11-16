@@ -49,7 +49,7 @@ impl PriceFeed {
     pub fn new(timeout: Duration) -> Result<Arc<Self>> {
         let http = Client::builder()
             .timeout(timeout)
-            .user_agent("roll-inu-server/0.1")
+            .user_agent("rollcat-server/0.1")
             .build()
             .context("failed to build the price feed HTTP client")?;
         Ok(Arc::new(Self {

@@ -38,7 +38,7 @@
 		if (typeof data.balanceUnits === 'number') auth.updateBalance(data.balanceUnits);
 		success = data.alreadyCredited
 			? 'ALREADY CREDITED'
-			: `CREDITED ${formatTokenAmount(data.amount ?? 0, decimals)} RINU`;
+			: `CREDITED ${formatTokenAmount(data.amount ?? 0, decimals)} RC`;
 		pastedSignature = '';
 	}
 
@@ -97,7 +97,7 @@
 	}
 </script>
 
-<Modal title="DEPOSIT RINU" onclose={() => (game.depositOpen = false)} wide>
+<Modal title="DEPOSIT RC" onclose={() => (game.depositOpen = false)} wide>
 	{#if !address || !mint}
 		<div class="p-5 text-center text-[11px] text-muted">
 			Deposits are not configured on this deployment.

@@ -11,7 +11,7 @@ export interface GameContext {
 	sound: SoundStore;
 }
 
-const KEY = Symbol('roll-inu-game');
+const KEY = Symbol('rollcat-game');
 
 export function setGameContext(context: GameContext): void {
 	setContext(KEY, context);

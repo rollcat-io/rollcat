@@ -83,7 +83,7 @@
 				{:else if result?.status === 'void'}
 					REFUNDED
 				{:else}
-					{formatSignedTokenAmount(net, decimals, 2)} RINU
+					{formatSignedTokenAmount(net, decimals, 2)} RC
 				{/if}
 			</div>
 		{/key}

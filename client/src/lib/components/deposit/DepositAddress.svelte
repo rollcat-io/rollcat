@@ -17,7 +17,7 @@
 </script>
 
 <div class="flex min-w-0 flex-col gap-2.25">
-	<div class="text-[8px] tracking-[0.22em] text-muted">TREASURY ADDRESS (RINU)</div>
+	<div class="text-[8px] tracking-[0.22em] text-muted">TREASURY ADDRESS (RC)</div>
 	<button
 		type="button"
 		class="flex w-full cursor-pointer items-center gap-2 rounded-lg border border-white/9 bg-white/2.5 px-2.5 py-2.25 text-left font-mono text-[10px] wrap-anywhere text-[#dfe4ff]"
@@ -30,7 +30,7 @@
 		>
 	</button>
 	<p class="m-0 text-[9px] leading-normal text-muted">
-		Scan the code or send RINU to this address from the wallet you logged in with.
+		Scan the code or send RC to this address from the wallet you logged in with.
 	</p>
 
 	{#if canSend}

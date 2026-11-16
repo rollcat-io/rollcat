@@ -40,7 +40,7 @@
 		class="grid aspect-square place-items-center overflow-hidden rounded-xl border border-ice/22 bg-panel p-2 max-[560px]:w-42.5"
 	>
 		{#if qrDataUrl}
-			<img class="size-full rounded-md" src={qrDataUrl} alt="RINU deposit QR code" />
+			<img class="size-full rounded-md" src={qrDataUrl} alt="RC deposit QR code" />
 		{:else}
 			<div
 				class="size-full rounded-md bg-[repeating-linear-gradient(45deg,rgba(34,232,255,0.06)_0_8px,transparent_8px_16px)]"
@@ -57,7 +57,7 @@
 			inputmode="decimal"
 			autocomplete="off"
 		/>
-		<span class="text-[8px] text-muted">RINU</span>
+		<span class="text-[8px] text-muted">RC</span>
 	</label>
 	{#if uri}
 		<!-- eslint-disable svelte/no-navigation-without-resolve -->

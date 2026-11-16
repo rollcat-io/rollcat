@@ -165,9 +165,9 @@ impl Mutation {
         let state = app_state(ctx)?;
         let user = require_user(state, auth_context(ctx)?).await?;
 
-        let minimum = Amount::one_token(state.config.rinu_decimals);
+        let minimum = Amount::one_token(state.config.rollcat_decimals);
         if amount < minimum {
-            return gql_err(AppError::bad_request("Minimum withdrawal is 1 RINU"));
+            return gql_err(AppError::bad_request("Minimum withdrawal is 1 RC"));
         }
         if amount > user.balance {
             return gql_err(AppError::bad_request(

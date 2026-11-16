@@ -117,7 +117,7 @@
 				{statusLabel}
 			</div>
 			<div class="text-[8.5px] tracking-[0.2em] text-muted-strong/70">
-				{formatTokenAmount(config?.stakeAmount ?? 0, config?.tokenDecimals ?? 6, 2)} RINU PER ROUND
+				{formatTokenAmount(config?.stakeAmount ?? 0, config?.tokenDecimals ?? 6, 2)} RC PER ROUND
 			</div>
 		{/if}
 	</div>

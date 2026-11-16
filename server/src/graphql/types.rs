@@ -382,11 +382,11 @@ fn config_warnings(config: &Config) -> Vec<String> {
     if config.treasury_private_key.is_none() {
         warnings.push("No treasury signing key, withdrawals are disabled.".to_string());
     }
-    if config.rinu_mint.is_none() {
-        warnings.push("RINU_MINT is not set, so live deposits are disabled.".to_string());
+    if config.rollcat_mint.is_none() {
+        warnings.push("ROLLCAT_MINT is not set, so live deposits are disabled.".to_string());
     }
-    if !config.rinu_decimals_configured {
-        warnings.push("RINU_DECIMALS is not set; falling back to 6 decimals.".to_string());
+    if !config.rollcat_decimals_configured {
+        warnings.push("ROLLCAT_DECIMALS is not set; falling back to 6 decimals.".to_string());
     }
     warnings
 }

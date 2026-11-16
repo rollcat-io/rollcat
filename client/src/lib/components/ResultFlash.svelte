@@ -90,9 +90,9 @@
 					class="mt-1.5 font-display text-[clamp(14px,2vw,19px)] font-bold tracking-[0.14em] tabular-nums {amountTone}"
 				>
 					{#if result.status === 'void'}
-						REFUNDED {formatTokenAmount(result.debitUnits, decimals)} RINU
+						REFUNDED {formatTokenAmount(result.debitUnits, decimals)} RC
 					{:else}
-						{net > 0 ? '+' : net < 0 ? '−' : ''}{formatTokenAmount(Math.abs(net), decimals)} RINU
+						{net > 0 ? '+' : net < 0 ? '−' : ''}{formatTokenAmount(Math.abs(net), decimals)} RC
 					{/if}
 				</div>
 			</div>

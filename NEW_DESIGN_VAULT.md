@@ -13,18 +13,18 @@
 
 ## Example
 
-- Alice deposits 100 RINU. Her balance is the counterparty to Bob's bets.
-- To bet on the platform Bob first deposits 10 RINU. Total pool assets are 110 RINU.
+- Alice deposits 100 RC. Her balance is the counterparty to Bob's bets.
+- To bet on the platform Bob first deposits 10 RC. Total pool assets are 110 RC.
 
 ### Win case
 
 - Bob bets 10 and wins.
-- Alice's share is 90 RINU. Bob's share is 20. Total pool assets remain unchanged.
+- Alice's share is 90 RC. Bob's share is 20. Total pool assets remain unchanged.
 
 ### Lose case
 
 - Bob bets 10 and loses.
-- Alice's share is 110 RINU. Bob's share is 0. Total pool assets remain unchanged.
+- Alice's share is 110 RC. Bob's share is 0. Total pool assets remain unchanged.
 
 ## Considerations
 
@@ -37,12 +37,11 @@
 - Offsets and rounding must be implemented for safety, following best practices from DeFi.
 - When calculating share price, use the SQL value and not the on-chain token balance to prevent donation attacks.
 
-
 ## Maths
 
 - The vault has 2 variables
   - A: total assets in vault
-  - S: total shares issued 
+  - S: total shares issued
 
 - Price of share = A / S
 
@@ -55,7 +54,6 @@
   - Let offset be 4. So for d = 1, shares issued = 10_000
 
 - Deposits and withdrawals do not affect price. Proof-
-
 
 ```
 p' = (A + Δ) / (S + S * Δ/A) = A / S
@@ -145,7 +143,6 @@ This is wrong- we can't have 1 game at a time
 
 - Game N + 1 should be able to start when game N is already running. But this means processing deposits and withdrawals while a game runs. This also means that vault variables V and S change while a game runs.
 
-
 #### Alt design for timing attacks
 
 - Deposits and withdrawals should not affect A and S for active games.
@@ -181,7 +178,6 @@ deposit price  = (A + W) / S    // assume every open bet loses
 - This is breaking the game's payout equation- money double on winning. If he has a 50% share in LP pool, he effectively makes just 0.5 against a wager of 1 token.
 - Solution- ignore the player's own LP for his games. This does not change the share price. His LP is deemed to be moved into an escrow, or alternatively we calculate payout against others' shares and assets only.
 
-
 ### Handling on chain transactions
 
 - We need to handle on-chain and off-chain SQL state safely. The game's internal deposit system in SQL is similar to that of a centralized exchangee.
@@ -193,12 +189,14 @@ deposit price  = (A + W) / S    // assume every open bet loses
 #### Simulation
 
 1. Deposit
-  - Deposit transaction submitted
-  - Acknowledge
-  - Wait for 10 blocks to confirm
-  - Fire deposit event to update in game balance
+
+- Deposit transaction submitted
+- Acknowledge
+- Wait for 10 blocks to confirm
+- Fire deposit event to update in game balance
 
 2. Withdraw
-  - Lock out the balance. We need to lock out first to prevent exploits
-  - Send withdraw tx, get soft confirmation
-  - Possible outcomes- tx failed, soft confirmation, hard confirmation (after 10 blocks)
+
+- Lock out the balance. We need to lock out first to prevent exploits
+- Send withdraw tx, get soft confirmation
+- Possible outcomes- tx failed, soft confirmation, hard confirmation (after 10 blocks)

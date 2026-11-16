@@ -19,7 +19,7 @@
 		? 'border-ice/30'
 		: 'border-neon/25'}"
 	{onclick}
-	aria-label={mode === 'live' ? 'Deposit RINU' : 'Demo balance'}
+	aria-label={mode === 'live' ? 'Deposit RC' : 'Demo balance'}
 >
 	{#if mode === 'demo'}<span
 			class="mr-0.5 rounded-full border border-ice/35 px-1.25 py-0.5 text-[8px] tracking-[0.2em] text-ice"

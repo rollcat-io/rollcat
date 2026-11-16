@@ -44,7 +44,7 @@ impl SolanaClient {
     pub fn new(rpc_url: impl Into<String>, timeout: Duration) -> Result<Arc<Self>> {
         let http = Client::builder()
             .timeout(timeout)
-            .user_agent("roll-inu-server/0.1")
+            .user_agent("rollcat-server/0.1")
             .build()
             .context("failed to build the Solana RPC client")?;
         Ok(Arc::new(Self {
@@ -91,7 +91,7 @@ impl SolanaClient {
 
     /// The ATA (associated token account) for `owner` and `mint`, if it exists.
     /// The ATA is derived for both token programs so legacy SPL mints also
-    /// resolve when mocking RINU.
+    /// resolve when mocking RC.
     pub async fn get_token_account(&self, owner: &str, mint: &str) -> Result<Option<TokenAccount>> {
         let owner = Pubkey::from_str(owner).context("invalid token owner")?;
         let mint = Pubkey::from_str(mint).context("invalid token mint")?;

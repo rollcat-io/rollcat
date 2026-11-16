@@ -28,8 +28,8 @@ export function buildDepositUri(
 	const params = new URLSearchParams({
 		amount: formatTokenAmount(amount, decimals, decimals),
 		'spl-token': mint,
-		label: 'ROLL INU',
-		message: 'Deposit RINU'
+		label: 'ROLLCAT',
+		message: 'Deposit RC'
 	});
 	return `solana:${recipient}?${params.toString()}`;
 }
@@ -96,7 +96,7 @@ async function readTokenAccount(
 	return { amount, decimals };
 }
 
-/** Sends RINU from the connected wallet to the treasury using Token-2022. */
+/** Sends RC from the connected wallet to the treasury using Token-2022. */
 export async function sendWalletDeposit(
 	signer: WalletSigner,
 	rpcUrl: string,
@@ -114,7 +114,7 @@ export async function sendWalletDeposit(
 	const source = await readTokenAccount(rpc, senderTokenAccount);
 	if (!source || source.amount < amount) {
 		throw new Error(
-			`You do not have enough RINU in this wallet. Sent amount: ${formatTokenAmount(amount, decimals, decimals)} RINU.`
+			`You do not have enough RC in this wallet. Sent amount: ${formatTokenAmount(amount, decimals, decimals)} RC.`
 		);
 	}
 

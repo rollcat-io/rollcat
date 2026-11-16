@@ -13,7 +13,7 @@ export const variables = defineEnvVars({
 	GRAPHQL_URL: {
 		schema: optionalString,
 		description:
-			'Absolute URL of the ROLL INU GraphQL API, for example http://127.0.0.1:8080/graphql.'
+			'Absolute URL of the ROLLCAT GraphQL API, for example http://127.0.0.1:8080/graphql.'
 	},
 	DEMO_MODE: {
 		schema: flag,

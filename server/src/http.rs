@@ -61,7 +61,7 @@ async fn graphiql() -> Html<String> {
     Html(
         GraphiQLSource::build()
             .endpoint("/graphql")
-            .title("ROLL INU GraphQL")
+            .title("ROLLCAT GraphQL")
             .finish(),
     )
 }

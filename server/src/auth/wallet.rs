@@ -45,7 +45,7 @@ pub fn build_login_message(
 ) -> String {
     let format = |value: DateTime<Utc>| value.to_rfc3339_opts(SecondsFormat::Millis, true);
     [
-        "ROLL INU - SIGN IN",
+        "ROLLCAT - SIGN IN",
         "",
         &format!("Wallet: {wallet}"),
         &format!("Domain: {domain}"),

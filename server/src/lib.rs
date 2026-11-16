@@ -28,7 +28,7 @@ pub async fn run() -> Result<()> {
     let api = new_api(Arc::clone(&state));
 
     let listener = tokio::net::TcpListener::bind(bind_addr).await?;
-    tracing::info!(%bind_addr, "roll-inu GraphQL API listening");
+    tracing::info!(%bind_addr, "rollcat GraphQL API listening");
 
     axum::serve(listener, http::router(api))
         .with_graceful_shutdown(shutdown_signal())
@@ -46,7 +46,7 @@ fn load_local_env() {
 
 fn init_tracing() {
     let filter = EnvFilter::try_from_default_env()
-        .unwrap_or_else(|_| "info,roll_inu_server=debug,tower_http=info".into());
+        .unwrap_or_else(|_| "info,rollcat_server=debug,tower_http=info".into());
     let _ = tracing_subscriber::fmt().with_env_filter(filter).try_init();
 }
 

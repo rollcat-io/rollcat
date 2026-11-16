@@ -16,7 +16,7 @@
 </script>
 
 <svelte:head>
-	<title>ROLL INU — 5 second SOL prediction</title>
+	<title>ROLLCAT — 5 second SOL prediction</title>
 	<meta
 		name="description"
 		content="Roll with the cat. Call SOL up or down in the next 5 seconds. Double your SOL if you are right. Demo mode included. No smart contract."
@@ -30,12 +30,12 @@
 	<meta name="color-scheme" content="dark" />
 	<meta name="apple-mobile-web-app-capable" content="yes" />
 	<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-	<meta name="apple-mobile-web-app-title" content="ROLL INU" />
+	<meta name="apple-mobile-web-app-title" content="ROLLCAT" />
 	<meta name="mobile-web-app-capable" content="yes" />
 
 	<meta property="og:type" content="website" />
-	<meta property="og:site_name" content="ROLL INU" />
-	<meta property="og:title" content="ROLL INU — call the next 5 seconds" />
+	<meta property="og:site_name" content="ROLLCAT" />
+	<meta property="og:title" content="ROLLCAT — call the next 5 seconds" />
 	<meta
 		property="og:description"
 		content="Roll with the cat. SOL goes up or down? Five seconds. 2x if you call it."
@@ -45,7 +45,7 @@
 	<meta property="og:image:height" content="630" />
 	<meta property="og:url" content={page.url.origin} />
 	<meta name="twitter:card" content="summary_large_image" />
-	<meta name="twitter:title" content="ROLL INU — call the next 5 seconds" />
+	<meta name="twitter:title" content="ROLLCAT — call the next 5 seconds" />
 	<meta
 		name="twitter:description"
 		content="Roll with the cat. SOL goes up or down? Five seconds. 2x if you call it."

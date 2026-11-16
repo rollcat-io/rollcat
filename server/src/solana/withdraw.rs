@@ -26,7 +26,7 @@ pub struct Broadcast {
     pub failed: bool,
 }
 
-/// Sends RINU (Token-2022) from the treasury to `destination`'s associated token
+/// Sends RC (Token-2022) from the treasury to `destination`'s associated token
 /// account, creating that account if needed. The treasury pays the fee.
 pub async fn send_tokens_from_treasury(
     config: &Config,
@@ -39,11 +39,11 @@ pub async fn send_tokens_from_treasury(
     let destination = Pubkey::from_str(destination)
         .map_err(|_| AppError::bad_request("Invalid destination wallet"))?;
     let mint_text = config
-        .rinu_mint
+        .rollcat_mint
         .as_deref()
-        .ok_or_else(|| AppError::unavailable("The RINU mint is not configured"))?;
+        .ok_or_else(|| AppError::unavailable("The RC mint is not configured"))?;
     let mint = Pubkey::from_str(mint_text)
-        .map_err(|_| AppError::unavailable("The RINU mint is not configured"))?;
+        .map_err(|_| AppError::unavailable("The RC mint is not configured"))?;
 
     if amount <= Amount::ZERO {
         return Err(AppError::bad_request("Invalid withdrawal amount"));
@@ -60,7 +60,7 @@ pub async fn send_tokens_from_treasury(
         })?
         .filter(|account| account.amount >= amount)
         .ok_or_else(|| {
-            AppError::unavailable("The treasury does not hold enough RINU for that withdrawal")
+            AppError::unavailable("The treasury does not hold enough RC for that withdrawal")
         })?;
 
     let destination_token_account = associated_token_address(&destination, &mint);

@@ -49,7 +49,7 @@ const catIdlePath = path.join(catDir, 'cat-idle.webp');
 const catLogoData = () => (existsSync(catIdlePath) ? fileToDataUri(catIdlePath, 'image/webp') : '');
 
 /**
- * Roll Inu's mark is the spinning cat, framed like a coin. The first frame is
+ * Rollcat's mark is the spinning cat, framed like a coin. The first frame is
  * embedded so the generated SVG/favicon stays self-contained wherever it is
  * used as an image.
  */
@@ -730,7 +730,7 @@ function ogMarkup() {
 		<div class="grid"></div>
 		<div class="top">
 			${logoMark(76)}
-			<div class="wordmark"><span>ROLL</span> <b>INU</b></div>
+			<div class="wordmark"><span>ROLL</span><b>CAT</b></div>
 			<div class="badge">5 SECOND ROUNDS</div>
 		</div>
 		<div class="hero">

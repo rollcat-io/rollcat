@@ -1,4 +1,4 @@
-export const TOKEN_COOKIE = 'roll_inu_token';
+export const TOKEN_COOKIE = 'rollcat_token';
 export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30;
 
 export function sessionCookieOptions(secure: boolean) {

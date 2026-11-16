@@ -22,7 +22,7 @@
 	{#if !compact}
 		<span
 			class="font-display text-[19px] leading-none font-extrabold tracking-[0.16em] text-[#f2f4ff] [text-shadow:0_0_18px_rgba(34,232,255,0.2)] max-sm:hidden"
-			><span class="text-neon">ROLL</span> <b class="font-extrabold text-hot">INU</b></span
+			><span class="text-neon">ROLL</span><b class="font-extrabold text-hot">CAT</b></span
 		>
 	{/if}
 </span>

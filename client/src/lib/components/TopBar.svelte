@@ -41,7 +41,7 @@
 	<a
 		class="pointer-events-auto text-inherit no-underline outline-offset-[6px]"
 		href={resolve('/')}
-		aria-label="ROLL INU home"
+		aria-label="ROLLCAT home"
 	>
 		<Logo />
 	</a>
@@ -52,7 +52,7 @@
 				{mode}
 				{balance}
 				decimals={game.config?.tokenDecimals ?? 6}
-				symbol={game.config?.tokenSymbol ?? 'RINU'}
+				symbol={game.config?.tokenSymbol ?? 'RC'}
 				onclick={() => {
 					menuOpen = false;
 					if (mode === 'live') game.openDeposit();

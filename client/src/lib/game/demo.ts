@@ -13,7 +13,7 @@ export const DEMO_CONFIG: PublicConfig = {
 	publicRpcUrl: 'https://api.mainnet-beta.solana.com',
 	tokenMint: null,
 	tokenDecimals: 6,
-	tokenSymbol: 'RINU',
+	tokenSymbol: 'RC',
 	playEnabled: false,
 	playDisabledReason: null
 };

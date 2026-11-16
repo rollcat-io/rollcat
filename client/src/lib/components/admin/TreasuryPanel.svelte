@@ -42,7 +42,7 @@
 			{:else if treasury.reason === 'treasury_low'}
 				Treasury cannot cover current liabilities
 			{:else if treasury.reason === 'treasury_unconfigured'}
-				No treasury wallet or RINU mint configured
+				No treasury wallet or RC mint configured
 			{:else if treasury.reason === 'rpc_unavailable'}
 				Solana RPC is unreachable
 			{:else}

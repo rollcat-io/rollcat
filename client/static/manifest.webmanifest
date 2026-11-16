@@ -1,7 +1,7 @@
 {
 	"id": "/",
-	"name": "ROLL INU",
-	"short_name": "ROLL INU",
+	"name": "ROLLCAT",
+	"short_name": "ROLLCAT",
 	"description": "Roll with the cat. Call SOL up or down in the next 5 seconds. 2x if you are right.",
 	"start_url": "/",
 	"scope": "/",

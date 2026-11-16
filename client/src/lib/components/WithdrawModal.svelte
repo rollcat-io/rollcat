@@ -18,7 +18,7 @@
 
 	const balance = $derived(auth.session?.balanceUnits ?? 0);
 	const decimals = $derived(game.config?.tokenDecimals ?? 6);
-	const symbol = $derived(game.config?.tokenSymbol ?? 'RINU');
+	const symbol = $derived(game.config?.tokenSymbol ?? 'RC');
 	const parsed = $derived(parseTokenAmount(amount, decimals));
 	const network = $derived(game.config?.network ?? 'mainnet');
 
@@ -57,7 +57,7 @@
 	}
 </script>
 
-<Modal title="WITHDRAW RINU" onclose={() => (game.withdrawOpen = false)}>
+<Modal title="WITHDRAW RC" onclose={() => (game.withdrawOpen = false)}>
 	{#if signature}
 		<WithdrawSuccess
 			{signature}

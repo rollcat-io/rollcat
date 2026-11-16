@@ -2394,7 +2394,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "roll-inu-server"
+name = "rollcat-server"
 version = "0.1.0"
 dependencies = [
  "anyhow",

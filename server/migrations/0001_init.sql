@@ -1,4 +1,4 @@
--- ROLL INU schema. All token amounts are exact NUMERIC(39, 0) values in base
+-- ROLLCAT schema. All token amounts are exact NUMERIC(39, 0) values in base
 -- units, so on-chain u64 balances and their sums can never overflow.
 
 CREATE TYPE game_direction AS ENUM ('up', 'down');

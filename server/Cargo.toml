@@ -1,12 +1,12 @@
 [package]
-name = "roll-inu-server"
+name = "rollcat-server"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 
 [[bin]]
-name = "roll-inu-server"
+name = "rollcat-server"
 path = "src/main.rs"
 
 [dependencies]

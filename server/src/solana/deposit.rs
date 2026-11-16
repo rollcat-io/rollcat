@@ -35,9 +35,9 @@ pub async fn verify_deposit(
     let treasury = resolve_treasury_address(config)
         .ok_or_else(|| AppError::unavailable("Treasury wallet is not configured"))?;
     let mint = config
-        .rinu_mint
+        .rollcat_mint
         .as_deref()
-        .ok_or_else(|| AppError::unavailable("The RINU mint is not configured"))?;
+        .ok_or_else(|| AppError::unavailable("The RC mint is not configured"))?;
 
     if !is_signature(signature) {
         return Err(AppError::bad_request(
@@ -69,7 +69,7 @@ pub async fn verify_deposit(
     let transfers = extract_transfers(&transaction, mint);
     if transfers.is_empty() {
         return Err(AppError::bad_request(
-            "No RINU token transfer to the ROLL INU treasury was found in that transaction",
+            "No RC token transfer to the treasury was found in that transaction",
         ));
     }
 
@@ -77,7 +77,7 @@ pub async fn verify_deposit(
         verified_transfer_total(client, &transfers, sender, &treasury, mint).await?;
     if instruction_total <= Amount::ZERO {
         return Err(AppError::bad_request(
-            "That transaction does not transfer RINU from your wallet to the treasury",
+            "That transaction does not transfer RC from your wallet to the treasury",
         ));
     }
 
