@@ -2,6 +2,8 @@
 	import { shortWallet } from '#lib/game/economics';
 	import { useGameContext } from '#lib/game/context';
 	import AccountMenu from './topbar/AccountMenu.svelte';
+	import DemoBanner from './topbar/DemoBanner.svelte';
+	import SocialLinks from './topbar/SocialLinks.svelte';
 	import SoundToggle from './topbar/SoundToggle.svelte';
 
 	const { auth, game } = useGameContext();
@@ -30,49 +32,60 @@
 
 <svelte:window onpointerdown={closeOnOutside} onkeydown={closeOnEscape} />
 
-<header
-	class="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-center justify-end gap-3 bg-[linear-gradient(180deg,rgba(5,3,12,0.94)_0%,rgba(5,3,12,0.6)_55%,transparent_100%)] px-4.5 pt-[calc(14px+env(safe-area-inset-top,0px))] pb-7.5 max-sm:gap-2 max-sm:px-3 max-sm:pt-[calc(10px+env(safe-area-inset-top,0px))] max-sm:pb-6.5"
->
-	<div class="pointer-events-auto flex items-center gap-2">
-		<SoundToggle />
+<header class="pointer-events-none absolute inset-x-0 top-0 z-30 flex flex-col">
+	<DemoBanner />
 
-		{#if demoOnly}
-			<button
-				type="button"
-				class="inline-flex h-9.5 cursor-pointer items-center rounded-full border border-ice/28 bg-panel/55 px-3.5 text-[10px] font-semibold tracking-[0.18em] text-muted-strong transition-colors hover:border-ice/55 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 max-sm:h-8.5 max-sm:px-2.5"
-				onclick={() => game.resetDemo()}
-				disabled={Boolean(game.active)}
-				aria-label="Reset demo balance"
-			>
-				RESET
-			</button>
-		{/if}
+	<div
+		class="flex items-center justify-between gap-3 bg-[linear-gradient(180deg,rgba(5,3,12,0.94)_0%,rgba(5,3,12,0.6)_55%,transparent_100%)] px-4.5 pt-3.5 pb-7.5 max-sm:gap-2 max-sm:px-3 max-sm:pt-2.5 max-sm:pb-6.5"
+	>
+		<SocialLinks />
 
-		{#if showAccount}
-			<div class="relative" bind:this={wrap}>
+		<div class="pointer-events-auto flex items-center gap-2">
+			<SoundToggle />
+
+			{#if demoOnly}
 				<button
 					type="button"
-					class="inline-flex h-9.5 cursor-pointer items-center gap-1.75 rounded-full border bg-panel/55 px-3.5 text-[10px] font-semibold tracking-[0.18em] transition-colors hover:border-violet/40 hover:text-white max-sm:h-8.5 max-sm:px-2.5 {session
-						? 'border-violet/28 text-[#e9ecff]'
-						: 'border-white/12 text-muted-strong'}"
-					onclick={toggleMenu}
-					aria-haspopup="menu"
-					aria-expanded={menuOpen}
+					class="inline-flex h-9.5 cursor-pointer items-center rounded-full border border-ice/28 bg-panel/55 px-3.5 text-[10px] font-semibold tracking-[0.18em] text-muted-strong transition-colors hover:border-ice/55 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 max-sm:h-8.5 max-sm:px-2.5"
+					onclick={() => game.resetDemo()}
+					disabled={Boolean(game.active)}
+					aria-label="Reset demo balance"
 				>
-					{#if session}
-						<span class="size-1.5 rounded-full bg-neon shadow-[0_0_8px_var(--color-neon)]"></span>
-						<span class="font-display text-[11px] tracking-[0.08em]"
-							>{shortWallet(session.wallet)}</span
-						>
-					{:else}
-						<span>LOG IN</span>
-					{/if}
+					RESET
 				</button>
+			{/if}
 
-				{#if menuOpen}
-					<AccountMenu {session} {mode} isAdmin={auth.isAdmin} onclose={() => (menuOpen = false)} />
-				{/if}
-			</div>
-		{/if}
+			{#if showAccount}
+				<div class="relative" bind:this={wrap}>
+					<button
+						type="button"
+						class="inline-flex h-9.5 cursor-pointer items-center gap-1.75 rounded-full border bg-panel/55 px-3.5 text-[10px] font-semibold tracking-[0.18em] transition-colors hover:border-violet/40 hover:text-white max-sm:h-8.5 max-sm:px-2.5 {session
+							? 'border-violet/28 text-[#e9ecff]'
+							: 'border-white/12 text-muted-strong'}"
+						onclick={toggleMenu}
+						aria-haspopup="menu"
+						aria-expanded={menuOpen}
+					>
+						{#if session}
+							<span class="size-1.5 rounded-full bg-neon shadow-[0_0_8px_var(--color-neon)]"></span>
+							<span class="font-display text-[11px] tracking-[0.08em]"
+								>{shortWallet(session.wallet)}</span
+							>
+						{:else}
+							<span>LOG IN</span>
+						{/if}
+					</button>
+
+					{#if menuOpen}
+						<AccountMenu
+							{session}
+							{mode}
+							isAdmin={auth.isAdmin}
+							onclose={() => (menuOpen = false)}
+						/>
+					{/if}
+				</div>
+			{/if}
+		</div>
 	</div>
 </header>
