@@ -19,6 +19,7 @@
 		"test": "npm run test:unit -- --run && npm run test:e2e",
 		"test:e2e": "playwright install && playwright test",
 		"assets": "node scripts/build-assets.mjs",
+		"logo:lab": "node scripts/logo-lab.mjs",
 		"wallet:new": "node scripts/new-wallet.mjs"
 	},
 	"devDependencies": {
