@@ -1,4 +1,4 @@
-const CACHE = 'rollcat-static-v1';
+const CACHE = 'rollcat-static-v2';
 const PRECACHE = [
 	'/favicon.svg',
 	'/icons/icon-192.png',

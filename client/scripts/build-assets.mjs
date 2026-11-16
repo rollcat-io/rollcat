@@ -26,6 +26,7 @@ const facesDir = path.join(staticDir, 'faces');
 const iconsDir = path.join(staticDir, 'icons');
 const audioDir = path.join(staticDir, 'audio');
 const catDir = path.join(staticDir, 'cat');
+const brandIconPath = path.join(staticDir, 'brand', 'icon-1024.png');
 
 /**
  * The cat is shot on a key green background. Key it out, despill the edges and
@@ -44,38 +45,6 @@ const catSource = {
 	size: 320,
 	quality: 70
 };
-
-const catIdlePath = path.join(catDir, 'cat-idle.webp');
-const catLogoData = () => (existsSync(catIdlePath) ? fileToDataUri(catIdlePath, 'image/webp') : '');
-
-/**
- * Rollcat's mark is the spinning cat, framed like a coin. The first frame is
- * embedded so the generated SVG/favicon stays self-contained wherever it is
- * used as an image.
- */
-const logoMark = (size = 512) => `
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="${size}" height="${size}">
-	<defs>
-		<linearGradient id="neon" x1="0" y1="1" x2="1" y2="0">
-			<stop offset="0" stop-color="#ff2e88"/>
-			<stop offset=".48" stop-color="#a45cff"/>
-			<stop offset="1" stop-color="#22e8ff"/>
-		</linearGradient>
-		<radialGradient id="halo" cx=".5" cy=".5" r=".5">
-			<stop offset="0" stop-color="#22e8ff" stop-opacity=".32"/>
-			<stop offset=".65" stop-color="#8a5cff" stop-opacity=".12"/>
-			<stop offset="1" stop-color="#8a5cff" stop-opacity="0"/>
-		</radialGradient>
-		<clipPath id="cat"><circle cx="256" cy="256" r="188"/></clipPath>
-	</defs>
-	<circle cx="256" cy="256" r="248" fill="#06030f"/>
-	<circle cx="256" cy="256" r="240" fill="url(#halo)"/>
-	<circle cx="256" cy="256" r="228" fill="none" stroke="#22e8ff" stroke-opacity=".55" stroke-width="5" stroke-dasharray="7 20"/>
-	<circle cx="256" cy="256" r="208" fill="none" stroke="url(#neon)" stroke-opacity=".78" stroke-width="10"/>
-	<circle cx="256" cy="256" r="196" fill="#0a0616"/>
-	<image href="${catLogoData()}" x="52" y="52" width="408" height="408" clip-path="url(#cat)" preserveAspectRatio="xMidYMid slice"/>
-	<circle cx="256" cy="256" r="188" fill="none" stroke="#fff" stroke-opacity=".18" stroke-width="4"/>
-</svg>`;
 
 const faces = [
 	{
@@ -618,7 +587,7 @@ async function buildSounds() {
 	}
 }
 
-function artPage({ width, height, icon = false }) {
+function artPage({ width, height }) {
 	const backgroundData = fileToDataUri(
 		path.join(assetDir, 'retro-futuristic-neon-theme.jpg'),
 		'image/jpeg'
@@ -669,39 +638,23 @@ function artPage({ width, height, icon = false }) {
 		position: absolute; inset: 0; opacity: .12; mix-blend-mode: overlay;
 		background: repeating-linear-gradient(180deg, #fff 0 1px, transparent 1px 4px);
 	}
-	${icon ? iconStyles() : ogStyles()}
+	${ogStyles()}
 </style>
 </head>
 <body>
 	<div class="bg"></div>
 	<div class="shade"></div>
 	<div class="scan"></div>
-	${icon ? iconMarkup() : ogMarkup()}
+	${ogMarkup()}
 </body>
 </html>`;
-}
-
-function iconStyles() {
-	return `
-	.sheet { position: relative; display: grid; place-items: center; width: 100%; height: 100%; }
-	.mark { width: 66%; height: 66%; filter: drop-shadow(0 0 42px rgba(34,232,255,.42)) drop-shadow(0 0 110px rgba(255,46,136,.25)); }
-	.mark svg { display: block; width: 100%; height: 100%; }
-	.sheet::before {
-		content: ''; position: absolute; inset: 8%; border-radius: 28%;
-		border: 2px solid rgba(34,232,255,.18);
-	}
-	`;
-}
-
-function iconMarkup() {
-	return `<div class="sheet"><div class="mark">${logoMark(512)}</div></div>`;
 }
 
 function ogStyles() {
 	return `
 	.sheet { position: relative; width: 100%; height: 100%; padding: 54px 64px 46px; display: flex; flex-direction: column; justify-content: space-between; }
 	.top { display: flex; align-items: center; gap: 20px; }
-	.top svg { width: 76px; height: 76px; filter: drop-shadow(0 0 22px rgba(34,232,255,.35)); }
+	.top .brand-mark { width: 76px; height: 76px; border-radius: 18px; filter: drop-shadow(0 0 22px rgba(61,255,192,.35)); }
 	.wordmark { font-size: 40px; font-weight: 800; letter-spacing: .18em; }
 	.wordmark span { color: #3dffc0; }
 	.wordmark b { color: #ff2e88; font-weight: 800; }
@@ -729,7 +682,7 @@ function ogMarkup() {
 	<div class="sheet">
 		<div class="grid"></div>
 		<div class="top">
-			${logoMark(76)}
+			<img class="brand-mark" src="${fileToDataUri(brandIconPath, 'image/png')}" alt="" />
 			<div class="wordmark"><span>ROLL</span><b>CAT</b></div>
 			<div class="badge">5 SECOND ROUNDS</div>
 		</div>
@@ -748,10 +701,25 @@ function ogMarkup() {
 	</div>`;
 }
 
+/**
+ * Wrap a raster mark in an SVG so the existing favicon.svg/logo.svg links keep
+ * working. The image is embedded, so the file stays self-contained.
+ */
+const rasterMarkSvg = (
+	png,
+	box,
+	display
+) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${box} ${box}" width="${display}" height="${display}">
+	<image href="data:image/png;base64,${png.toString('base64')}" width="${box}" height="${box}" preserveAspectRatio="xMidYMid slice"/>
+</svg>`;
+
 async function buildArt() {
+	if (!existsSync(brandIconPath)) {
+		console.warn(`missing brand icon: ${brandIconPath}`);
+		return;
+	}
 	await mkdir(iconsDir, { recursive: true });
-	// The mark embeds the cat, so make sure the keyed still exists first.
-	if (!existsSync(catIdlePath)) await buildCat();
+
 	const browser = await chromium.launch();
 	try {
 		const page = await browser.newPage({
@@ -761,29 +729,32 @@ async function buildArt() {
 		await page.setContent(artPage({ width: 1200, height: 630 }), { waitUntil: 'load' });
 		await page.evaluate(() => document.fonts.ready);
 		await page.screenshot({ path: path.join(staticDir, 'og.png'), type: 'png' });
-
-		const iconPage = await browser.newPage({
-			viewport: { width: 512, height: 512 },
-			deviceScaleFactor: 1
-		});
-		await iconPage.setContent(artPage({ width: 512, height: 512, icon: true }), {
-			waitUntil: 'load'
-		});
-		await iconPage.screenshot({ path: path.join(iconsDir, 'icon-512.png'), type: 'png' });
-		await iconPage.screenshot({ path: path.join(iconsDir, 'icon-maskable-512.png'), type: 'png' });
-
-		for (const size of [192, 180, 32]) {
-			await sharp(path.join(iconsDir, 'icon-512.png'))
-				.resize(size, size)
-				.png()
-				.toFile(path.join(iconsDir, `icon-${size}.png`));
-		}
 	} finally {
 		await browser.close();
 	}
 
-	await writeFile(path.join(staticDir, 'logo.svg'), logoMark(512));
-	await writeFile(path.join(staticDir, 'favicon.svg'), logoMark(64));
+	for (const size of [512, 192, 180, 32]) {
+		await sharp(brandIconPath)
+			.resize(size, size, { kernel: 'lanczos3' })
+			.png({ compressionLevel: 9, palette: true, quality: 92, colours: 256 })
+			.toFile(path.join(iconsDir, `icon-${size}.png`));
+	}
+	await sharp(brandIconPath)
+		.resize(512, 512, { kernel: 'lanczos3' })
+		.png({ compressionLevel: 9, palette: true, quality: 92, colours: 256 })
+		.toFile(path.join(iconsDir, 'icon-maskable-512.png'));
+
+	const faviconPng = await sharp(brandIconPath)
+		.resize(128, 128, { kernel: 'lanczos3' })
+		.png()
+		.toBuffer();
+	await writeFile(path.join(staticDir, 'favicon.svg'), rasterMarkSvg(faviconPng, 128, 64));
+
+	const logoPng = await sharp(brandIconPath)
+		.resize(256, 256, { kernel: 'lanczos3' })
+		.png()
+		.toBuffer();
+	await writeFile(path.join(staticDir, 'logo.svg'), rasterMarkSvg(logoPng, 256, 512));
 }
 
 async function main() {
