@@ -7,9 +7,9 @@
 ## Architecture
 
 - Pure centralized server, no smart contract.
-- The deposit token is $RC (Token-2022). Bets still resolve against the SOL price feed.
+- The deposit asset is native SOL. Bets resolve against the SOL price feed.
 - Deposit to centralized wallet whose private key is stored in server. When acknowledged, credit balance to DB.
-- `ROLLCAT_MINT` and `ROLLCAT_DECIMALS` configure the token.
+- Amounts are stored and wagered in lamports (9 decimals).
 - Games should be instant
 
 ### Approaches for tracking deposits
@@ -51,13 +51,13 @@ Display top winners and losers on top left size in small font overlaid on the ch
 - Minimal UI
   - SOL chart in the centre. Highly zoomed in because we track 5 second intervals.
   - A circular cat dial at the bottom centre, overlaid on the chart. Drag it up to call UP, down to call DOWN (mouse, touch, or arrow keys).
-  - RC balance shown in an oval thought balloon at the cat dial's upper right
+  - SOL balance shown in an oval thought balloon at the cat dial's upper right
 
 - Continuous game loop. Win or loss will display a game style announcement but it will not interrupt the flow by showing a blocking popup.
 
 - DO NOT ADD ticker bar, unnecessary text or rules. Instead we have a "demo" vs "login" selector at start, overlaid at the bottom on the chart. Demo mode- play without logging in or wagering. Start with some balance, track this balance in memory.
 
-- No amount selector. Fixed wager in $RC only.
+- No amount selector. Fixed wager in SOL only.
 
 - Get assets from ../upupgo-assets. Convert to webp and resize as necessary.
 - Get music and sounds from ../upupgo-sounds. Optimize size and convert to ogg as necessary.
@@ -75,7 +75,7 @@ Display top winners and losers on top left size in small font overlaid on the ch
 
 ```
 ----------------------
-                30 RC
+                30 SOL
 ----------------------
 
 leader

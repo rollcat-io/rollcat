@@ -1,23 +1,22 @@
 <script lang="ts">
 	import { formatTokenAmount, formatUtcTime, shortWallet } from '#lib/game/economics';
 	import type { AdminGameRow } from '#lib/game/types';
+	import SolanaMark from '../SolanaMark.svelte';
 	import { CARD, CELL, HEAD_CELL, MONO, TABLE, statusClass } from './admin-styles';
 
 	let {
 		games,
 		durationSeconds,
 		stakeAmount,
-		tokenDecimals,
-		tokenSymbol
+		decimals
 	}: {
 		games: AdminGameRow[];
 		durationSeconds: number;
 		stakeAmount: number;
-		tokenDecimals: number;
-		tokenSymbol: string;
+		decimals: number;
 	} = $props();
 
-	const format = (units: number) => formatTokenAmount(units, tokenDecimals);
+	const format = (units: number) => formatTokenAmount(units, decimals);
 </script>
 
 <section class="{CARD} mt-3.5 overflow-hidden border-white/7">
@@ -26,7 +25,7 @@
 			RECENT ROUNDS
 		</h2>
 		<span class="text-[8px] text-muted"
-			>{durationSeconds}s · {format(stakeAmount)} {tokenSymbol}</span
+			>{durationSeconds}s · {format(stakeAmount)} <SolanaMark size={10} /></span
 		>
 	</div>
 	<div class="overflow-x-auto">

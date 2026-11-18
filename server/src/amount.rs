@@ -1,6 +1,6 @@
-//! Exact integer amounts in token base units.
+//! Exact integer amounts in lamports.
 //!
-//! Solana token balances are unsigned 64-bit integers, but balances and payouts
+//! Solana balances are unsigned 64-bit integers, but balances and payouts
 //! are stored as `NUMERIC(39, 0)` in Postgres so sums can never overflow. The
 //! domain type is a signed `i128` because ledger entries may be negative.
 
@@ -21,7 +21,7 @@ use sqlx::{
     postgres::{PgArgumentBuffer, PgTypeInfo, PgValueRef},
 };
 
-/// A signed amount in the smallest indivisible token unit.
+/// A signed amount in lamports.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Amount(pub i128);
 

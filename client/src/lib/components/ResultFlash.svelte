@@ -1,10 +1,11 @@
 <script lang="ts">
 	import { formatTokenAmount, isFlatline } from '#lib/game/economics';
 	import { useGameContext } from '#lib/game/context';
+	import SolanaMark from './SolanaMark.svelte';
 
 	const { game } = useGameContext();
 	const result = $derived(game.lastResult);
-	const decimals = $derived(game.config?.tokenDecimals ?? 6);
+	const decimals = $derived(game.config?.decimals ?? 9);
 
 	const net = $derived(
 		result
@@ -90,9 +91,10 @@
 					class="mt-1.5 font-display text-[clamp(14px,2vw,19px)] font-bold tracking-[0.14em] tabular-nums {amountTone}"
 				>
 					{#if result.status === 'void'}
-						REFUNDED {formatTokenAmount(result.debitUnits, decimals)} RC
+						REFUNDED {formatTokenAmount(result.debitUnits, decimals)} <SolanaMark size={14} />
 					{:else}
-						{net > 0 ? '+' : net < 0 ? '−' : ''}{formatTokenAmount(Math.abs(net), decimals)} RC
+						{net > 0 ? '+' : net < 0 ? '−' : ''}{formatTokenAmount(Math.abs(net), decimals)}
+						<SolanaMark size={14} />
 					{/if}
 				</div>
 			</div>

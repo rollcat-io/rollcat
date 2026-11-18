@@ -50,9 +50,7 @@ export const CONFIG_FIELDS = `
 		network
 		treasuryAddress
 		publicRpcUrl
-		tokenMint
-		tokenDecimals
-		tokenSymbol
+		decimals
 		playEnabled
 		playDisabledReason
 	}

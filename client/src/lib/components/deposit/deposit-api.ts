@@ -1,4 +1,4 @@
-import { type Address, type createSolanaRpc, type Instruction } from '@solana/kit';
+import type { Instruction } from '@solana/kit';
 import type { WalletSigner } from '@solana/kit-plugin-wallet';
 
 import { VERIFY_DEPOSIT_MUTATION } from '#lib/api/documents';
@@ -6,11 +6,6 @@ import type { DepositResultDto } from '#lib/api/dto';
 import { GqlError, gql } from '#lib/api/graphql';
 import { toUnits } from '#lib/api/mappers';
 import { formatTokenAmount } from '#lib/game/economics';
-import {
-	findAssociatedTokenAddress,
-	getCreateAssociatedTokenIdempotentInstruction,
-	getTransferCheckedInstruction
-} from '#lib/solana/token';
 
 export interface DepositCheck {
 	amount: number;
@@ -18,18 +13,12 @@ export interface DepositCheck {
 	alreadyCredited?: boolean;
 }
 
-/** Solana Pay URI for a Token-2022 transfer. Wallets resolve it to the treasury ATA. */
-export function buildDepositUri(
-	recipient: string,
-	mint: string,
-	amount: number,
-	decimals: number
-): string {
+/** Solana Pay URI for a native SOL transfer. */
+export function buildDepositUri(recipient: string, amount: number, decimals: number): string {
 	const params = new URLSearchParams({
 		amount: formatTokenAmount(amount, decimals, decimals),
-		'spl-token': mint,
 		label: 'ROLLCAT',
-		message: 'Deposit RC'
+		message: 'Deposit SOL'
 	});
 	return `solana:${recipient}?${params.toString()}`;
 }
@@ -71,69 +60,34 @@ export async function verifyDepositSignature(
 	throw new Error('Verification failed');
 }
 
-interface ParsedTokenAccountData {
-	parsed?: {
-		info?: {
-			tokenAmount?: { amount?: string | number; decimals?: number };
-		};
-	};
-}
-
-/** Reads the ATA (associated token account) directly; `null` means it does not exist yet. */
-async function readTokenAccount(
-	rpc: ReturnType<typeof createSolanaRpc>,
-	tokenAccount: Address
-): Promise<{ amount: number; decimals: number } | null> {
-	const { value } = await rpc
-		.getAccountInfo(tokenAccount, { commitment: 'confirmed', encoding: 'jsonParsed' })
-		.send();
-	if (!value) return null;
-
-	const info = (value.data as ParsedTokenAccountData).parsed?.info;
-	const amount = Number(info?.tokenAmount?.amount ?? Number.NaN);
-	const decimals = Number(info?.tokenAmount?.decimals ?? Number.NaN);
-	if (!Number.isFinite(amount) || !Number.isFinite(decimals)) return null;
-	return { amount, decimals };
-}
-
-/** Sends RC from the connected wallet to the treasury using Token-2022. */
+/** Sends native SOL from the connected wallet to the treasury. */
 export async function sendWalletDeposit(
 	signer: WalletSigner,
 	rpcUrl: string,
 	treasury: string,
-	mint: string,
 	decimals: number,
 	amount: number
 ): Promise<string> {
-	const kit = await import('@solana/kit');
+	const [kit, { getTransferSolInstruction }] = await Promise.all([
+		import('@solana/kit'),
+		import('@solana-program/system')
+	]);
 
 	const rpc = kit.createSolanaRpc(rpcUrl);
-	const owner = signer.address;
-	const mintAddress = kit.address(mint);
-	const senderTokenAccount = await findAssociatedTokenAddress(owner, mintAddress);
-	const source = await readTokenAccount(rpc, senderTokenAccount);
-	if (!source || source.amount < amount) {
+	const { value: balance } = await rpc
+		.getBalance(signer.address, { commitment: 'confirmed' })
+		.send();
+	if (balance < BigInt(amount)) {
 		throw new Error(
-			`You do not have enough RC in this wallet. Sent amount: ${formatTokenAmount(amount, decimals, decimals)} RC.`
+			`You do not have enough SOL in this wallet. Sent amount: ${formatTokenAmount(amount, decimals, decimals)} SOL.`
 		);
 	}
 
-	const destination = await findAssociatedTokenAddress(kit.address(treasury), mintAddress);
-
 	const instructions: Instruction[] = [
-		getCreateAssociatedTokenIdempotentInstruction({
-			payer: signer.address,
-			owner: kit.address(treasury),
-			mint: mintAddress,
-			associatedToken: destination
-		}),
-		getTransferCheckedInstruction({
-			source: senderTokenAccount,
-			mint: mintAddress,
-			destination,
-			authority: signer.address,
-			amount: BigInt(amount),
-			decimals: source.decimals
+		getTransferSolInstruction({
+			source: signer,
+			destination: kit.address(treasury),
+			amount: BigInt(amount)
 		})
 	];
 

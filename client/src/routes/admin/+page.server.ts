@@ -44,8 +44,7 @@ export const load: PageServerLoad = async ({ cookies }) => {
 		treasury,
 		stakeAmount: config.stakeAmount,
 		durationSeconds: config.durationSeconds,
-		tokenDecimals: config.tokenDecimals,
-		tokenSymbol: config.tokenSymbol,
+		decimals: config.decimals,
 		serverNow: Date.now()
 	};
 };

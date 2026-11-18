@@ -13,10 +13,10 @@ import type { AuthStore } from './auth.svelte';
 import type { MarketStore } from './market.svelte';
 import type { SoundStore } from './sound.svelte';
 
-export const DEMO_START_TOKENS = 10;
+export const DEMO_START_SOL = 10;
 
 export function demoStartAmount(decimals: number): number {
-	return DEMO_START_TOKENS * unitsPerToken(decimals);
+	return DEMO_START_SOL * unitsPerToken(decimals);
 }
 
 /** Reactive game state and read-only derived values. */

@@ -28,9 +28,7 @@ export interface PublicConfig {
 	network: 'mainnet' | 'testnet' | 'localnet';
 	treasuryAddress: string | null;
 	publicRpcUrl: string;
-	tokenMint: string | null;
-	tokenDecimals: number;
-	tokenSymbol: string;
+	decimals: number;
 	playEnabled: boolean;
 	playDisabledReason: PlayDisabledReason;
 }

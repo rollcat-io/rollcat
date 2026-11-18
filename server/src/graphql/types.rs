@@ -50,9 +50,7 @@ pub struct PublicConfig {
     pub network: Network,
     pub treasury_address: Option<String>,
     pub public_rpc_url: String,
-    pub token_mint: Option<String>,
-    pub token_decimals: i32,
-    pub token_symbol: String,
+    pub decimals: i32,
     pub play_enabled: bool,
     pub play_disabled_reason: Option<PlayDisabledReason>,
 }
@@ -381,12 +379,6 @@ fn config_warnings(config: &Config) -> Vec<String> {
     }
     if config.treasury_private_key.is_none() {
         warnings.push("No treasury signing key, withdrawals are disabled.".to_string());
-    }
-    if config.rollcat_mint.is_none() {
-        warnings.push("ROLLCAT_MINT is not set, so live deposits are disabled.".to_string());
-    }
-    if !config.rollcat_decimals_configured {
-        warnings.push("ROLLCAT_DECIMALS is not set; falling back to 6 decimals.".to_string());
     }
     warnings
 }

@@ -1,14 +1,14 @@
 <script lang="ts">
 	import { formatTokenAmount } from '#lib/game/economics';
+	import SolanaMark from '../SolanaMark.svelte';
 
 	let {
 		balance,
 		decimals,
-		symbol,
 		live = false
-	}: { balance: number; decimals: number; symbol: string; live?: boolean } = $props();
+	}: { balance: number; decimals: number; live?: boolean } = $props();
 
-	const label = $derived(live ? `${symbol} balance` : `Demo ${symbol} balance`);
+	const label = $derived(live ? 'SOL balance' : 'Demo SOL balance');
 </script>
 
 <div
@@ -39,17 +39,13 @@
 	></span>
 
 	<div
-		class="relative flex items-baseline gap-1.5 px-5 py-3.5 max-[350px]:px-4 md:px-7 md:py-4 [@media(max-height:720px)]:px-4 [@media(max-height:720px)]:py-3"
+		class="relative flex items-center gap-2 px-5 py-3.5 max-[350px]:px-4 md:px-7 md:py-4 [@media(max-height:720px)]:px-4 [@media(max-height:720px)]:py-3"
 	>
+		<SolanaMark size={20} />
 		<span
 			class="font-display text-[17px] leading-none font-extrabold tracking-[0.01em] text-[#f2fff9] tabular-nums max-[350px]:text-[15px] md:text-[20px] [@media(max-height:720px)]:text-[15px]"
 		>
 			{formatTokenAmount(balance, decimals)}
 		</span>
-		<span
-			class="font-display text-[10px] leading-none font-bold tracking-[0.14em] md:text-[11px] [@media(max-height:720px)]:text-[9px] {live
-				? 'text-neon/80'
-				: 'text-ice/80'}">{symbol}</span
-		>
 	</div>
 </div>

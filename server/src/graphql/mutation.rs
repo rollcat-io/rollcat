@@ -165,9 +165,9 @@ impl Mutation {
         let state = app_state(ctx)?;
         let user = require_user(state, auth_context(ctx)?).await?;
 
-        let minimum = Amount::one_token(state.config.rollcat_decimals);
+        let minimum = Amount::one_token(crate::config::SOL_DECIMALS);
         if amount < minimum {
-            return gql_err(AppError::bad_request("Minimum withdrawal is 1 RC"));
+            return gql_err(AppError::bad_request("Minimum withdrawal is 1 SOL"));
         }
         if amount > user.balance {
             return gql_err(AppError::bad_request(
@@ -178,7 +178,7 @@ impl Mutation {
             .config
             .treasury_private_key
             .as_deref()
-            .and_then(crate::solana::token::parse_keypair)
+            .and_then(crate::solana::wallet::parse_keypair)
             .is_none()
         {
             return gql_err(AppError::unavailable(
@@ -200,7 +200,7 @@ impl Mutation {
             ));
         };
 
-        let broadcast = match crate::solana::send_tokens_from_treasury(
+        let broadcast = match crate::solana::send_sol_from_treasury(
             &state.config,
             &state.solana,
             &destination,

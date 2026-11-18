@@ -3,13 +3,10 @@
 	import type { AdminTotals } from '#lib/game/types';
 	import { CARD, netClass } from './admin-styles';
 
-	let {
-		totals,
-		houseNet,
-		tokenDecimals
-	}: { totals: AdminTotals; houseNet: number; tokenDecimals: number } = $props();
+	let { totals, houseNet, decimals }: { totals: AdminTotals; houseNet: number; decimals: number } =
+		$props();
 
-	const format = (units: number) => formatTokenAmount(units, tokenDecimals);
+	const format = (units: number) => formatTokenAmount(units, decimals);
 
 	const cards = $derived([
 		{ label: 'PLAYERS', value: String(totals.users), hint: '', tone: '' },

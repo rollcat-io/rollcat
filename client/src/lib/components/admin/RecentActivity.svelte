@@ -6,14 +6,14 @@
 	let {
 		deposits,
 		withdrawals,
-		tokenDecimals
+		decimals
 	}: {
 		deposits: AdminDepositRow[];
 		withdrawals: AdminWithdrawalRow[];
-		tokenDecimals: number;
+		decimals: number;
 	} = $props();
 
-	const format = (units: number) => formatTokenAmount(units, tokenDecimals);
+	const format = (units: number) => formatTokenAmount(units, decimals);
 </script>
 
 <div class="grid grid-cols-2 gap-3.5 max-[900px]:grid-cols-1">

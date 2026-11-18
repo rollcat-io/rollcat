@@ -2,6 +2,7 @@
 	import { formatTokenAmount, parseTokenAmount } from '#lib/game/economics';
 	import { useGameContext } from '#lib/game/context';
 	import Modal from './Modal.svelte';
+	import SolanaMark from './SolanaMark.svelte';
 	import DepositAddress from './deposit/DepositAddress.svelte';
 	import DepositQr from './deposit/DepositQr.svelte';
 	import DepositVerify from './deposit/DepositVerify.svelte';
@@ -14,12 +15,11 @@
 	let busy = $state(false);
 	let verifying = $state(false);
 	let error = $state<string | null>(null);
-	let success = $state<string | null>(null);
+	let success = $state<{ text: string; amount?: number } | null>(null);
 	let copied = $state(false);
 
 	const address = $derived(game.config?.treasuryAddress ?? '');
-	const mint = $derived(game.config?.tokenMint ?? '');
-	const decimals = $derived(game.config?.tokenDecimals ?? 6);
+	const decimals = $derived(game.config?.decimals ?? 9);
 	const parsed = $derived(parseTokenAmount(amount, decimals));
 
 	async function copyAddress(): Promise<void> {
@@ -37,8 +37,8 @@
 		const data = await verifyDepositSignature(signature, attempts);
 		if (typeof data.balanceUnits === 'number') auth.updateBalance(data.balanceUnits);
 		success = data.alreadyCredited
-			? 'ALREADY CREDITED'
-			: `CREDITED ${formatTokenAmount(data.amount ?? 0, decimals)} RC`;
+			? { text: 'ALREADY CREDITED' }
+			: { text: 'CREDITED', amount: data.amount ?? 0 };
 		pastedSignature = '';
 	}
 
@@ -71,7 +71,7 @@
 			error = 'Enter a valid amount';
 			return;
 		}
-		if (!address || !mint) {
+		if (!address) {
 			error = 'Deposits are unavailable';
 			return;
 		}
@@ -81,11 +81,10 @@
 				signer,
 				game.config!.publicRpcUrl,
 				address,
-				mint,
 				decimals,
 				parsed
 			);
-			success = 'TRANSACTION SENT — WAITING FOR CONFIRMATION';
+			success = { text: 'TRANSACTION SENT — WAITING FOR CONFIRMATION' };
 			verifying = true;
 			await verify(txSignature, 12);
 		} catch (err) {
@@ -97,14 +96,14 @@
 	}
 </script>
 
-<Modal title="DEPOSIT RC" onclose={() => (game.depositOpen = false)} wide>
-	{#if !address || !mint}
+<Modal title="DEPOSIT SOL" onclose={() => (game.depositOpen = false)} wide>
+	{#if !address}
 		<div class="p-5 text-center text-[11px] text-muted">
 			Deposits are not configured on this deployment.
 		</div>
 	{:else}
 		<div class="grid grid-cols-[190px_1fr] gap-4.5 max-[560px]:grid-cols-1">
-			<DepositQr {address} {mint} {decimals} bind:amount />
+			<DepositQr {address} {decimals} bind:amount />
 			<DepositAddress
 				{address}
 				{copied}
@@ -133,10 +132,13 @@
 		{/if}
 		{#if success}
 			<div
-				class="mt-3 rounded-lg border border-neon/30 bg-neon/10 px-2.5 py-2.25 text-[9.5px] leading-[1.45] text-[#c9ffec]"
+				class="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-neon/30 bg-neon/10 px-2.5 py-2.25 text-[9.5px] leading-[1.45] text-[#c9ffec]"
 				role="status"
 			>
-				{success}
+				{success.text}
+				{#if success.amount !== undefined}
+					{formatTokenAmount(success.amount, decimals)} <SolanaMark size={11} />
+				{/if}
 			</div>
 		{/if}
 	{/if}

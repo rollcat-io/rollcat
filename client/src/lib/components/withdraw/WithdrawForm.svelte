@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { formatTokenAmount } from '#lib/game/economics';
+	import SolanaMark from '../SolanaMark.svelte';
 
 	let {
 		balance,
 		decimals,
-		symbol,
 		amount = $bindable(),
 		destination = $bindable(),
 		busy,
@@ -14,7 +14,6 @@
 	}: {
 		balance: number;
 		decimals: number;
-		symbol: string;
 		amount: string;
 		destination: string;
 		busy: boolean;
@@ -27,7 +26,7 @@
 <div class="mb-4 flex items-baseline justify-between text-[8px] tracking-[0.2em] text-muted">
 	<span>AVAILABLE</span>
 	<span class="font-display text-[15px] font-bold tracking-[0.04em] text-[#f1f5ff]"
-		>{formatTokenAmount(balance, decimals)} {symbol}</span
+		>{formatTokenAmount(balance, decimals)} <SolanaMark size={14} /></span
 	>
 </div>
 
@@ -60,7 +59,7 @@
 </label>
 
 <p class="mt-1 mb-3.5 text-[9px] leading-normal text-muted">
-	Withdrawals are sent on-chain from the house wallet. Minimum 1 {symbol}.
+	Withdrawals are sent on-chain from the house wallet. Minimum 1 SOL.
 </p>
 
 {#if error}

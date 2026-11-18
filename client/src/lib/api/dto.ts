@@ -12,9 +12,7 @@ export interface ConfigDto {
 	network: NetworkValue;
 	treasuryAddress: string | null;
 	publicRpcUrl: string;
-	tokenMint: string | null;
-	tokenDecimals: number;
-	tokenSymbol: string;
+	decimals: number;
 	playEnabled: boolean;
 	playDisabledReason: PlayDisabledReasonValue | null;
 }

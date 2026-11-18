@@ -8,9 +8,9 @@ import type {
 	SessionUser
 } from '#lib/game/types';
 import { requestLeaderboard } from '#lib/api/game';
-import { demoStartAmount, DEMO_START_TOKENS, GameState } from './game-state.svelte';
+import { demoStartAmount, DEMO_START_SOL, GameState } from './game-state.svelte';
 
-export { DEMO_START_TOKENS };
+export { DEMO_START_SOL };
 export type { ActiveBet } from '#lib/game/bet';
 import { attachLiveGame, placeBet, tickRound } from './game-round';
 
@@ -32,7 +32,7 @@ export class GameStore extends GameState {
 		this.leaderboard = input.leaderboard;
 		this.serverOffset = input.serverNow - Date.now();
 		this.now = input.serverNow;
-		this.demoBalanceUnits = demoStartAmount(input.config.tokenDecimals);
+		this.demoBalanceUnits = demoStartAmount(input.config.decimals);
 		this.demoOnly = input.demoMode;
 		this.mode = input.demoMode ? 'demo' : input.session ? 'live' : null;
 		this.lastResult = null;
@@ -92,12 +92,12 @@ export class GameStore extends GameState {
 		await this.auth.logout();
 		this.mode = null;
 		this.lastResult = null;
-		this.demoBalanceUnits = demoStartAmount(this.config?.tokenDecimals ?? 6);
+		this.demoBalanceUnits = demoStartAmount(this.config?.decimals ?? 9);
 	}
 
 	resetDemo(): void {
 		if (this.mode !== 'demo' || this.active) return;
-		this.demoBalanceUnits = demoStartAmount(this.config?.tokenDecimals ?? 6);
+		this.demoBalanceUnits = demoStartAmount(this.config?.decimals ?? 9);
 		this.lastResult = null;
 		this.error = null;
 	}

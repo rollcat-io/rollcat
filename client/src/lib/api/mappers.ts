@@ -47,9 +47,7 @@ export function mapConfig(dto: ConfigDto): PublicConfig {
 		network: dto.network,
 		treasuryAddress: dto.treasuryAddress,
 		publicRpcUrl: dto.publicRpcUrl,
-		tokenMint: dto.tokenMint,
-		tokenDecimals: dto.tokenDecimals,
-		tokenSymbol: dto.tokenSymbol,
+		decimals: dto.decimals,
 		playEnabled: dto.playEnabled,
 		playDisabledReason: dto.playDisabledReason
 	};

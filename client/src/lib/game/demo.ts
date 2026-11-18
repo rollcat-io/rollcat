@@ -7,13 +7,11 @@ import type { Leaderboard, PublicConfig } from './types';
  */
 export const DEMO_CONFIG: PublicConfig = {
 	durationSeconds: 5,
-	stakeAmount: unitsPerToken(6),
+	stakeAmount: unitsPerToken(9),
 	network: 'mainnet',
 	treasuryAddress: null,
 	publicRpcUrl: 'https://api.mainnet-beta.solana.com',
-	tokenMint: null,
-	tokenDecimals: 6,
-	tokenSymbol: 'RC',
+	decimals: 9,
 	playEnabled: false,
 	playDisabledReason: null
 };

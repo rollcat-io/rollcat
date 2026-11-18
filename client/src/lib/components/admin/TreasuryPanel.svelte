@@ -1,25 +1,24 @@
 <script lang="ts">
 	import { formatTokenAmount } from '#lib/game/economics';
 	import type { TreasuryStatus } from '#lib/game/types';
+	import SolanaMark from '../SolanaMark.svelte';
 	import { CARD, netClass } from './admin-styles';
 
 	let {
 		treasury,
-		tokenDecimals,
-		tokenSymbol,
+		decimals,
 		toggling,
 		toggleError,
 		ontoggle
 	}: {
 		treasury: TreasuryStatus;
-		tokenDecimals: number;
-		tokenSymbol: string;
+		decimals: number;
 		toggling: boolean;
 		toggleError: string | null;
 		ontoggle: () => void;
 	} = $props();
 
-	const format = (units: number) => formatTokenAmount(units, tokenDecimals);
+	const format = (units: number) => formatTokenAmount(units, decimals);
 </script>
 
 <section class="grid grid-cols-[1fr_1.35fr] gap-3.5 max-[900px]:grid-cols-1">
@@ -42,7 +41,7 @@
 			{:else if treasury.reason === 'treasury_low'}
 				Treasury cannot cover current liabilities
 			{:else if treasury.reason === 'treasury_unconfigured'}
-				No treasury wallet or RC mint configured
+				No treasury wallet configured
 			{:else if treasury.reason === 'rpc_unavailable'}
 				Solana RPC is unreachable
 			{:else}
@@ -66,7 +65,7 @@
 			class="mt-1 font-display text-[clamp(24px,4vw,36px)] font-bold text-[#f3f8ff] tabular-nums"
 		>
 			{format(treasury.balanceUnits ?? 0)}
-			{tokenSymbol}
+			<SolanaMark size={32} />
 		</div>
 		<div class="mt-0.75 font-mono text-[9px] wrap-anywhere text-muted">
 			{treasury.address ?? 'NOT CONFIGURED'}

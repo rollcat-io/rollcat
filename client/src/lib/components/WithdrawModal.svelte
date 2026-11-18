@@ -17,8 +17,7 @@
 	let withdrawnAmount = $state(0);
 
 	const balance = $derived(auth.session?.balanceUnits ?? 0);
-	const decimals = $derived(game.config?.tokenDecimals ?? 6);
-	const symbol = $derived(game.config?.tokenSymbol ?? 'RC');
+	const decimals = $derived(game.config?.decimals ?? 9);
 	const parsed = $derived(parseTokenAmount(amount, decimals));
 	const network = $derived(game.config?.network ?? 'mainnet');
 
@@ -57,21 +56,13 @@
 	}
 </script>
 
-<Modal title="WITHDRAW RC" onclose={() => (game.withdrawOpen = false)}>
+<Modal title="WITHDRAW SOL" onclose={() => (game.withdrawOpen = false)}>
 	{#if signature}
-		<WithdrawSuccess
-			{signature}
-			{confirmed}
-			amount={withdrawnAmount}
-			{decimals}
-			{symbol}
-			{network}
-		/>
+		<WithdrawSuccess {signature} {confirmed} amount={withdrawnAmount} {decimals} {network} />
 	{:else}
 		<WithdrawForm
 			{balance}
 			{decimals}
-			{symbol}
 			bind:amount
 			bind:destination
 			{busy}

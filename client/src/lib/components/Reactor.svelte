@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { calcNetUnits, formatSignedTokenAmount, isFlatline } from '#lib/game/economics';
 	import { useGameContext } from '#lib/game/context';
+	import SolanaMark from './SolanaMark.svelte';
 	import { reactionBubble, type ReactorTone } from './reactor/reactions';
 	import { chipToneClass } from './reactor/reactor-styles';
 	import ReactorBubble from './reactor/ReactorBubble.svelte';
@@ -44,7 +45,7 @@
 	});
 
 	const delta = $derived(game.deltaPercent);
-	const decimals = $derived(game.config?.tokenDecimals ?? 6);
+	const decimals = $derived(game.config?.decimals ?? 9);
 	const net = $derived(
 		result ? calcNetUnits(result.status, result.payoutUnits, result.debitUnits) : 0
 	);
@@ -83,7 +84,7 @@
 				{:else if result?.status === 'void'}
 					REFUNDED
 				{:else}
-					{formatSignedTokenAmount(net, decimals, 2)} RC
+					{formatSignedTokenAmount(net, decimals, 2)} <SolanaMark size={11} />
 				{/if}
 			</div>
 		{/key}

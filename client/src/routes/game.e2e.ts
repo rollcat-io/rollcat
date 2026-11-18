@@ -79,7 +79,7 @@ test('demo mode runs a complete non-blocking round', async ({ page }) => {
 	await expect(page.locator('.stage')).toBeVisible();
 	await expect(page.locator('.direction')).toContainText('UP');
 	await expect(page.locator('.cat-pad img[src*="cat-spin"]')).toBeVisible();
-	await expect(page.locator('.reactor img')).toBeVisible();
+	await expect(page.locator('.reactor img[src*="/faces/"]')).toBeVisible();
 
 	await expect(page.getByText('REKT')).toBeVisible({ timeout: 15_000 });
 	await expect(page.locator('.cat-pad img[src*="cat-idle"]')).toBeVisible();

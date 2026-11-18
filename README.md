@@ -24,7 +24,7 @@ flowchart LR
   GraphQL. The client can be hosted on Node (same EC2 instance) or Cloudflare.
 - `server/` — Rust + Axum + `async-graphql` + `sqlx`. All game, wallet, deposit, withdrawal, admin,
   and price-feed logic lives here. This is the only component that talks to Postgres and Solana.
-- PostgreSQL stores balances as exact `NUMERIC(39, 0)` base units. On-chain `u64` values and their
+- PostgreSQL stores balances as exact `NUMERIC(39, 0)` lamports. On-chain `u64` values and their
   sums cannot overflow, and the GraphQL `Amount` scalar serializes them as decimal strings.
 
 Both sides are workspaces: npm workspaces for `client/` and a Cargo workspace for `server/`.
@@ -43,8 +43,8 @@ Both sides are workspaces: npm workspaces for `client/` and a Cargo workspace fo
    stake is refunded.
 
 No client-provided prices, times, amounts, or outcomes are trusted. The wager is configured on the
-server. Wagers are paid in **$RC** (Token-2022); rounds still resolve against the **SOL/USD**
-price feed.
+server. Wagers and balances are denominated in **native SOL** (lamports); rounds resolve against the
+**SOL/USD** price feed.
 
 ## Local development
 
@@ -139,7 +139,7 @@ curl -s http://localhost:8080/graphql \
   -d '{"query":"{ me { user { balance gamesPlayed } } }"}'
 ```
 
-Amounts are decimal strings in token base units (`"1000000"` is 1 RC at 6 decimals). The API and
+Amounts are decimal strings in lamports (`"1000000000"` is 1 SOL at 9 decimals). The API and
 Postgres keep full precision; browser code converts them to JS numbers for gameplay arithmetic.
 GraphQL errors carry a machine-readable `extensions.code` (`UNAUTHENTICATED`, `CONFLICT`, `FORBIDDEN`,
 `SERVICE_UNAVAILABLE`, …). A play conflict also carries `extensions.gameId`; a disabled game carries
@@ -168,14 +168,11 @@ defaults live in code.
 | `RPC_URL`                 | network default | Server-side Solana RPC. Can contain an API key                  |
 | `PUBLIC_RPC_URL`          | network default | Exposed to the browser for wallet-sent deposits                 |
 | `GAME_DURATION_SECONDS`   | `5`             | Clamped 1–120                                                   |
-| `ROLLCAT_MINT`            | —               | Token-2022 mint address. Required for live deposits/withdrawals |
-| `ROLLCAT_DECIMALS`        | `6`             | Decimals of the RC mint                                         |
-| `TOKEN_SYMBOL`            | `RC`            | Display symbol                                                  |
-| `STAKE_AMOUNT`            | 1 whole token   | Fixed stake per round, in RC base units                         |
+| `STAKE_AMOUNT`            | 1 SOL           | Fixed stake per round, in lamports                               |
 | `TREASURY_ADDRESS`        | —               | Deposit address; derived from the key if omitted                |
 | `TREASURY_PRIVATE_KEY`    | —               | Base58 secret key or JSON byte array. Required for withdrawals  |
 | `ADMIN_WALLET`            | —               | Wallet address allowed into the admin API                       |
-| `SOLVENCY_BUFFER_AMOUNT`  | `0`             | Extra house buffer above liabilities, in RC base units          |
+| `SOLVENCY_BUFFER_AMOUNT`  | `0`             | Extra house buffer above liabilities, in lamports               |
 | `CORS_ORIGINS`            | any             | Comma-separated allowlist; empty allows any origin              |
 | `MAX_DEPOSIT_AGE_SECONDS` | `604800`        | Deposits older than this are rejected                           |
 | `REQUEST_TIMEOUT_MS`      | `8000`          | Timeout for external RPC/price calls                            |
@@ -194,34 +191,30 @@ never reach client JavaScript.
 
 ### Deposits
 
-The deposit modal shows the treasury address, a Solana Pay QR code carrying the RC mint, an amount,
+The deposit modal shows the treasury address, a Solana Pay QR code carrying a native SOL amount,
 and two paths:
 
-- **Send with wallet** builds a Token-2022 `transferChecked` instruction from the wallet's RC token
-  account to the treasury, creating the treasury's associated token account if needed. It signs
+- **Send with wallet** builds a System Program `transfer` from the wallet to the treasury. It signs
   through the connected Wallet Standard wallet and submits the signature to `verifyDeposit`.
 - **Paste signature** verifies any already-broadcast transaction, which is the fallback for deposits
   made outside the app.
 
 The API fetches the parsed transaction, verifies it succeeded, verifies the session wallet signed it,
-and resolves the source/destination token accounts to confirm they are owned by the session wallet
-and the treasury for the configured `ROLLCAT_MINT`. The credited amount comes from the observed treasury
-token-account delta when the RPC exposes it, so Token-2022 transfer fees are handled. The
+and sums the System Program transfers from the session wallet to the treasury. The
 `deposits.signature` primary key makes crediting idempotent. Deposits from another wallet are not
 credited—by design.
 
 ### Withdrawals
 
-`withdraw(amount, destination)` debits the internal balance, broadcasts a Token-2022 transfer from
-the treasury's RC token account, and records the signature. The destination's associated token
-account is created if needed; the treasury wallet pays that rent and the network fee. A broadcast
+`withdraw(amount, destination)` debits the internal balance, broadcasts a native SOL transfer from
+the treasury, and records the signature. The treasury wallet pays the network fee. A broadcast
 failure is refunded. A confirmation timeout is **not** refunded, because the transaction may still
 land; the admin can reconcile it.
 
 ## Admin
 
 `/admin` is gated by a signed message from `ADMIN_WALLET`. It shows live/disabled status, pause and
-resume, treasury RC balance, player liabilities, pending payout exposure, buffer, surplus, signing
+resume, treasury SOL balance, player liabilities, pending payout exposure, buffer, surplus, signing
 key presence, players, rounds, wagers, payouts, house net, deposits, and withdrawals.
 
 The corresponding API operations are the `adminOverview` query and the `setGameEnabled` mutation.

@@ -6,6 +6,7 @@ use uuid::Uuid;
 use crate::{
     amount::Amount,
     auth::{self, AuthContext, require_admin, require_user},
+    config::SOL_DECIMALS,
     db::{self, admin, games, leaderboard},
     error::{AppError, AppResult, GqlResult},
     game,
@@ -41,9 +42,7 @@ impl Query {
             network: state.config.network,
             treasury_address: status.address.clone(),
             public_rpc_url: state.config.public_rpc_url.clone(),
-            token_mint: state.config.rollcat_mint.clone(),
-            token_decimals: i32::from(state.config.rollcat_decimals),
-            token_symbol: state.config.token_symbol.clone(),
+            decimals: i32::from(SOL_DECIMALS),
             play_enabled: status.play_enabled,
             play_disabled_reason: status.reason,
         })

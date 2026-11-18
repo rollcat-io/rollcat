@@ -10,7 +10,7 @@
 	const config = $derived(game.config);
 	const mode = $derived(game.mode);
 	const balance = $derived(game.balanceUnits);
-	const decimals = $derived(config?.tokenDecimals ?? 6);
+	const decimals = $derived(config?.decimals ?? 9);
 	const tied = $derived(Boolean(active) && game.isTied);
 	const losing = $derived(Boolean(active) && !tied && !game.isWinning);
 	const livePaused = $derived(mode === 'live' && !config?.playEnabled);
@@ -90,12 +90,7 @@
 		/>
 		<!-- Shallow ~30° up-right of the cat, a little clear of the dial. -->
 		<div class="pointer-events-none absolute bottom-[calc(50%+25%)] left-[calc(50%+42%)] z-10">
-			<BalanceBubble
-				{balance}
-				{decimals}
-				symbol={config?.tokenSymbol ?? 'RC'}
-				live={mode === 'live'}
-			/>
+			<BalanceBubble {balance} {decimals} live={mode === 'live'} />
 		</div>
 	</div>
 

@@ -9,10 +9,7 @@ use crate::{
     error::{AppError, AppResult},
     solana::{
         rpc::SolanaClient,
-        token::{
-            associated_token_address, create_associated_token_idempotent_instruction,
-            parse_keypair, resolve_treasury_address, transfer_checked_instruction,
-        },
+        wallet::{parse_keypair, resolve_treasury_address, system_transfer_instruction},
     },
 };
 
@@ -26,9 +23,8 @@ pub struct Broadcast {
     pub failed: bool,
 }
 
-/// Sends RC (Token-2022) from the treasury to `destination`'s associated token
-/// account, creating that account if needed. The treasury pays the fee.
-pub async fn send_tokens_from_treasury(
+/// Sends SOL from the treasury to `destination`. The treasury pays the fee.
+pub async fn send_sol_from_treasury(
     config: &Config,
     client: &SolanaClient,
     destination: &str,
@@ -38,12 +34,6 @@ pub async fn send_tokens_from_treasury(
     let treasury_address = treasury_keypair.pubkey();
     let destination = Pubkey::from_str(destination)
         .map_err(|_| AppError::bad_request("Invalid destination wallet"))?;
-    let mint_text = config
-        .rollcat_mint
-        .as_deref()
-        .ok_or_else(|| AppError::unavailable("The RC mint is not configured"))?;
-    let mint = Pubkey::from_str(mint_text)
-        .map_err(|_| AppError::unavailable("The RC mint is not configured"))?;
 
     if amount <= Amount::ZERO {
         return Err(AppError::bad_request("Invalid withdrawal amount"));
@@ -51,19 +41,14 @@ pub async fn send_tokens_from_treasury(
     let amount_units = u64::try_from(amount.get())
         .map_err(|_| AppError::bad_request("Invalid withdrawal amount"))?;
 
-    let source = client
-        .get_token_account(&treasury_address.to_string(), mint_text)
-        .await
-        .map_err(|error| {
-            tracing::error!(%error, "treasury token account lookup failed");
-            AppError::unavailable("Could not reach Solana RPC. Try again in a moment.")
-        })?
-        .filter(|account| account.amount >= amount)
-        .ok_or_else(|| {
-            AppError::unavailable("The treasury does not hold enough RC for that withdrawal")
-        })?;
+    if let Some(balance) = client.sol_balance(&treasury_address.to_string()).await
+        && balance < amount
+    {
+        return Err(AppError::unavailable(
+            "The treasury does not hold enough SOL for that withdrawal",
+        ));
+    }
 
-    let destination_token_account = associated_token_address(&destination, &mint);
     let latest_blockhash = client.latest_blockhash().await.map_err(|error| {
         tracing::error!(%error, "latest blockhash lookup failed");
         AppError::unavailable("Could not reach Solana RPC. Try again in a moment.")
@@ -74,25 +59,9 @@ pub async fn send_tokens_from_treasury(
         AppError::unavailable("Could not reach Solana RPC. Try again in a moment.")
     })?;
 
-    let instructions = vec![
-        create_associated_token_idempotent_instruction(
-            &treasury_address,
-            &destination,
-            &mint,
-            &destination_token_account,
-        ),
-        transfer_checked_instruction(
-            &source.address,
-            &mint,
-            &destination_token_account,
-            &treasury_address,
-            amount_units,
-            source.decimals,
-        ),
-    ];
-
+    let instruction = system_transfer_instruction(&treasury_address, &destination, amount_units);
     let transaction = Transaction::new_signed_with_payer(
-        &instructions,
+        &[instruction],
         Some(&treasury_address),
         &[&treasury_keypair],
         blockhash,

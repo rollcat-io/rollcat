@@ -38,7 +38,7 @@ impl PlayDisabledReason {
     pub fn message(self) -> &'static str {
         match self {
             Self::Paused => "Live play is paused",
-            Self::TreasuryUnconfigured => "Treasury wallet or RC mint is not configured",
+            Self::TreasuryUnconfigured => "Treasury wallet is not configured",
             Self::TreasuryLow => "House balance too low for payouts",
             Self::RpcUnavailable => "Solana RPC is unavailable",
         }
@@ -65,11 +65,10 @@ pub async fn status(state: &AppState, prospective_outcome: Amount) -> AppResult<
     let paused = settings::game_paused(&state.db).await?;
     let solvency = admin::solvency(&state.db).await?;
     let address = resolve_treasury_address(&state.config);
-    let mint = state.config.rollcat_mint.as_deref();
 
-    let balance = match (address, mint) {
-        (Some(address), Some(mint)) => state.solana.token_balance(&address.to_string(), mint).await,
-        _ => None,
+    let balance = match address {
+        Some(address) => state.solana.sol_balance(&address.to_string()).await,
+        None => None,
     };
 
     let required = solvency.liabilities
@@ -79,7 +78,7 @@ pub async fn status(state: &AppState, prospective_outcome: Amount) -> AppResult<
 
     let reason = if paused {
         Some(PlayDisabledReason::Paused)
-    } else if address.is_none() || mint.is_none() {
+    } else if address.is_none() {
         Some(PlayDisabledReason::TreasuryUnconfigured)
     } else if balance.is_none() {
         Some(PlayDisabledReason::RpcUnavailable)

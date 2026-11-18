@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { useGameContext } from '#lib/game/context';
 	import CatControl from './CatControl.svelte';
+	import SolanaMark from './SolanaMark.svelte';
 
 	const { auth, game, market } = useGameContext();
 
@@ -24,7 +25,10 @@
 					class="font-display text-[19px] font-extrabold tracking-[0.2em] text-[#f2f5ff] max-sm:text-base"
 					>DEMO</span
 				>
-				<span class="text-[8px] tracking-[0.22em] text-muted">10 RC ON THE HOUSE</span>
+				<span class="inline-flex items-center gap-1 text-[8px] tracking-[0.22em] text-muted"
+					>10
+					<SolanaMark size={9} /> ON THE HOUSE</span
+				>
 			</button>
 			<button
 				type="button"
@@ -35,7 +39,7 @@
 					class="font-display text-[19px] font-extrabold tracking-[0.2em] text-[#f2f5ff] max-sm:text-base"
 					>CONNECT</span
 				>
-				<span class="text-[8px] tracking-[0.22em] text-muted">PLAY FOR RC</span>
+				<span class="text-[8px] tracking-[0.22em] text-muted">PLAY FOR SOL</span>
 			</button>
 		</div>
 	{:else}

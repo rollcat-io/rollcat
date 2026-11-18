@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { formatTokenAmount } from '#lib/game/economics';
 	import type { PublicConfig } from '#lib/game/types';
+	import SolanaMark from '../SolanaMark.svelte';
 	import { explorerUrl } from './withdraw-api';
 
 	let {
@@ -8,14 +9,12 @@
 		confirmed,
 		amount,
 		decimals,
-		symbol,
 		network
 	}: {
 		signature: string;
 		confirmed: boolean;
 		amount: number;
 		decimals: number;
-		symbol: string;
 		network: PublicConfig['network'];
 	} = $props();
 </script>
@@ -28,7 +27,7 @@
 	</div>
 	<div class="mt-1.5 font-display text-base text-[#edfff8]">
 		{formatTokenAmount(amount, decimals)}
-		{symbol}
+		<SolanaMark size={15} />
 	</div>
 	<div class="mt-2.5 text-[9px] text-muted">
 		{confirmed ? 'Confirmed on-chain.' : 'Broadcast. Confirmation is still pending.'}

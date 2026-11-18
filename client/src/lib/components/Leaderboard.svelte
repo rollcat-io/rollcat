@@ -4,7 +4,7 @@
 
 	const { game } = useGameContext();
 
-	const decimals = $derived(game.config?.tokenDecimals ?? 6);
+	const decimals = $derived(game.config?.decimals ?? 9);
 	const winners = $derived(game.leaderboard.winners.slice(0, 4));
 	const losers = $derived(game.leaderboard.losers.slice(0, 4));
 </script>

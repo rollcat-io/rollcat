@@ -13,18 +13,18 @@
 
 ## Example
 
-- Alice deposits 100 RC. Her balance is the counterparty to Bob's bets.
-- To bet on the platform Bob first deposits 10 RC. Total pool assets are 110 RC.
+- Alice deposits 100 SOL. Her balance is the counterparty to Bob's bets.
+- To bet on the platform Bob first deposits 10 SOL. Total pool assets are 110 SOL.
 
 ### Win case
 
 - Bob bets 10 and wins.
-- Alice's share is 90 RC. Bob's share is 20. Total pool assets remain unchanged.
+- Alice's share is 90 SOL. Bob's share is 20. Total pool assets remain unchanged.
 
 ### Lose case
 
 - Bob bets 10 and loses.
-- Alice's share is 110 RC. Bob's share is 0. Total pool assets remain unchanged.
+- Alice's share is 110 SOL. Bob's share is 0. Total pool assets remain unchanged.
 
 ## Considerations
 
@@ -35,7 +35,7 @@
 ## Safety
 
 - Offsets and rounding must be implemented for safety, following best practices from DeFi.
-- When calculating share price, use the SQL value and not the on-chain token balance to prevent donation attacks.
+- When calculating share price, use the SQL value and not the on-chain SOL balance to prevent donation attacks.
 
 ## Maths
 

@@ -73,8 +73,7 @@
 		{:else if totals && treasury}
 			<TreasuryPanel
 				{treasury}
-				tokenDecimals={data.tokenDecimals}
-				tokenSymbol={data.tokenSymbol}
+				decimals={data.decimals}
 				{toggling}
 				{toggleError}
 				ontoggle={toggleGame}
@@ -82,18 +81,17 @@
 			{#if data.configWarnings.length}
 				<ConfigWarnings warnings={data.configWarnings} />
 			{/if}
-			<AdminStats {totals} {houseNet} tokenDecimals={data.tokenDecimals} />
+			<AdminStats {totals} {houseNet} decimals={data.decimals} />
 			<RecentGames
 				games={data.snapshot?.recentGames ?? []}
 				durationSeconds={data.durationSeconds}
 				stakeAmount={data.stakeAmount}
-				tokenDecimals={data.tokenDecimals}
-				tokenSymbol={data.tokenSymbol}
+				decimals={data.decimals}
 			/>
 			<RecentActivity
 				deposits={data.snapshot?.recentDeposits ?? []}
 				withdrawals={data.snapshot?.recentWithdrawals ?? []}
-				tokenDecimals={data.tokenDecimals}
+				decimals={data.decimals}
 			/>
 		{/if}
 	</div>

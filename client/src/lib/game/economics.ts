@@ -60,8 +60,8 @@ export function formatPrice(price: number | null | undefined): string {
 }
 
 /**
- * Parses a human token amount into raw base units without floating point drift.
- * Rejects more precision than the mint supports.
+ * Parses a human amount into raw lamports without floating point drift.
+ * Rejects more precision than SOL supports.
  */
 export function parseTokenAmount(input: string, decimals: number): number | null {
 	const places = Math.max(0, Math.min(18, Math.trunc(decimals)));

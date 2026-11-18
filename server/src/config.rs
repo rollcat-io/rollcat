@@ -3,14 +3,16 @@ use std::{env, net::SocketAddr, str::FromStr, sync::Arc, time::Duration};
 use anyhow::{Context, Result};
 use async_graphql::Enum;
 use serde::{Deserialize, Serialize};
-use solana_sdk::pubkey::Pubkey;
 
 use crate::amount::Amount;
 
 const DEV_AUTH_SECRET: &str = "rollcat-development-secret-do-not-use-in-production";
 const DEFAULT_SESSION_TTL_SECONDS: i64 = 60 * 60 * 24 * 30;
 const DEFAULT_DURATION_SECONDS: i64 = 5;
-const DEFAULT_TOKEN_DECIMALS: u8 = 6;
+
+/// Native SOL precision. All amounts are lamports.
+pub const SOL_DECIMALS: u8 = 9;
+
 const MAX_STAKE_UNITS: i128 = 10i128.pow(15);
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Enum)]
@@ -55,10 +57,6 @@ pub struct Config {
     pub network: Network,
     pub rpc_url: String,
     pub public_rpc_url: String,
-    pub rollcat_mint: Option<String>,
-    pub rollcat_decimals: u8,
-    pub rollcat_decimals_configured: bool,
-    pub token_symbol: String,
     pub treasury_address: Option<String>,
     pub treasury_private_key: Option<String>,
     pub admin_wallet: Option<String>,
@@ -71,15 +69,7 @@ impl Config {
     pub fn from_env() -> Result<Arc<Self>> {
         let network = Network::parse(&env_string("SOLANA_NETWORK"));
 
-        let rollcat_decimals_raw = env_string("ROLLCAT_DECIMALS");
-        let rollcat_decimals = parse_clamped(
-            &rollcat_decimals_raw,
-            i128::from(DEFAULT_TOKEN_DECIMALS),
-            0,
-            18,
-        ) as u8;
-        let one_token = Amount::one_token(rollcat_decimals);
-        let stake_default = one_token.get();
+        let stake_default = Amount::one_token(SOL_DECIMALS).get();
 
         let auth_secret = env_string("AUTH_SECRET");
         let using_default_secret = auth_secret.is_empty();
@@ -90,10 +80,6 @@ impl Config {
         } else {
             bind_addr
         };
-
-        // Ignore malformed mints instead of treating them as a zero treasury.
-        let rollcat_mint =
-            non_empty(env_string("ROLLCAT_MINT")).filter(|mint| Pubkey::from_str(mint).is_ok());
 
         Ok(Arc::new(Self {
             database_url: required_env("DATABASE_URL")?,
@@ -132,10 +118,6 @@ impl Config {
             network,
             rpc_url: optional_or(&env_string("RPC_URL"), network.default_rpc()),
             public_rpc_url: optional_or(&env_string("PUBLIC_RPC_URL"), network.default_rpc()),
-            rollcat_mint,
-            rollcat_decimals,
-            rollcat_decimals_configured: !rollcat_decimals_raw.trim().is_empty(),
-            token_symbol: optional_or(&env_string("TOKEN_SYMBOL"), "RC"),
             treasury_address: non_empty(env_string("TREASURY_ADDRESS")),
             treasury_private_key: non_empty(env_string("TREASURY_PRIVATE_KEY")),
             admin_wallet: non_empty(env_string("ADMIN_WALLET")),
@@ -180,13 +162,6 @@ impl std::fmt::Debug for Config {
             .field("network", &self.network)
             .field("rpc_url", &self.rpc_url)
             .field("public_rpc_url", &self.public_rpc_url)
-            .field("rollcat_mint", &self.rollcat_mint)
-            .field("rollcat_decimals", &self.rollcat_decimals)
-            .field(
-                "rollcat_decimals_configured",
-                &self.rollcat_decimals_configured,
-            )
-            .field("token_symbol", &self.token_symbol)
             .field("treasury_address", &self.treasury_address)
             .field("treasury_private_key", &"<redacted>")
             .field("admin_wallet", &self.admin_wallet)

@@ -7,20 +7,8 @@ use solana_sdk::pubkey::Pubkey;
 use tokio::sync::RwLock;
 
 use crate::amount::Amount;
-use crate::solana::token::{
-    associated_token_address_with_program, legacy_token_program, token_2022_program,
-};
 
 const BALANCE_TTL_MS: u64 = 15_000;
-
-#[derive(Debug, Clone)]
-pub struct TokenAccount {
-    pub address: Pubkey,
-    pub mint: String,
-    pub owner: String,
-    pub amount: Amount,
-    pub decimals: u8,
-}
 
 #[derive(Debug, Clone)]
 pub struct LatestBlockhash {
@@ -75,45 +63,25 @@ impl SolanaClient {
         Ok((!result.is_null()).then_some(result))
     }
 
-    pub async fn get_account_info(&self, address: &str) -> Result<Option<TokenAccount>> {
-        let Ok(address) = Pubkey::from_str(address) else {
-            return Ok(None);
-        };
+    /// Lamport balance of an account.
+    pub async fn get_balance(&self, owner: &str) -> Result<Amount> {
+        let owner = Pubkey::from_str(owner).context("invalid wallet address")?;
         let result = self
             .call(
-                "getAccountInfo",
-                json!([address.to_string(), {"commitment": "confirmed", "encoding": "jsonParsed"}]),
+                "getBalance",
+                json!([owner.to_string(), {"commitment": "confirmed"}]),
             )
             .await?;
-        let value = result.get("value").filter(|value| !value.is_null());
-        Ok(value.and_then(|value| parse_token_account(&address.to_string(), value)))
+        result
+            .get("value")
+            .and_then(parse_amount)
+            .context("missing balance")
     }
 
-    /// The ATA (associated token account) for `owner` and `mint`, if it exists.
-    /// The ATA is derived for both token programs so legacy SPL mints also
-    /// resolve when mocking RC.
-    pub async fn get_token_account(&self, owner: &str, mint: &str) -> Result<Option<TokenAccount>> {
-        let owner = Pubkey::from_str(owner).context("invalid token owner")?;
-        let mint = Pubkey::from_str(mint).context("invalid token mint")?;
-
-        for token_program in [token_2022_program(), legacy_token_program()] {
-            let address = associated_token_address_with_program(&owner, &mint, &token_program);
-            if let Some(account) = self.get_account_info(&address.to_string()).await?
-                && account.mint == mint.to_string()
-                && account.owner == owner.to_string()
-            {
-                return Ok(Some(account));
-            }
-        }
-
-        Ok(None)
-    }
-
-    /// Balance of the owner's ATA (associated token account) for `mint`, cached
-    /// briefly. `None` means the RPC could not answer, which the treasury check
-    /// treats as unavailable.
-    pub async fn token_balance(&self, owner: &str, mint: &str) -> Option<Amount> {
-        let key = format!("{owner}:{mint}");
+    /// Lamport balance of an account, cached briefly. `None` means the RPC could
+    /// not answer, which the treasury check treats as unavailable.
+    pub async fn sol_balance(&self, owner: &str) -> Option<Amount> {
+        let key = owner.to_string();
         {
             let balances = self.balances.read().await;
             if let Some((value, expires_at)) = balances.get(&key)
@@ -123,11 +91,10 @@ impl SolanaClient {
             }
         }
 
-        let value = match self.get_token_account(owner, mint).await {
-            Ok(Some(account)) => Some(account.amount),
-            Ok(None) => Some(Amount::ZERO),
+        let value = match self.get_balance(owner).await {
+            Ok(balance) => Some(balance),
             Err(error) => {
-                tracing::warn!(%error, owner, mint, "solana token balance lookup failed");
+                tracing::warn!(%error, owner, "solana balance lookup failed");
                 None
             }
         };
@@ -142,7 +109,7 @@ impl SolanaClient {
     pub async fn invalidate_balances(&self, owner: Option<&str>) {
         let mut balances = self.balances.write().await;
         match owner {
-            Some(owner) => balances.retain(|key, _| !key.starts_with(&format!("{owner}:"))),
+            Some(owner) => balances.retain(|key, _| key != owner),
             None => balances.clear(),
         }
     }
@@ -247,22 +214,6 @@ impl SolanaClient {
 
         Ok(body.get("result").cloned().unwrap_or(Value::Null))
     }
-}
-
-fn parse_token_account(address: &str, account: &Value) -> Option<TokenAccount> {
-    let info = account.get("data")?.get("parsed")?.get("info")?;
-    let mint = info.get("mint")?.as_str()?.to_string();
-    let owner = info.get("owner")?.as_str()?.to_string();
-    let token_amount = info.get("tokenAmount")?;
-    let amount = parse_amount(token_amount.get("amount")?)?;
-    let decimals = token_amount.get("decimals")?.as_u64()? as u8;
-    Some(TokenAccount {
-        address: Pubkey::from_str(address).ok()?,
-        mint,
-        owner,
-        amount,
-        decimals,
-    })
 }
 
 pub fn parse_amount(value: &Value) -> Option<Amount> {

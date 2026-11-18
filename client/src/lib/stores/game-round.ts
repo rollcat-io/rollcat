@@ -47,13 +47,13 @@ export async function placeBet(store: GameStore, direction: Direction): Promise<
 	if (store.mode === 'demo' && store.demoBalanceUnits < debitUnits) {
 		store.fail(
 			store.demoOnly
-				? 'Out of demo RC. Tap RESET to top up.'
-				: 'Out of demo RC. Reset the demo from the menu.'
+				? 'Out of demo SOL. Tap RESET to top up.'
+				: 'Out of demo SOL. Reset the demo from the menu.'
 		);
 		return;
 	}
 	if (store.mode === 'live' && store.balanceUnits < debitUnits) {
-		store.fail('Not enough balance. Deposit RC to keep playing.');
+		store.fail('Not enough balance. Deposit SOL to keep playing.');
 		return;
 	}
 
