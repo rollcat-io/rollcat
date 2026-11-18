@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onDestroy } from 'svelte';
 	import type { ActiveBet } from '#lib/game/bet';
 	import CatBackdrop from './CatBackdrop.svelte';
 	import CatFace from './CatFace.svelte';
@@ -36,15 +37,36 @@
 
 	const THRESHOLD = 32;
 	const MAX_TRAVEL = 48;
+	const HOLD_HINT_MS = 500;
+	const GUIDE_LINGER_MS = 1600;
+	const GUIDE_MOVE_TOLERANCE = 10;
 
 	let dragging = $state(false);
 	let dragY = $state(0);
 	let intent = $state<Intent | null>(null);
+	let guide = $state(false);
 	let pointerId: number | null = null;
 	let startY = 0;
+	let guideTimer: ReturnType<typeof setTimeout> | null = null;
 
 	const travel = $derived(Math.min(1, Math.abs(dragY) / MAX_TRAVEL));
 	const canPlay = $derived(!spinning && !blocked);
+	const showGuide = $derived(guide && canPlay);
+
+	// A round starting (or the feed going away) should clear a lingering guide.
+	$effect(() => {
+		if (!canPlay && guide) {
+			guide = false;
+			clearGuideTimer();
+		}
+	});
+
+	onDestroy(clearGuideTimer);
+
+	function clearGuideTimer(): void {
+		if (guideTimer) clearTimeout(guideTimer);
+		guideTimer = null;
+	}
 
 	function haptic(): void {
 		try {
@@ -57,17 +79,26 @@
 	function onPointerDown(event: PointerEvent): void {
 		if (!canPlay || event.button !== 0) return;
 		(event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
+		clearGuideTimer();
+		guide = false;
 		pointerId = event.pointerId;
 		startY = event.clientY;
 		dragY = 0;
 		intent = null;
 		dragging = true;
 		onDragChange?.(true);
+		// Holding still without swiping eventually reveals the guide.
+		guideTimer = setTimeout(() => {
+			guideTimer = null;
+			if (dragging) guide = true;
+		}, HOLD_HINT_MS);
 	}
 
 	function onPointerMove(event: PointerEvent): void {
 		if (!dragging || event.pointerId !== pointerId) return;
 		const raw = event.clientY - startY;
+		// A real swipe cancels the hold hint so experienced players never see it.
+		if (!guide && Math.abs(raw) > GUIDE_MOVE_TOLERANCE) clearGuideTimer();
 		dragY = Math.max(-MAX_TRAVEL, Math.min(MAX_TRAVEL, raw));
 		const next: Intent | null = dragY <= -THRESHOLD ? 'up' : dragY >= THRESHOLD ? 'down' : null;
 		if (next !== intent) {
@@ -88,18 +119,33 @@
 
 	function release(commit: boolean): void {
 		const direction = intent;
+		clearGuideTimer();
 		dragging = false;
 		onDragChange?.(false);
 		pointerId = null;
 		dragY = 0;
 		intent = null;
-		if (commit && direction && !blocked) onPlace(direction);
+		if (commit && direction && !blocked) {
+			guide = false;
+			onPlace(direction);
+		} else if (commit) {
+			// A tap (or a drag with no direction) shows the guide briefly.
+			guide = true;
+			guideTimer = setTimeout(() => {
+				guide = false;
+				guideTimer = null;
+			}, GUIDE_LINGER_MS);
+		} else {
+			guide = false;
+		}
 	}
 
 	function onKeyDown(event: KeyboardEvent): void {
 		if (!canPlay) return;
 		if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
 		event.preventDefault();
+		clearGuideTimer();
+		guide = false;
 		onPlace(event.key === 'ArrowUp' ? 'up' : 'down');
 	}
 </script>
@@ -107,10 +153,22 @@
 <div
 	class="cat-dial relative grid size-[clamp(178px,14vw,212px)] place-items-center max-sm:size-44.5 [@media(max-height:720px)]:size-42"
 	class:dragging
+	class:guide={showGuide}
 	class:intent-up={intent === 'up'}
 	class:intent-down={intent === 'down'}
 >
 	<CatBackdrop {spinning} {tied} {losing} {intent} />
+
+	<div class="swipe-arrows" aria-hidden="true">
+		<span class="swipe-arrow swipe-arrow-up">
+			<span class="swipe-arrow-shape"></span>
+			<span class="swipe-arrow-shape swipe-arrow-trail"></span>
+		</span>
+		<span class="swipe-arrow swipe-arrow-down">
+			<span class="swipe-arrow-shape"></span>
+			<span class="swipe-arrow-shape swipe-arrow-trail"></span>
+		</span>
+	</div>
 
 	<CatRing {spinning} {arcColor} {ringRadius} {ringLength} {ringOffset} />
 
@@ -119,7 +177,7 @@
 		class="cat-pad relative z-10 grid size-[clamp(178px,14vw,212px)] touch-none place-items-center rounded-full border-0 bg-transparent p-0 select-none focus-visible:outline-offset-10 max-sm:size-44.5 [@media(max-height:720px)]:size-42"
 		aria-label={spinning
 			? 'Round in progress'
-			: 'Drag up to bet SOL goes up, or drag down to bet SOL goes down. Arrow keys also work.'}
+			: 'Tap to see the swipe directions, then drag up to bet SOL goes up, or drag down to bet SOL goes down. Arrow keys also work.'}
 		disabled={!canPlay}
 		onpointerdown={onPointerDown}
 		onpointermove={onPointerMove}

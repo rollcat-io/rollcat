@@ -103,3 +103,122 @@
 			0 0 62px rgb(34 232 255 / 0.32);
 	}
 }
+
+/* Swipe affordance: translucent racing-style arrows that appear only when
+   the player needs guidance (a hold or a tap), never during a quick swipe. */
+.swipe-arrows {
+	pointer-events: none;
+	position: absolute;
+	inset: 0;
+}
+
+.swipe-arrow {
+	--swipe-rgb: 61 255 192;
+	position: absolute;
+	left: 50%;
+	width: clamp(36px, 8.5vw, 48px);
+	height: clamp(40px, 9.5vw, 52px);
+	translate: -50% 0;
+	opacity: 0;
+	z-index: 5;
+	transition: opacity 160ms ease-out;
+	will-change: opacity;
+}
+
+.swipe-arrow-up {
+	bottom: calc(100% - 18px);
+}
+
+.swipe-arrow-down {
+	--swipe-rgb: 255 46 136;
+	top: calc(100% - 18px);
+}
+
+.swipe-arrow-shape {
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(180deg, rgb(var(--swipe-rgb) / 0.95), rgb(var(--swipe-rgb) / 0.06));
+	filter: drop-shadow(0 0 16px rgb(var(--swipe-rgb) / 0.45));
+}
+
+.swipe-arrow-up .swipe-arrow-shape {
+	clip-path: polygon(50% 0%, 100% 30%, 68% 30%, 68% 100%, 32% 100%, 32% 30%, 0% 30%);
+}
+
+.swipe-arrow-down .swipe-arrow-shape {
+	clip-path: polygon(50% 100%, 100% 70%, 68% 70%, 68% 0%, 32% 0%, 32% 70%, 0% 70%);
+	background: linear-gradient(0deg, rgb(var(--swipe-rgb) / 0.95), rgb(var(--swipe-rgb) / 0.06));
+}
+
+.cat-dial.guide .swipe-arrow {
+	opacity: 0.85;
+}
+
+.cat-dial.guide.intent-up .swipe-arrow-up,
+.cat-dial.guide.intent-down .swipe-arrow-down {
+	z-index: 20;
+	opacity: 1;
+}
+
+.cat-dial.guide.intent-up .swipe-arrow-down,
+.cat-dial.guide.intent-down .swipe-arrow-up {
+	opacity: 0.3;
+}
+
+.cat-dial.guide .swipe-arrow-up .swipe-arrow-shape {
+	animation: swipe-flow-up 1.1s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+.cat-dial.guide .swipe-arrow-down .swipe-arrow-shape {
+	animation: swipe-flow-down 1.1s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+/* Offset the trailing shape by half a cycle so the flow never goes blank. */
+.swipe-arrow .swipe-arrow-trail {
+	opacity: 0;
+	animation-delay: -0.55s;
+}
+
+@keyframes swipe-flow-up {
+	0% {
+		transform: translateY(12%);
+		opacity: 0;
+	}
+	20% {
+		opacity: 0.95;
+	}
+	75% {
+		opacity: 0.6;
+	}
+	100% {
+		transform: translateY(-30%);
+		opacity: 0;
+	}
+}
+
+@keyframes swipe-flow-down {
+	0% {
+		transform: translateY(-12%);
+		opacity: 0;
+	}
+	20% {
+		opacity: 0.95;
+	}
+	75% {
+		opacity: 0.6;
+	}
+	100% {
+		transform: translateY(30%);
+		opacity: 0;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.swipe-arrow-shape {
+		animation: none;
+	}
+
+	.swipe-arrow-trail {
+		opacity: 0;
+	}
+}

@@ -119,6 +119,40 @@ test('dragging down calls DOWN', async ({ page }) => {
 	await expect(page.locator('.cat-pad img[src*="cat-spin"]')).toBeVisible();
 });
 
+test('swipe arrows appear only for taps and long presses', async ({ page }) => {
+	test.setTimeout(20_000);
+	await page.goto('/');
+
+	await page.getByRole('button', { name: /DEMO/ }).click();
+	const pad = page.locator('.cat-pad');
+	await expect(pad).toBeEnabled({ timeout: 10_000 });
+
+	// Hidden during normal play so experienced players can swipe cleanly.
+	await expect(page.locator('.swipe-arrow-up')).toHaveCSS('opacity', '0');
+	await expect(page.locator('.swipe-arrow-down')).toHaveCSS('opacity', '0');
+
+	const box = await pad.boundingBox();
+	if (!box) throw new Error('cat pad is not laid out');
+	const cx = box.x + box.width / 2;
+	const cy = box.y + box.height / 2;
+
+	// A quick tap reveals the guide without placing a bet.
+	await page.mouse.click(cx, cy);
+	await expect(page.locator('.cat-dial')).toHaveClass(/guide/);
+	await expect(page.locator('.swipe-arrow-up')).toHaveCSS('opacity', '0.85');
+	await expect(page.locator('.swipe-arrow-down')).toHaveCSS('opacity', '0.85');
+	await expect(page.locator('.direction')).toHaveCount(0);
+
+	// The guide fades out again...
+	await expect(page.locator('.cat-dial')).not.toHaveClass(/guide/, { timeout: 3_000 });
+
+	// ...but holding still brings it back before release.
+	await page.mouse.move(cx, cy);
+	await page.mouse.down();
+	await expect(page.locator('.cat-dial')).toHaveClass(/guide/, { timeout: 2_000 });
+	await page.mouse.up();
+});
+
 test('admin console is gated behind wallet auth', async ({ page }) => {
 	await page.goto('/admin');
 	await expect(page.getByText('ADMIN CONSOLE')).toBeVisible();
