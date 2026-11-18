@@ -52,6 +52,7 @@
 	const travel = $derived(Math.min(1, Math.abs(dragY) / MAX_TRAVEL));
 	const canPlay = $derived(!spinning && !blocked);
 	const showGuide = $derived(guide && canPlay);
+	const guideBob = $derived(showGuide && Math.abs(dragY) <= GUIDE_MOVE_TOLERANCE);
 
 	// A round starting (or the feed going away) should clear a lingering guide.
 	$effect(() => {
@@ -187,6 +188,6 @@
 		onkeydown={onKeyDown}
 		ondragstart={(event) => event.preventDefault()}
 	>
-		<CatFace {spinning} catKey={active?.id ?? 'idle'} {dragY} {travel} />
+		<CatFace {spinning} catKey={active?.id ?? 'idle'} {dragY} {travel} {guideBob} />
 	</button>
 </div>

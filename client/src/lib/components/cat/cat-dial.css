@@ -166,11 +166,17 @@
 }
 
 .cat-dial.guide .swipe-arrow-up .swipe-arrow-shape {
-	animation: swipe-flow-up 1.1s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+	animation-name: swipe-flow-up;
+	animation-duration: 1.1s;
+	animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+	animation-iteration-count: infinite;
 }
 
 .cat-dial.guide .swipe-arrow-down .swipe-arrow-shape {
-	animation: swipe-flow-down 1.1s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+	animation-name: swipe-flow-down;
+	animation-duration: 1.1s;
+	animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+	animation-iteration-count: infinite;
 }
 
 /* Offset the trailing shape by half a cycle so the flow never goes blank. */

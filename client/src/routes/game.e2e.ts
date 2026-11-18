@@ -141,6 +141,7 @@ test('swipe arrows appear only for taps and long presses', async ({ page }) => {
 	await expect(page.locator('.cat-dial')).toHaveClass(/guide/);
 	await expect(page.locator('.swipe-arrow-up')).toHaveCSS('opacity', '0.85');
 	await expect(page.locator('.swipe-arrow-down')).toHaveCSS('opacity', '0.85');
+	await expect(page.locator('.cat-bob')).toHaveCSS('animation-name', /guide-bob/);
 	await expect(page.locator('.direction')).toHaveCount(0);
 
 	// The guide fades out again...

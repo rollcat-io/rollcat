@@ -42,8 +42,35 @@
 	}
 }
 
+/* One-shot up/down demo that accompanies the swipe guide. */
+.guide-bob {
+	animation: guide-bob 1.4s cubic-bezier(0.45, 0, 0.55, 1);
+}
+
+@keyframes guide-bob {
+	0% {
+		transform: translateY(0);
+	}
+	22% {
+		transform: translateY(-20px);
+	}
+	46% {
+		transform: translateY(0);
+	}
+	70% {
+		transform: translateY(20px);
+	}
+	100% {
+		transform: translateY(0);
+	}
+}
+
 @media (prefers-reduced-motion: reduce) {
 	.heartbeat {
 		animation: none !important;
+	}
+
+	.guide-bob {
+		animation: none;
 	}
 }
