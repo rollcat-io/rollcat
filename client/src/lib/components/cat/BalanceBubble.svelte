@@ -15,38 +15,50 @@
 </script>
 
 {#snippet orb()}
-	<div
-		class="pointer-events-none absolute inset-0 rounded-[50%] border bg-[#080514]/88 backdrop-blur-[6px] {live
-			? 'border-neon/35 shadow-[0_6px_20px_rgba(0,0,0,0.45),0_0_18px_rgba(61,255,192,0.16)]'
-			: 'border-ice/35 shadow-[0_6px_20px_rgba(0,0,0,0.45),0_0_18px_rgba(34,232,255,0.14)]'}"
-	></div>
+	<span class="relative block">
+		<span class="relative block origin-[12%_100%] motion-safe:group-hover:animate-bubble-thought">
+			<div
+				class="pointer-events-none absolute inset-0 rounded-[50%] border bg-[#080514]/88 backdrop-blur-[6px] {live
+					? 'border-neon/35 shadow-[0_6px_20px_rgba(0,0,0,0.45),0_0_18px_rgba(61,255,192,0.16)]'
+					: 'border-ice/35 shadow-[0_6px_20px_rgba(0,0,0,0.45),0_0_18px_rgba(34,232,255,0.14)]'}"
+			></div>
 
-	<span
-		class="pointer-events-none absolute -bottom-1.5 -left-0.5 size-3 rounded-full border bg-[#080514] {live
-			? 'border-neon/35'
-			: 'border-ice/35'}"
-		aria-hidden="true"
-	></span>
-	<span
-		class="pointer-events-none absolute -bottom-4 -left-2 size-2 rounded-full border bg-[#080514] {live
-			? 'border-neon/35'
-			: 'border-ice/35'}"
-		aria-hidden="true"
-	></span>
-
-	<div
-		class="relative flex items-center gap-2 px-5 py-3.5 max-[350px]:px-4 md:px-7 md:py-4 [@media(max-height:720px)]:px-4 [@media(max-height:720px)]:py-3"
-	>
-		<SolanaMark size={20} />
-		<span
-			class="font-display text-[17px] leading-none font-extrabold tracking-[0.01em] text-[#f2fff9] tabular-nums max-[350px]:text-[15px] md:text-[20px] [@media(max-height:720px)]:text-[15px]"
-		>
-			{formatTokenAmount(balance, decimals)}
+			<div
+				class="relative flex items-center gap-2 px-5 py-3.5 max-[350px]:px-4 md:px-7 md:py-4 [@media(max-height:720px)]:px-4 [@media(max-height:720px)]:py-3"
+			>
+				<SolanaMark size={20} />
+				<span
+					class="font-display text-[17px] leading-none font-extrabold tracking-[0.01em] text-[#f2fff9] tabular-nums max-[350px]:text-[15px] md:text-[20px] [@media(max-height:720px)]:text-[15px]"
+				>
+					{formatTokenAmount(balance, decimals)}
+				</span>
+			</div>
 		</span>
-	</div>
+
+		<span
+			class="pointer-events-none absolute bottom-0 left-0 motion-safe:group-hover:animate-bubble-tail-sway"
+			aria-hidden="true"
+		>
+			<span
+				class="absolute -bottom-1.5 -left-0.5 size-3 rounded-full border bg-[#080514] {live
+					? 'border-neon/35'
+					: 'border-ice/35'}"
+			></span>
+			<span
+				class="absolute -bottom-4 -left-2 size-2 rounded-full border bg-[#080514] {live
+					? 'border-neon/35'
+					: 'border-ice/35'}"
+			></span>
+			<span
+				class="absolute -bottom-7 -left-4 size-1.5 rounded-full border bg-[#080514] opacity-0 motion-safe:group-hover:animate-bubble-tail-new {live
+					? 'border-neon/35'
+					: 'border-ice/35'}"
+			></span>
+		</span>
+	</span>
 {/snippet}
 
-<div class="relative inline-flex motion-safe:animate-bubble-in">
+<div class="group pointer-events-auto relative inline-flex motion-safe:animate-bubble-in">
 	{#if live}
 		<button
 			type="button"
