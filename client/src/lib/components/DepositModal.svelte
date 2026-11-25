@@ -10,6 +10,7 @@
 
 	const { auth, game } = useGameContext();
 
+	let mode = $state<'simple' | 'advanced'>('simple');
 	let amount = $state('1');
 	let pastedSignature = $state('');
 	let busy = $state(false);
@@ -21,6 +22,8 @@
 	const address = $derived(game.config?.treasuryAddress ?? '');
 	const decimals = $derived(game.config?.decimals ?? 9);
 	const parsed = $derived(parseTokenAmount(amount, decimals));
+	const canSend = $derived(Boolean(auth.getSigningSigner()));
+	const waiting = $derived(busy || verifying);
 
 	async function copyAddress(): Promise<void> {
 		if (!address) return;
@@ -98,33 +101,109 @@
 
 <Modal title="DEPOSIT SOL" onclose={() => (game.depositOpen = false)} wide>
 	{#if !address}
-		<div class="p-5 text-center text-[11px] text-muted">
+		<div class="p-5 text-center text-[12px] text-muted">
 			Deposits are not configured on this deployment.
 		</div>
 	{:else}
-		<div class="grid grid-cols-[190px_1fr] gap-4.5 max-[560px]:grid-cols-1">
-			<DepositQr {address} {decimals} bind:amount />
-			<DepositAddress
-				{address}
-				{copied}
-				waiting={busy || verifying}
-				canSend={Boolean(auth.getSigningSigner())}
-				oncopy={copyAddress}
-				onsend={sendWithWallet}
-			/>
-		</div>
-
 		<div
-			class="mt-4.5 mb-2.5 flex items-center gap-2.5 text-[8px] tracking-[0.2em] text-muted before:h-px before:flex-1 before:bg-white/7 before:content-[''] after:h-px after:flex-1 after:bg-white/7 after:content-['']"
+			class="mb-4 grid grid-cols-2 gap-1 rounded-[10px] border border-white/8 bg-white/2 p-1"
+			role="group"
+			aria-label="Deposit mode"
 		>
-			<span>ALREADY SENT?</span>
+			<button
+				type="button"
+				class="cursor-pointer rounded-[7px] px-3 py-2.5 text-[10px] font-bold tracking-[0.18em] transition-[color,background] {mode ===
+				'simple'
+					? 'bg-neon/12 text-neon'
+					: 'bg-transparent text-muted hover:text-[#dfe4ff]'}"
+				aria-pressed={mode === 'simple'}
+				onclick={() => (mode = 'simple')}
+			>
+				SIMPLE
+			</button>
+			<button
+				type="button"
+				class="cursor-pointer rounded-[7px] px-3 py-2.5 text-[10px] font-bold tracking-[0.18em] transition-[color,background] {mode ===
+				'advanced'
+					? 'bg-neon/12 text-neon'
+					: 'bg-transparent text-muted hover:text-[#dfe4ff]'}"
+				aria-pressed={mode === 'advanced'}
+				onclick={() => (mode = 'advanced')}
+			>
+				ADVANCED
+			</button>
 		</div>
 
-		<DepositVerify bind:signature={pastedSignature} {verifying} onsubmit={verifyPasted} />
+		<label
+			class="mb-4 flex items-center gap-2 rounded-lg border border-white/10 bg-white/2 px-3 py-2.5 text-[9.5px] tracking-[0.18em] text-muted"
+		>
+			<span>AMOUNT</span>
+			<input
+				class="min-w-0 flex-1 border-0 bg-transparent text-right font-display text-base text-[#f1f4ff] outline-none"
+				bind:value={amount}
+				inputmode="decimal"
+				autocomplete="off"
+			/>
+			<SolanaMark size={13} />
+		</label>
+
+		<div class="grid">
+			<div
+				class="col-start-1 row-start-1 flex flex-col gap-3 {mode === 'simple' ? '' : 'invisible'}"
+			>
+				{#if !canSend}
+					<p class="m-0 text-[10.5px] leading-[1.5] text-warn/90">
+						Reconnect your wallet from the top bar to send directly, or switch to Advanced mode to
+						pay from any wallet.
+					</p>
+				{/if}
+				<button
+					type="button"
+					class="mt-auto cursor-pointer rounded-[10px] border border-neon/45 bg-neon/10 px-3 py-4 text-[12px] font-bold tracking-[0.16em] text-neon transition-[background] hover:enabled:bg-neon/15 disabled:cursor-wait disabled:opacity-45"
+					onclick={sendWithWallet}
+					disabled={!canSend || waiting}
+				>
+					{waiting ? 'WAITING FOR CONFIRMATION…' : 'DEPOSIT'}
+				</button>
+			</div>
+
+			<div
+				class="col-start-1 row-start-1 flex flex-col gap-5 {mode === 'advanced' ? '' : 'invisible'}"
+			>
+				<section class="flex flex-col gap-3.5">
+					<div class="flex items-center gap-2.5">
+						<span
+							class="grid size-6 flex-none place-items-center rounded-full border border-neon/40 bg-neon/10 font-display text-[10px] font-bold text-neon"
+							>1</span
+						>
+						<span class="font-display text-[11px] font-bold tracking-[0.18em] text-[#dfe4ff]">
+							DEPOSIT SOL TO TREASURY
+						</span>
+					</div>
+					<div class="grid grid-cols-[230px_1fr] gap-5 max-[560px]:grid-cols-1">
+						<DepositQr {address} {decimals} {amount} />
+						<DepositAddress {address} {copied} oncopy={copyAddress} />
+					</div>
+				</section>
+
+				<section class="flex flex-col gap-3.5">
+					<div class="flex items-center gap-2.5">
+						<span
+							class="grid size-6 flex-none place-items-center rounded-full border border-neon/40 bg-neon/10 font-display text-[10px] font-bold text-neon"
+							>2</span
+						>
+						<span class="font-display text-[11px] font-bold tracking-[0.18em] text-[#dfe4ff]">
+							VERIFY SIGNATURE
+						</span>
+					</div>
+					<DepositVerify bind:signature={pastedSignature} {verifying} onsubmit={verifyPasted} />
+				</section>
+			</div>
+		</div>
 
 		{#if error}
 			<div
-				class="mt-3 rounded-lg border border-hot/30 bg-hot/10 px-2.5 py-2.25 text-[9.5px] leading-[1.45] text-[#ffd4e6]"
+				class="mt-3 rounded-lg border border-hot/30 bg-hot/10 px-3 py-2.5 text-[10.5px] leading-[1.45] text-[#ffd4e6]"
 				role="alert"
 			>
 				{error}
@@ -132,7 +211,7 @@
 		{/if}
 		{#if success}
 			<div
-				class="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-neon/30 bg-neon/10 px-2.5 py-2.25 text-[9.5px] leading-[1.45] text-[#c9ffec]"
+				class="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-neon/30 bg-neon/10 px-3 py-2.5 text-[10.5px] leading-[1.45] text-[#c9ffec]"
 				role="status"
 			>
 				{success.text}

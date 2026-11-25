@@ -38,7 +38,7 @@
 	></button>
 	<div
 		class="relative max-h-[min(86dvh,760px)] w-[min(420px,100%)] animate-panel-in overflow-y-auto rounded-[18px] border border-violet/28 bg-ink-soft bg-[linear-gradient(150deg,rgba(164,92,255,0.08),transparent_45%)] p-5 shadow-[0_30px_100px_rgba(0,0,0,0.8),0_0_60px_rgba(164,92,255,0.12),inset_0_0_50px_rgba(34,232,255,0.03)] outline-none max-sm:p-4 {wide
-			? 'w-[min(520px,100%)]'
+			? 'w-[min(640px,100%)]'
 			: ''}"
 		role="dialog"
 		aria-modal="true"
