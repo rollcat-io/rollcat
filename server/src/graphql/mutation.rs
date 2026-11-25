@@ -165,9 +165,12 @@ impl Mutation {
         let state = app_state(ctx)?;
         let user = require_user(state, auth_context(ctx)?).await?;
 
-        let minimum = Amount::one_token(crate::config::SOL_DECIMALS);
+        let minimum = state.config.min_withdraw_amount;
         if amount < minimum {
-            return gql_err(AppError::bad_request("Minimum withdrawal is 1 SOL"));
+            return gql_err(AppError::bad_request(format!(
+                "Minimum withdrawal is {} SOL",
+                crate::config::lamports_to_sol(minimum.get())
+            )));
         }
         if amount > user.balance {
             return gql_err(AppError::bad_request(

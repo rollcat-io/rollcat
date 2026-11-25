@@ -47,6 +47,7 @@ export const CONFIG_FIELDS = `
 	fragment ConfigFields on PublicConfig {
 		durationSeconds
 		stakeAmount
+		minWithdrawAmount
 		network
 		treasuryAddress
 		publicRpcUrl

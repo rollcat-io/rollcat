@@ -47,6 +47,7 @@ pub struct Session {
 pub struct PublicConfig {
     pub duration_seconds: i32,
     pub stake_amount: Amount,
+    pub min_withdraw_amount: Amount,
     pub network: Network,
     pub treasury_address: Option<String>,
     pub public_rpc_url: String,

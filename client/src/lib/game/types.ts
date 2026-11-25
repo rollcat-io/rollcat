@@ -25,6 +25,7 @@ export type PlayDisabledReason =
 export interface PublicConfig {
 	durationSeconds: number;
 	stakeAmount: number;
+	minWithdrawAmount: number;
 	network: 'mainnet' | 'testnet' | 'localnet';
 	treasuryAddress: string | null;
 	publicRpcUrl: string;

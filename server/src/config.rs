@@ -53,6 +53,7 @@ pub struct Config {
     pub session_ttl_seconds: i64,
     pub game_duration_seconds: i64,
     pub stake_amount: Amount,
+    pub min_withdraw_amount: Amount,
     pub solvency_buffer: Amount,
     pub network: Network,
     pub rpc_url: String,
@@ -101,7 +102,16 @@ impl Config {
                 1,
                 120,
             ) as i64,
-            stake_amount: Amount(parse_stake_amount(&env_string("STAKE_AMOUNT"))?),
+            stake_amount: Amount(parse_amount(
+                &env_string("STAKE_AMOUNT"),
+                "STAKE_AMOUNT",
+                Amount::one_token(SOL_DECIMALS).get(),
+            )?),
+            min_withdraw_amount: Amount(parse_amount(
+                &env_string("MIN_WITHDRAW_AMOUNT"),
+                "MIN_WITHDRAW_AMOUNT",
+                Amount::one_token(SOL_DECIMALS).get(),
+            )?),
             solvency_buffer: Amount(parse_clamped(
                 &env_string("SOLVENCY_BUFFER_AMOUNT"),
                 0,
@@ -151,6 +161,7 @@ impl std::fmt::Debug for Config {
             .field("session_ttl_seconds", &self.session_ttl_seconds)
             .field("game_duration_seconds", &self.game_duration_seconds)
             .field("stake_amount", &self.stake_amount)
+            .field("min_withdraw_amount", &self.min_withdraw_amount)
             .field("solvency_buffer", &self.solvency_buffer)
             .field("network", &self.network)
             .field("rpc_url", &self.rpc_url)
@@ -195,30 +206,43 @@ fn required_env(key: &str) -> Result<String> {
     Ok(value)
 }
 
-/// Reads the fixed stake from the environment.
+/// Reads a fixed amount from the environment.
 ///
 /// A value containing a decimal point is read as whole SOL (`0.1` is
 /// 100_000_000 lamports), which is how the amount is written in `.env` files.
 /// A bare integer keeps its historical meaning of raw lamports. Invalid input
 /// is rejected at boot instead of silently falling back to the default, since
 /// a typo there changes what every round costs.
-fn parse_stake_amount(raw: &str) -> Result<i128> {
+fn parse_amount(raw: &str, key: &str, fallback: i128) -> Result<i128> {
     let value = raw.trim();
     if value.is_empty() {
-        return Ok(Amount::one_token(SOL_DECIMALS).get());
+        return Ok(fallback);
     }
     let lamports = if value.contains('.') {
         sol_to_lamports(value)
-            .with_context(|| format!("STAKE_AMOUNT `{value}` is not a valid SOL amount"))?
+            .with_context(|| format!("{key} `{value}` is not a valid SOL amount"))?
     } else {
         value
             .parse::<i128>()
-            .with_context(|| format!("STAKE_AMOUNT `{value}` is not a valid lamport amount"))?
+            .with_context(|| format!("{key} `{value}` is not a valid lamport amount"))?
     };
     if lamports < 1 {
-        anyhow::bail!("STAKE_AMOUNT must be at least 1 lamport (0.000000001 SOL)");
+        anyhow::bail!("{key} must be at least 1 lamport (0.000000001 SOL)");
     }
     Ok(lamports.min(MAX_STAKE_UNITS))
+}
+
+/// Renders lamports as a decimal SOL string, trimming trailing zeros
+/// (`1_000_000_000` becomes `"1"`).
+pub fn lamports_to_sol(lamports: i128) -> String {
+    let scale = Amount::one_token(SOL_DECIMALS).get();
+    let whole = lamports / scale;
+    let fraction = lamports % scale;
+    if fraction == 0 {
+        return whole.to_string();
+    }
+    let fraction = format!("{fraction:0width$}", width = usize::from(SOL_DECIMALS));
+    format!("{whole}.{}", fraction.trim_end_matches('0'))
 }
 
 /// Converts a decimal SOL string into lamports without floating point drift.
@@ -259,18 +283,52 @@ mod tests {
 
     #[test]
     fn stake_accepts_decimal_sol_and_lamports() {
-        assert_eq!(parse_stake_amount("0.1").unwrap(), 100_000_000);
-        assert_eq!(parse_stake_amount("1.5").unwrap(), 1_500_000_000);
-        assert_eq!(parse_stake_amount("0.000000001").unwrap(), 1);
-        assert_eq!(parse_stake_amount("250000000").unwrap(), 250_000_000);
-        assert_eq!(parse_stake_amount("").unwrap(), 1_000_000_000);
+        let default = Amount::one_token(SOL_DECIMALS).get();
+        assert_eq!(
+            parse_amount("0.1", "STAKE_AMOUNT", default).unwrap(),
+            100_000_000
+        );
+        assert_eq!(
+            parse_amount("1.5", "STAKE_AMOUNT", default).unwrap(),
+            1_500_000_000
+        );
+        assert_eq!(
+            parse_amount("0.000000001", "STAKE_AMOUNT", default).unwrap(),
+            1
+        );
+        assert_eq!(
+            parse_amount("250000000", "STAKE_AMOUNT", default).unwrap(),
+            250_000_000
+        );
+        assert_eq!(parse_amount("", "STAKE_AMOUNT", default).unwrap(), default);
     }
 
     #[test]
     fn stake_rejects_invalid_values() {
-        assert!(parse_stake_amount("abc").is_err());
-        assert!(parse_stake_amount("-1").is_err());
-        assert!(parse_stake_amount("0").is_err());
-        assert!(parse_stake_amount("0.0000000001").is_err());
+        let default = Amount::one_token(SOL_DECIMALS).get();
+        assert!(parse_amount("abc", "STAKE_AMOUNT", default).is_err());
+        assert!(parse_amount("-1", "STAKE_AMOUNT", default).is_err());
+        assert!(parse_amount("0", "STAKE_AMOUNT", default).is_err());
+        assert!(parse_amount("0.0000000001", "STAKE_AMOUNT", default).is_err());
+    }
+
+    #[test]
+    fn min_withdraw_defaults_to_one_sol() {
+        let default = Amount::one_token(SOL_DECIMALS).get();
+        assert_eq!(
+            parse_amount("", "MIN_WITHDRAW_AMOUNT", default).unwrap(),
+            default
+        );
+        assert_eq!(
+            parse_amount("0.5", "MIN_WITHDRAW_AMOUNT", default).unwrap(),
+            500_000_000
+        );
+    }
+
+    #[test]
+    fn lamports_render_as_sol() {
+        assert_eq!(lamports_to_sol(1_000_000_000), "1");
+        assert_eq!(lamports_to_sol(500_000_000), "0.5");
+        assert_eq!(lamports_to_sol(1), "0.000000001");
     }
 }

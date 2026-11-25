@@ -9,6 +9,7 @@ export type WithdrawalStatusValue = 'pending' | 'sent' | 'confirmed' | 'failed';
 export interface ConfigDto {
 	durationSeconds: number;
 	stakeAmount: AmountValue;
+	minWithdrawAmount: AmountValue;
 	network: NetworkValue;
 	treasuryAddress: string | null;
 	publicRpcUrl: string;

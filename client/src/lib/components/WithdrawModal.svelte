@@ -18,6 +18,7 @@
 
 	const balance = $derived(auth.session?.balanceUnits ?? 0);
 	const decimals = $derived(game.config?.decimals ?? 9);
+	const minWithdrawAmount = $derived(game.config?.minWithdrawAmount ?? 0);
 	const parsed = $derived(parseTokenAmount(amount, decimals));
 	const network = $derived(game.config?.network ?? 'mainnet');
 
@@ -63,6 +64,7 @@
 		<WithdrawForm
 			{balance}
 			{decimals}
+			{minWithdrawAmount}
 			bind:amount
 			bind:destination
 			{busy}

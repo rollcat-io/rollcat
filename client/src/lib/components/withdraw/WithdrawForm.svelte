@@ -5,6 +5,7 @@
 	let {
 		balance,
 		decimals,
+		minWithdrawAmount,
 		amount = $bindable(),
 		destination = $bindable(),
 		busy,
@@ -14,6 +15,7 @@
 	}: {
 		balance: number;
 		decimals: number;
+		minWithdrawAmount: number;
 		amount: string;
 		destination: string;
 		busy: boolean;
@@ -58,9 +60,10 @@
 	/>
 </label>
 
-<p class="mt-1 mb-3.5 text-[9px] leading-normal text-muted">
-	Withdrawals are sent on-chain from the house wallet. Minimum 1 SOL.
-</p>
+	<p class="mt-1 mb-3.5 text-[9px] leading-normal text-muted">
+		Withdrawals are sent on-chain from the house wallet. Minimum
+		{formatTokenAmount(minWithdrawAmount, decimals)} SOL.
+	</p>
 
 {#if error}
 	<div
