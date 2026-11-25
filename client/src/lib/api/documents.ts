@@ -14,7 +14,7 @@ export const GAME_FIELDS = `
 `;
 
 export const TREASURY_FIELDS = `
-	fragment TreasuryFields on TreasuryStatus {
+	fragment TreasuryFields on TreasuryStatusView {
 		address
 		balance
 		liabilities
