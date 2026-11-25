@@ -1,9 +1,7 @@
 <script lang="ts">
-	import { calcNetUnits, formatSignedTokenAmount, isFlatline } from '#lib/game/economics';
+	import { isFlatline } from '#lib/game/economics';
 	import { useGameContext } from '#lib/game/context';
-	import SolanaMark from './SolanaMark.svelte';
 	import { reactionBubble, type ReactorTone } from './reactor/reactions';
-	import { chipToneClass } from './reactor/reactor-styles';
 	import ReactorBubble from './reactor/ReactorBubble.svelte';
 	import ReactorFace from './reactor/ReactorFace.svelte';
 
@@ -44,12 +42,6 @@
 		return reactionBubble(seed, tone);
 	});
 
-	const delta = $derived(game.deltaPercent);
-	const decimals = $derived(game.config?.decimals ?? 9);
-	const net = $derived(
-		result ? calcNetUnits(result.status, result.payoutUnits, result.debitUnits) : 0
-	);
-
 	const idleMotion = $derived(
 		winning || (result && tone === 'win')
 			? 'motion-safe:animate-bob'
@@ -67,26 +59,6 @@
 		{#key bet?.id ?? result?.at}
 			<ReactorBubble {bubble} {tone} />
 			<ReactorFace {face} {tone} motion={idleMotion} orbiting={winning || losing || tied} />
-
-			<div
-				class="max-w-full truncate rounded-full border px-2 py-0.75 font-display text-[8.5px] font-bold tracking-[0.14em] whitespace-nowrap tabular-nums lg:px-2.5 lg:py-0.75 lg:text-[10px] 2xl:text-[11px] {chipToneClass(
-					tone
-				)}"
-			>
-				{#if bet}
-					{delta === null
-						? '—'
-						: delta > 0
-							? `↑ ${delta.toFixed(3)}%`
-							: delta < 0
-								? `↓ ${Math.abs(delta).toFixed(3)}%`
-								: '0.000%'}
-				{:else if result?.status === 'void'}
-					REFUNDED
-				{:else}
-					{formatSignedTokenAmount(net, decimals, 2)} <SolanaMark size={11} />
-				{/if}
-			</div>
 		{/key}
 	</div>
 {/if}

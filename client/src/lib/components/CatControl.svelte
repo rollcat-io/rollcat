@@ -23,7 +23,6 @@
 	const ringLength = 2 * Math.PI * ringRadius;
 	const ringOffset = $derived(ringLength * game.roundProgress);
 	const secondsLeft = $derived((game.remainingMs / 1000).toFixed(game.remainingMs < 3000 ? 1 : 0));
-	const delta = $derived(game.deltaPercent);
 
 	const statusLabel = $derived(
 		game.placing
@@ -105,17 +104,7 @@
 			>
 				{tied ? 'FLATLINED' : `${secondsLeft}s`}
 			</div>
-			{#if delta !== null}
-				<div
-					class="text-[9px] leading-none tracking-[0.2em] tabular-nums {tied
-						? 'text-flat/70'
-						: losing
-							? 'text-hot/70'
-							: 'text-neon/70'}"
-				>
-					{delta > 0 ? '+' : ''}{delta.toFixed(3)}%
-				</div>
-			{/if}
+
 		{:else if statusLabel}
 			<div
 				class="font-display text-[10px] font-semibold tracking-[0.22em] {blocked
