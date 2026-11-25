@@ -5,6 +5,7 @@ pub mod leaderboard;
 pub mod models;
 pub mod nonces;
 pub mod settings;
+pub mod social;
 pub mod users;
 pub mod withdrawals;
 

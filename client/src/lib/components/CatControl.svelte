@@ -104,7 +104,6 @@
 			>
 				{tied ? 'FLATLINED' : `${secondsLeft}s`}
 			</div>
-
 		{:else if statusLabel}
 			<div
 				class="font-display text-[10px] font-semibold tracking-[0.22em] {blocked

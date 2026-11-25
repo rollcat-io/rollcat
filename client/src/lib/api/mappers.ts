@@ -8,6 +8,8 @@ import type {
 	GameView,
 	Leaderboard,
 	PublicConfig,
+	RecentRoll,
+	RollStats,
 	ServerInfo,
 	SessionUser,
 	TreasuryStatus
@@ -23,6 +25,8 @@ import type {
 	GameDto,
 	LeaderboardDto,
 	MarketDto,
+	RecentGameDto,
+	RollStatsDto,
 	ServerInfoDto,
 	SessionUserDto,
 	TreasuryStatusDto
@@ -58,6 +62,7 @@ export function mapConfig(dto: ConfigDto): PublicConfig {
 export function mapSessionUser(dto: SessionUserDto): SessionUser {
 	return {
 		wallet: dto.wallet,
+		name: dto.name,
 		balanceUnits: toUnits(dto.balance),
 		totalWonUnits: toUnits(dto.totalWon),
 		totalSpentUnits: toUnits(dto.totalSpent),
@@ -83,6 +88,7 @@ export function mapGame(dto: GameDto): GameView {
 export function mapLeaderboard(dto: LeaderboardDto): Leaderboard {
 	const entry = (item: LeaderboardDto['winners'][number]) => ({
 		wallet: item.wallet,
+		name: item.name,
 		netUnits: toUnits(item.net),
 		games: item.games
 	});
@@ -90,6 +96,26 @@ export function mapLeaderboard(dto: LeaderboardDto): Leaderboard {
 		winners: dto.winners.map(entry),
 		losers: dto.losers.map(entry)
 	};
+}
+
+export function mapRecentRoll(dto: RecentGameDto): RecentRoll {
+	return {
+		id: dto.id,
+		name: dto.name,
+		direction: dto.direction,
+		stakeUnits: toUnits(dto.stake),
+		payoutUnits: toUnits(dto.payout),
+		status: dto.status,
+		startTs: dto.startTs,
+		endTs: dto.endTs,
+		startPrice: dto.startPrice,
+		endPrice: dto.endPrice,
+		settledAt: dto.settledAt
+	};
+}
+
+export function mapRollStats(dto: RollStatsDto): RollStats {
+	return { wins: dto.wins, losses: dto.losses };
 }
 
 export function mapMarket(dto: MarketDto): { candles: Candle[]; serverNow: number } {

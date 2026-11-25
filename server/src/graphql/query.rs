@@ -7,12 +7,12 @@ use crate::{
     amount::Amount,
     auth::{self, AuthContext, require_admin, require_user},
     config::SOL_DECIMALS,
-    db::{self, admin, games, leaderboard},
+    db::{self, admin, games, leaderboard, social},
     error::{AppError, AppResult, GqlResult},
     game,
     graphql::types::{
-        AdminOverview, AdminTotalsView, Game, GameStateResult, Health, Leaderboard,
-        LeaderboardEntryView, Market, PublicConfig, ServerInfo, Session, TreasuryStatusView,
+        AdminOverview, AdminTotalsView, Game, GameStateResult, Health, Leaderboard, Market,
+        PublicConfig, RecentGame, RollStatsView, ServerInfo, Session, TreasuryStatusView,
     },
     state::AppState,
 };
@@ -67,17 +67,31 @@ impl Query {
         let state = app_state(ctx)?;
         let (winners, losers) = tokio::join!(
             leaderboard::winners(&state.db, 5),
-            leaderboard::losers(&state.db, 8)
+            leaderboard::losers(&state.db, 5)
         );
-        let winners: Vec<LeaderboardEntryView> = winners?.iter().map(Into::into).collect();
-        let winner_wallets: Vec<&str> = winners.iter().map(|entry| entry.wallet.as_str()).collect();
-        let losers: Vec<LeaderboardEntryView> = losers?
+        Ok(Leaderboard {
+            winners: winners?.iter().map(Into::into).collect(),
+            losers: losers?.iter().map(Into::into).collect(),
+        })
+    }
+
+    async fn recent_games(
+        &self,
+        ctx: &Context<'_>,
+        limit: Option<i32>,
+    ) -> GqlResult<Vec<RecentGame>> {
+        let state = app_state(ctx)?;
+        let limit = i64::from(limit.unwrap_or(14).clamp(1, 100));
+        Ok(social::recent_games(&state.db, limit)
+            .await?
             .iter()
-            .filter(|entry| !winner_wallets.contains(&entry.wallet.as_str()))
-            .take(5)
             .map(Into::into)
-            .collect();
-        Ok(Leaderboard { winners, losers })
+            .collect())
+    }
+
+    async fn roll_stats(&self, ctx: &Context<'_>) -> GqlResult<RollStatsView> {
+        let state = app_state(ctx)?;
+        Ok(RollStatsView::from(&social::roll_stats(&state.db).await?))
     }
 
     async fn market(&self, ctx: &Context<'_>, limit: Option<i32>) -> GqlResult<Market> {

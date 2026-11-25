@@ -34,6 +34,7 @@ export const SESSION_FIELDS = `
 	fragment SessionFields on Session {
 		user {
 			wallet
+			name
 			balance
 			totalWon
 			totalSpent
@@ -58,14 +59,32 @@ export const CONFIG_FIELDS = `
 	}
 `;
 
+export const SOCIAL_FIELDS = `
+	fragment SocialFields on RecentGame {
+		id
+		name
+		direction
+		stake
+		payout
+		status
+		startTs
+		endTs
+		startPrice
+		endPrice
+		settledAt
+	}
+`;
+
 export const BOOTSTRAP_QUERY = `
 	query Bootstrap {
 		config { ...ConfigFields }
 		me { ...SessionFields }
 		leaderboard {
-			winners { wallet net games }
-			losers { wallet net games }
+			winners { wallet name net games }
+			losers { wallet name net games }
 		}
+		rollStats { wins losses }
+		recentGames(limit: 40) { ...SocialFields }
 		market(limit: 240) {
 			candles { time open high low close volume }
 			source
@@ -76,6 +95,7 @@ export const BOOTSTRAP_QUERY = `
 	${CONFIG_FIELDS}
 	${SESSION_FIELDS}
 	${GAME_FIELDS}
+	${SOCIAL_FIELDS}
 `;
 
 export const PLAY_MUTATION = `
@@ -111,10 +131,18 @@ export const GAME_QUERY = `
 export const LEADERBOARD_QUERY = `
 	query Leaderboard {
 		leaderboard {
-			winners { wallet net games }
-			losers { wallet net games }
+			winners { wallet name net games }
+			losers { wallet name net games }
 		}
 	}
+`;
+
+export const SOCIAL_QUERY = `
+	query SocialFeed {
+		rollStats { wins losses }
+		recentGames(limit: 40) { ...SocialFields }
+	}
+	${SOCIAL_FIELDS}
 `;
 
 export const MARKET_QUERY = `
@@ -143,6 +171,7 @@ export const LOGIN_MUTATION = `
 			token
 			user {
 				wallet
+				name
 				balance
 				totalWon
 				totalSpent

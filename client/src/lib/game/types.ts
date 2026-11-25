@@ -13,6 +13,7 @@ export interface Candle {
 
 export interface SessionUser {
 	wallet: string;
+	name: string;
 	balanceUnits: number;
 	totalWonUnits: number;
 	totalSpentUnits: number;
@@ -50,6 +51,7 @@ export interface GameView {
 
 export interface LeaderboardEntry {
 	wallet: string;
+	name: string;
 	netUnits: number;
 	games: number;
 }
@@ -57,6 +59,25 @@ export interface LeaderboardEntry {
 export interface Leaderboard {
 	winners: LeaderboardEntry[];
 	losers: LeaderboardEntry[];
+}
+
+export interface RecentRoll {
+	id: string;
+	name: string;
+	direction: Direction;
+	stakeUnits: number;
+	payoutUnits: number;
+	status: GameStatus;
+	startTs: number;
+	endTs: number;
+	startPrice: number;
+	endPrice: number | null;
+	settledAt: number | null;
+}
+
+export interface RollStats {
+	wins: number;
+	losses: number;
 }
 
 export interface WalletSession {

@@ -16,5 +16,8 @@ export function finishRound(
 	store.settling = false;
 	store.pollFailures = 0;
 	store.showResult(buildResultFlash(bet, status, payout, endPrice));
-	if (bet.mode === 'live') void store.refreshLeaderboard();
+	if (bet.mode === 'live') {
+		void store.refreshLeaderboard();
+		void store.refreshSocial();
+	}
 }

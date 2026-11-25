@@ -5,8 +5,8 @@ use crate::{
     amount::Amount,
     config::{Config, Network},
     db::{
-        AdminTotals, DepositRow, Direction, GameRow, GameStatus, LeaderboardEntry, UserRow,
-        WithdrawalRow, WithdrawalStatus,
+        AdminTotals, DepositRow, Direction, GameRow, GameStatus, LeaderboardEntry, RecentGameRow,
+        RollStats, UserRow, WithdrawalRow, WithdrawalStatus,
     },
     market::Candle,
     treasury::{PlayDisabledReason, TreasuryStatus},
@@ -31,6 +31,7 @@ pub struct ServerInfo {
 #[derive(SimpleObject)]
 pub struct SessionUser {
     pub wallet: String,
+    pub name: String,
     pub balance: Amount,
     pub total_won: Amount,
     pub total_spent: Amount,
@@ -89,8 +90,30 @@ pub struct GameStateResult {
 #[derive(SimpleObject)]
 pub struct LeaderboardEntryView {
     pub wallet: String,
+    pub name: String,
     pub net: Amount,
     pub games: i32,
+}
+
+#[derive(SimpleObject)]
+pub struct RecentGame {
+    pub id: String,
+    pub name: String,
+    pub direction: Direction,
+    pub stake: Amount,
+    pub payout: Amount,
+    pub status: GameStatus,
+    pub start_ts: Timestamp,
+    pub end_ts: Timestamp,
+    pub start_price: f64,
+    pub end_price: Option<f64>,
+    pub settled_at: Option<Timestamp>,
+}
+
+#[derive(SimpleObject)]
+pub struct RollStatsView {
+    pub wins: i32,
+    pub losses: i32,
 }
 
 #[derive(SimpleObject)]
@@ -231,6 +254,7 @@ impl From<&UserRow> for SessionUser {
     fn from(row: &UserRow) -> Self {
         Self {
             wallet: row.wallet.clone(),
+            name: row.name.clone(),
             balance: row.balance,
             total_won: row.total_won,
             total_spent: row.total_spent,
@@ -260,8 +284,36 @@ impl From<&LeaderboardEntry> for LeaderboardEntryView {
     fn from(row: &LeaderboardEntry) -> Self {
         Self {
             wallet: row.wallet.clone(),
+            name: row.name.clone(),
             net: row.net,
             games: clamp_count(row.games),
+        }
+    }
+}
+
+impl From<&RecentGameRow> for RecentGame {
+    fn from(row: &RecentGameRow) -> Self {
+        Self {
+            id: row.id.to_string(),
+            name: row.name.clone(),
+            direction: row.direction,
+            stake: row.stake,
+            payout: row.payout,
+            status: row.status,
+            start_ts: Timestamp(row.start_ts),
+            end_ts: Timestamp(row.end_ts),
+            start_price: row.start_price.to_f64().unwrap_or_default(),
+            end_price: row.end_price.as_ref().and_then(ToPrimitive::to_f64),
+            settled_at: row.settled_at.map(Timestamp::from),
+        }
+    }
+}
+
+impl From<&RollStats> for RollStatsView {
+    fn from(stats: &RollStats) -> Self {
+        Self {
+            wins: clamp_count(stats.wins),
+            losses: clamp_count(stats.losses),
         }
     }
 }

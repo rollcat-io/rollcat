@@ -7,9 +7,9 @@ const NET_EXPRESSION: &str = "(total_won - total_spent)";
 pub async fn winners(pool: &PgPool, limit: i64) -> Result<Vec<LeaderboardEntry>, sqlx::Error> {
     let query = format!(
         r#"
-        SELECT wallet, {NET_EXPRESSION} AS net, games_played AS games
+        SELECT wallet, name, {NET_EXPRESSION} AS net, games_played AS games
         FROM users
-        WHERE games_played > 0
+        WHERE games_played > 0 AND {NET_EXPRESSION} > 0
         ORDER BY net DESC, games DESC, wallet ASC
         LIMIT $1
         "#
@@ -23,9 +23,9 @@ pub async fn winners(pool: &PgPool, limit: i64) -> Result<Vec<LeaderboardEntry>,
 pub async fn losers(pool: &PgPool, limit: i64) -> Result<Vec<LeaderboardEntry>, sqlx::Error> {
     let query = format!(
         r#"
-        SELECT wallet, {NET_EXPRESSION} AS net, games_played AS games
+        SELECT wallet, name, {NET_EXPRESSION} AS net, games_played AS games
         FROM users
-        WHERE games_played > 0
+        WHERE games_played > 0 AND {NET_EXPRESSION} < 0
         ORDER BY net ASC, games DESC, wallet ASC
         LIMIT $1
         "#

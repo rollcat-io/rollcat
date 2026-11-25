@@ -21,6 +21,7 @@ export interface ConfigDto {
 
 export interface SessionUserDto {
 	wallet: string;
+	name: string;
 	balance: AmountValue;
 	totalWon: AmountValue;
 	totalSpent: AmountValue;
@@ -47,6 +48,7 @@ export interface GameDto {
 
 export interface LeaderboardEntryDto {
 	wallet: string;
+	name: string;
 	net: AmountValue;
 	games: number;
 }
@@ -54,6 +56,25 @@ export interface LeaderboardEntryDto {
 export interface LeaderboardDto {
 	winners: LeaderboardEntryDto[];
 	losers: LeaderboardEntryDto[];
+}
+
+export interface RecentGameDto {
+	id: string;
+	name: string;
+	direction: DirectionValue;
+	stake: AmountValue;
+	payout: AmountValue;
+	status: GameStatusValue;
+	startTs: number;
+	endTs: number;
+	startPrice: number;
+	endPrice: number | null;
+	settledAt: number | null;
+}
+
+export interface RollStatsDto {
+	wins: number;
+	losses: number;
 }
 
 export interface CandleDto {
@@ -193,6 +214,8 @@ export interface BootstrapDto {
 	config: ConfigDto;
 	me: SessionDto | null;
 	leaderboard: LeaderboardDto;
+	rollStats: RollStatsDto;
+	recentGames: RecentGameDto[];
 	market: MarketDto;
 	pendingGame: GameDto | null;
 }

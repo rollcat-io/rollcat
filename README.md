@@ -147,8 +147,12 @@ GraphQL errors carry a machine-readable `extensions.code` (`UNAUTHENTICATED`, `C
 
 ### Main operations
 
-Queries: `config`, `me`, `leaderboard`, `market`, `pendingGame`, `game(id)`, `adminOverview`,
-`serverInfo`, `health`.
+Queries: `config`, `me`, `leaderboard`, `recentGames`, `rollStats`, `market`, `pendingGame`,
+`game(id)`, `adminOverview`, `serverInfo`, `health`.
+
+Every account receives a generated gfycat-style handle (`NobleOtter`) and a DiceBear bottts
+avatar derived from it. The client shows settled outcomes and their win ratio in the top bar, a
+live roll feed under the leaderboard, and other players' bets on the chart while rounds are open.
 
 Mutations: `loginChallenge`, `login`, `play`, `verifyDeposit`, `withdraw`, `setGameEnabled`.
 

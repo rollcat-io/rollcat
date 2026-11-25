@@ -7,6 +7,7 @@ pub mod game;
 pub mod graphql;
 pub mod http;
 pub mod market;
+pub mod names;
 pub mod solana;
 pub mod state;
 pub mod treasury;

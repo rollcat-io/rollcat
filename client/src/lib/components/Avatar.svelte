@@ -1,0 +1,26 @@
+<script lang="ts">
+	import { avatarDataUri } from '#lib/game/avatar';
+
+	let {
+		seed,
+		size = 22,
+		class: className = ''
+	}: {
+		seed: string;
+		size?: number;
+		class?: string;
+	} = $props();
+
+	const source = $derived(avatarDataUri(seed, size));
+</script>
+
+<img
+	src={source}
+	alt=""
+	width={size}
+	height={size}
+	class="block max-w-none shrink-0 rounded-full {className}"
+	style:width={`${size}px`}
+	style:height={`${size}px`}
+	draggable="false"
+/>

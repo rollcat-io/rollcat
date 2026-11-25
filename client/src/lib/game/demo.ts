@@ -1,5 +1,5 @@
 import { unitsPerToken } from './economics';
-import type { Leaderboard, PublicConfig } from './types';
+import type { Leaderboard, PublicConfig, RollStats } from './types';
 
 /**
  * Wallet-free defaults. Used when the API is unreachable in demo mode so the
@@ -19,3 +19,5 @@ export const DEMO_CONFIG: PublicConfig = {
 };
 
 export const EMPTY_LEADERBOARD: Leaderboard = { winners: [], losers: [] };
+
+export const EMPTY_ROLL_STATS: RollStats = { wins: 0, losses: 0 };

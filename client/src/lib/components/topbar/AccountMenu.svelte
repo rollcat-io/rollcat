@@ -3,6 +3,7 @@
 	import type { GameMode, SessionUser } from '#lib/game/types';
 	import { shortWallet } from '#lib/game/economics';
 	import { useGameContext } from '#lib/game/context';
+	import Avatar from '../Avatar.svelte';
 
 	let {
 		session,
@@ -50,10 +51,16 @@
 	role="menu"
 >
 	{#if session}
-		<div
-			class="mb-1 border-b border-white/7 px-2.5 pt-2 pb-2.5 text-[10px] tracking-[0.12em] text-muted"
-		>
-			{shortWallet(session.wallet, 6, 6)}
+		<div class="mb-1 flex items-center gap-2 border-b border-white/7 px-2.5 pt-2 pb-2.5">
+			<Avatar seed={session.name} size={22} class="ring-1 ring-white/12" />
+			<div class="min-w-0">
+				<div class="truncate font-display text-[11px] tracking-[0.04em] text-[#e9ecff]">
+					{session.name}
+				</div>
+				<div class="text-[9px] tracking-[0.12em] text-muted">
+					{shortWallet(session.wallet, 4, 4)}
+				</div>
+			</div>
 		</div>
 		{#if mode === 'live'}
 			<button type="button" role="menuitem" class={menuItem} onclick={goDemo}>DEMO MODE</button>

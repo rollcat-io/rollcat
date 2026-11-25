@@ -4,10 +4,12 @@ import type {
 	GameView,
 	Leaderboard,
 	PublicConfig,
+	RecentRoll,
 	ResultFlash,
+	RollStats,
 	SessionUser
 } from '#lib/game/types';
-import { requestLeaderboard } from '#lib/api/game';
+import { requestLeaderboard, requestSocialFeed } from '#lib/api/game';
 import { demoStartAmount, DEMO_START_SOL, GameState } from './game-state.svelte';
 
 export { DEMO_START_SOL };
@@ -17,6 +19,8 @@ import { attachLiveGame, placeBet, tickRound } from './game-round';
 /** Commands and timers for the game; reactive state lives in GameState. */
 export class GameStore extends GameState {
 	private clock: ReturnType<typeof setInterval> | null = null;
+	private socialClock: ReturnType<typeof setInterval> | null = null;
+	private socialLoading = false;
 	private resultTimer: ReturnType<typeof setTimeout> | null = null;
 	private errorTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -24,12 +28,16 @@ export class GameStore extends GameState {
 		config: PublicConfig;
 		session: SessionUser | null;
 		leaderboard: Leaderboard;
+		recentGames: RecentRoll[];
+		rollStats: RollStats;
 		pendingGame: GameView | null;
 		serverNow: number;
 		demoMode: boolean;
 	}): void {
 		this.config = input.config;
 		this.leaderboard = input.leaderboard;
+		this.recentGames = input.demoMode ? [] : input.recentGames;
+		this.rollStats = input.demoMode ? { wins: 0, losses: 0 } : input.rollStats;
 		this.serverOffset = input.serverNow - Date.now();
 		this.now = input.serverNow;
 		this.demoBalanceUnits = demoStartAmount(input.config.decimals);
@@ -54,11 +62,18 @@ export class GameStore extends GameState {
 			this.now = Date.now() + this.serverOffset;
 			tickRound(this);
 		}, 100);
+
+		if (!this.demoOnly) {
+			void this.refreshSocial();
+			this.socialClock = setInterval(() => void this.refreshSocial(), 2500);
+		}
 	}
 
 	stopClock(): void {
 		if (this.clock) clearInterval(this.clock);
+		if (this.socialClock) clearInterval(this.socialClock);
 		this.clock = null;
+		this.socialClock = null;
 		if (this.resultTimer) clearTimeout(this.resultTimer);
 		if (this.errorTimer) clearTimeout(this.errorTimer);
 		this.resultTimer = null;
@@ -139,6 +154,19 @@ export class GameStore extends GameState {
 		if (this.demoOnly) return;
 		const leaderboard = await requestLeaderboard().catch(() => null);
 		if (leaderboard) this.leaderboard = leaderboard;
+	}
+
+	async refreshSocial(): Promise<void> {
+		if (this.demoOnly || this.socialLoading) return;
+		this.socialLoading = true;
+		try {
+			const feed = await requestSocialFeed();
+			if (!feed) return;
+			this.recentGames = feed.recentGames;
+			this.rollStats = feed.stats;
+		} finally {
+			this.socialLoading = false;
+		}
 	}
 
 	/** Presents a settled round and auto-clears the flash. */

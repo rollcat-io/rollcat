@@ -3,8 +3,15 @@ import type { PageServerLoad } from './$types';
 import { DEMO_MODE } from '$app/env/private';
 import { BOOTSTRAP_QUERY } from '#lib/api/documents';
 import type { BootstrapDto } from '#lib/api/dto';
-import { mapConfig, mapGame, mapLeaderboard, mapSessionUser } from '#lib/api/mappers';
-import { DEMO_CONFIG, EMPTY_LEADERBOARD } from '#lib/game/demo';
+import {
+	mapConfig,
+	mapGame,
+	mapLeaderboard,
+	mapRecentRoll,
+	mapRollStats,
+	mapSessionUser
+} from '#lib/api/mappers';
+import { DEMO_CONFIG, EMPTY_LEADERBOARD, EMPTY_ROLL_STATS } from '#lib/game/demo';
 import { TOKEN_COOKIE } from '#lib/server/auth';
 import { serverGql } from '#lib/server/backend';
 
@@ -25,6 +32,8 @@ export const load: PageServerLoad = async ({ cookies }) => {
 			session: null,
 			isAdmin: false,
 			leaderboard: data ? mapLeaderboard(data.leaderboard) : EMPTY_LEADERBOARD,
+			recentGames: data?.recentGames?.map(mapRecentRoll) ?? [],
+			rollStats: data?.rollStats ? mapRollStats(data.rollStats) : EMPTY_ROLL_STATS,
 			initialCandles: data?.market.candles ?? [],
 			pendingGame: null,
 			serverNow: data?.market.serverNowMs || Date.now()
@@ -40,6 +49,8 @@ export const load: PageServerLoad = async ({ cookies }) => {
 		session: data.me ? mapSessionUser(data.me.user) : null,
 		isAdmin: Boolean(data.me?.isAdmin),
 		leaderboard: mapLeaderboard(data.leaderboard),
+		recentGames: data.recentGames.map(mapRecentRoll),
+		rollStats: mapRollStats(data.rollStats),
 		initialCandles: data.market.candles,
 		pendingGame: data.pendingGame ? mapGame(data.pendingGame) : null,
 		serverNow: data.market.serverNowMs || Date.now()

@@ -34,6 +34,8 @@
 			config: data.config,
 			session: data.session,
 			leaderboard: data.leaderboard,
+			recentGames: data.recentGames,
+			rollStats: data.rollStats,
 			pendingGame: data.pendingGame,
 			serverNow: data.serverNow,
 			demoMode: data.demoMode

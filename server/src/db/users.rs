@@ -5,23 +5,42 @@ use crate::amount::Amount;
 use super::models::UserRow;
 
 pub async fn get_or_create(pool: &PgPool, wallet: &str) -> Result<UserRow, sqlx::Error> {
-    sqlx::query_as::<_, UserRow>(
-        r#"
-        WITH inserted AS (
-            INSERT INTO users (wallet)
-            VALUES ($1)
+    if let Some(existing) = get_by_wallet(pool, wallet).await? {
+        return Ok(existing);
+    }
+
+    // Handles are random, so a collision with another player is possible even
+    // though the wallet is new. Retry a few times before giving up.
+    for _ in 0..8 {
+        let name = crate::names::generate();
+        match sqlx::query_as::<_, UserRow>(
+            r#"
+            INSERT INTO users (wallet, name)
+            VALUES ($1, $2)
             ON CONFLICT (wallet) DO NOTHING
             RETURNING *
+            "#,
         )
-        SELECT * FROM inserted
-        UNION ALL
-        SELECT * FROM users WHERE wallet = $1
-        LIMIT 1
-        "#,
-    )
-    .bind(wallet)
-    .fetch_one(pool)
-    .await
+        .bind(wallet)
+        .bind(&name)
+        .fetch_optional(pool)
+        .await
+        {
+            Ok(Some(user)) => return Ok(user),
+            Ok(None) => {
+                // Another request created this wallet first.
+                if let Some(existing) = get_by_wallet(pool, wallet).await? {
+                    return Ok(existing);
+                }
+            }
+            Err(error) if is_unique_violation(&error) => continue,
+            Err(error) => return Err(error),
+        }
+    }
+
+    Err(sqlx::Error::Protocol(
+        "could not allocate a unique player name".to_string(),
+    ))
 }
 
 pub async fn get_by_wallet(pool: &PgPool, wallet: &str) -> Result<Option<UserRow>, sqlx::Error> {
@@ -158,4 +177,11 @@ pub async fn refund_stake(
     .bind(user_id)
     .fetch_one(conn)
     .await
+}
+
+fn is_unique_violation(error: &sqlx::Error) -> bool {
+    error
+        .as_database_error()
+        .and_then(|error| error.code())
+        .is_some_and(|code| code == "23505")
 }

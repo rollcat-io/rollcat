@@ -62,6 +62,7 @@ pub enum LedgerKind {
 pub struct UserRow {
     pub id: i64,
     pub wallet: String,
+    pub name: String,
     pub balance: Amount,
     pub total_won: Amount,
     pub total_spent: Amount,
@@ -139,8 +140,30 @@ pub struct AdminSnapshot {
 #[derive(Debug, Clone, sqlx::FromRow)]
 pub struct LeaderboardEntry {
     pub wallet: String,
+    pub name: String,
     pub net: Amount,
     pub games: i64,
+}
+
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct RecentGameRow {
+    pub id: Uuid,
+    pub name: String,
+    pub direction: Direction,
+    pub stake: Amount,
+    pub payout: Amount,
+    pub status: GameStatus,
+    pub start_ts: i64,
+    pub end_ts: i64,
+    pub start_price: bigdecimal::BigDecimal,
+    pub end_price: Option<bigdecimal::BigDecimal>,
+    pub settled_at: Option<DateTime<Utc>>,
+}
+
+#[derive(Debug, Clone, Copy, Default, sqlx::FromRow)]
+pub struct RollStats {
+    pub wins: i64,
+    pub losses: i64,
 }
 
 #[derive(Debug, Clone, Copy, Default)]

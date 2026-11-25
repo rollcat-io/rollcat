@@ -23,6 +23,7 @@ dotenvy.workspace = true
 ed25519-dalek.workspace = true
 hmac.workspace = true
 num-traits.workspace = true
+petname.workspace = true
 rand.workspace = true
 reqwest.workspace = true
 serde.workspace = true

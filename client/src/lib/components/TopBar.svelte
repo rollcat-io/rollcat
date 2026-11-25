@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { shortWallet } from '#lib/game/economics';
 	import { useGameContext } from '#lib/game/context';
+	import Avatar from './Avatar.svelte';
 	import AccountMenu from './topbar/AccountMenu.svelte';
-	import DemoBanner from './topbar/DemoBanner.svelte';
+	import OutcomeTicker from './topbar/OutcomeTicker.svelte';
 	import SocialLinks from './topbar/SocialLinks.svelte';
 	import SoundToggle from './topbar/SoundToggle.svelte';
 
@@ -33,14 +33,17 @@
 <svelte:window onpointerdown={closeOnOutside} onkeydown={closeOnEscape} />
 
 <header class="pointer-events-none absolute inset-x-0 top-0 z-30 flex flex-col">
-	<DemoBanner />
+	{#if !demoOnly}
+		<OutcomeTicker />
+	{/if}
 
 	<div
-		class="flex items-center justify-between gap-3 bg-[linear-gradient(180deg,rgba(5,3,12,0.94)_0%,rgba(5,3,12,0.6)_55%,transparent_100%)] px-4.5 pt-3.5 pb-7.5 max-sm:gap-2 max-sm:px-3 max-sm:pt-2.5 max-sm:pb-6.5"
+		class="flex items-center justify-end gap-3 bg-[linear-gradient(180deg,rgba(5,3,12,0.94)_0%,rgba(5,3,12,0.6)_55%,transparent_100%)] px-4.5 pb-7.5 max-sm:gap-2 max-sm:px-3 max-sm:pb-6.5 {demoOnly
+			? 'pt-[calc(14px+env(safe-area-inset-top,0px))] max-sm:pt-[calc(10px+env(safe-area-inset-top,0px))]'
+			: 'pt-3.5 max-sm:pt-2.5'}"
 	>
-		<SocialLinks />
-
 		<div class="pointer-events-auto flex items-center gap-2">
+			<SocialLinks />
 			<SoundToggle />
 
 			{#if demoOnly}
@@ -68,8 +71,9 @@
 					>
 						{#if session}
 							<span class="size-1.5 rounded-full bg-neon shadow-[0_0_8px_var(--color-neon)]"></span>
-							<span class="font-display text-[11px] tracking-[0.08em]"
-								>{shortWallet(session.wallet)}</span
+							<Avatar seed={session.name} size={17} class="ring-1 ring-violet/45" />
+							<span class="max-w-28 truncate font-display text-[11px] tracking-[0.08em]"
+								>{session.name}</span
 							>
 						{:else}
 							<span>LOG IN</span>

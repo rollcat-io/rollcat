@@ -1,15 +1,38 @@
-import type { Candle, Direction, GameView, Leaderboard } from '#lib/game/types';
+import type {
+	Candle,
+	Direction,
+	GameView,
+	Leaderboard,
+	RecentRoll,
+	RollStats
+} from '#lib/game/types';
 
 import {
 	GAME_QUERY,
 	LEADERBOARD_QUERY,
 	MARKET_QUERY,
 	PENDING_GAME_QUERY,
-	PLAY_MUTATION
+	PLAY_MUTATION,
+	SOCIAL_QUERY
 } from './documents';
-import type { GameDto, GameStateDto, LeaderboardDto, MarketDto, PlayResultDto } from './dto';
+import type {
+	GameDto,
+	GameStateDto,
+	LeaderboardDto,
+	MarketDto,
+	PlayResultDto,
+	RecentGameDto,
+	RollStatsDto
+} from './dto';
 import { gql } from './graphql';
-import { mapGame, mapLeaderboard, mapMarket, toUnits } from './mappers';
+import {
+	mapGame,
+	mapLeaderboard,
+	mapMarket,
+	mapRecentRoll,
+	mapRollStats,
+	toUnits
+} from './mappers';
 
 export interface PlayResponse {
 	game: GameView;
@@ -52,6 +75,23 @@ export async function requestLeaderboard(): Promise<Leaderboard | null> {
 	try {
 		const data = await gql<{ leaderboard: LeaderboardDto }>(LEADERBOARD_QUERY);
 		return mapLeaderboard(data.leaderboard);
+	} catch {
+		return null;
+	}
+}
+
+export interface SocialFeed {
+	recentGames: RecentRoll[];
+	stats: RollStats;
+}
+
+export async function requestSocialFeed(): Promise<SocialFeed | null> {
+	try {
+		const data = await gql<{ rollStats: RollStatsDto; recentGames: RecentGameDto[] }>(SOCIAL_QUERY);
+		return {
+			recentGames: data.recentGames.map(mapRecentRoll),
+			stats: mapRollStats(data.rollStats)
+		};
 	} catch {
 		return null;
 	}

@@ -1,4 +1,11 @@
-import type { GameMode, Leaderboard, PublicConfig, ResultFlash } from '#lib/game/types';
+import type {
+	GameMode,
+	Leaderboard,
+	PublicConfig,
+	RecentRoll,
+	ResultFlash,
+	RollStats
+} from '#lib/game/types';
 import { unitsPerToken } from '#lib/game/economics';
 import type { ActiveBet } from '#lib/game/bet';
 import {
@@ -27,6 +34,8 @@ export class GameState {
 	active = $state<ActiveBet | null>(null);
 	lastResult = $state<ResultFlash | null>(null);
 	leaderboard = $state<Leaderboard>({ winners: [], losers: [] });
+	recentGames = $state<RecentRoll[]>([]);
+	rollStats = $state<RollStats>({ wins: 0, losses: 0 });
 	demoBalanceUnits = $state(0);
 	placing = $state(false);
 	error = $state<string | null>(null);
