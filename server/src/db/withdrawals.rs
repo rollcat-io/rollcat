@@ -3,7 +3,10 @@ use uuid::Uuid;
 
 use crate::{amount::Amount, error::AppResult};
 
-use super::{models::LedgerKind, users};
+use super::{
+    models::{LedgerKind, WithdrawalStatus},
+    users,
+};
 
 pub struct ReservedWithdrawal {
     pub id: Uuid,
@@ -55,7 +58,11 @@ pub async fn mark_sent(
     signature: &str,
     confirmed: bool,
 ) -> Result<(), sqlx::Error> {
-    let status = if confirmed { "confirmed" } else { "sent" };
+    let status = if confirmed {
+        WithdrawalStatus::Confirmed
+    } else {
+        WithdrawalStatus::Sent
+    };
     sqlx::query(
         r#"
         UPDATE withdrawals

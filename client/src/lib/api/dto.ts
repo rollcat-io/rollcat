@@ -1,5 +1,5 @@
 export type AmountValue = string;
-export type NetworkValue = 'mainnet' | 'testnet' | 'localnet';
+export type NetworkValue = 'mainnet' | 'devnet' | 'testnet' | 'localnet';
 export type DirectionValue = 'up' | 'down';
 export type GameStatusValue = 'pending' | 'won' | 'lost' | 'void';
 export type PlayDisabledReasonValue =

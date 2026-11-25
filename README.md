@@ -164,7 +164,7 @@ defaults live in code.
 | `AUTH_SECRET`             | dev fallback    | HMAC secret for bearer tokens. **Set in production**            |
 | `AUTH_DOMAIN`             | `localhost`     | Domain shown in the signed login message                        |
 | `SESSION_TTL_SECONDS`     | 30 days         | Bearer token lifetime                                           |
-| `SOLANA_NETWORK`          | `mainnet`       | `mainnet`, `testnet`, or `localnet`                             |
+| `SOLANA_NETWORK`          | `mainnet`       | `mainnet`, `devnet`, `testnet`, or `localnet`                   |
 | `RPC_URL`                 | network default | Server-side Solana RPC. Can contain an API key                  |
 | `PUBLIC_RPC_URL`          | network default | Exposed to the browser for wallet-sent deposits                 |
 | `GAME_DURATION_SECONDS`   | `5`             | Clamped 1–120                                                   |

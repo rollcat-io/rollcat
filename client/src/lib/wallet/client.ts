@@ -6,6 +6,7 @@ export type WalletInfo = ReturnType<WalletClient['wallet']['getState']>['wallets
 
 const CHAINS: Record<PublicConfig['network'], WalletPluginConfig['chain']> = {
 	mainnet: 'solana:mainnet',
+	devnet: 'solana:devnet',
 	testnet: 'solana:testnet',
 	localnet: 'solana:localnet'
 };

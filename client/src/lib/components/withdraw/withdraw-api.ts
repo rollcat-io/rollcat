@@ -5,6 +5,7 @@ import { gql } from '#lib/api/graphql';
 import { toUnits } from '#lib/api/mappers';
 
 export function explorerUrl(network: PublicConfig['network'], signature: string): string {
+	if (network === 'devnet') return `https://solscan.io/tx/${signature}?cluster=devnet`;
 	if (network === 'testnet') return `https://solscan.io/tx/${signature}?cluster=testnet`;
 	if (network === 'localnet') {
 		return `https://explorer.solana.com/tx/${signature}?cluster=custom&customUrl=http%3A%2F%2Flocalhost%3A8899`;

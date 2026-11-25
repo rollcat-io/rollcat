@@ -21,6 +21,7 @@ const MAX_STAKE_UNITS: i128 = 10i128.pow(15);
 pub enum Network {
     #[default]
     Mainnet,
+    Devnet,
     Testnet,
     Localnet,
 }
@@ -28,6 +29,7 @@ pub enum Network {
 impl Network {
     fn parse(raw: &str) -> Self {
         match raw.trim().to_ascii_lowercase().as_str() {
+            "devnet" => Self::Devnet,
             "testnet" => Self::Testnet,
             "localnet" | "localhost" => Self::Localnet,
             _ => Self::Mainnet,
@@ -37,6 +39,7 @@ impl Network {
     pub fn default_rpc(self) -> &'static str {
         match self {
             Self::Mainnet => "https://api.mainnet-beta.solana.com",
+            Self::Devnet => "https://api.devnet.solana.com",
             Self::Testnet => "https://api.testnet.solana.com",
             Self::Localnet => "http://127.0.0.1:8899",
         }
@@ -330,5 +333,23 @@ mod tests {
         assert_eq!(lamports_to_sol(1_000_000_000), "1");
         assert_eq!(lamports_to_sol(500_000_000), "0.5");
         assert_eq!(lamports_to_sol(1), "0.000000001");
+    }
+
+    #[test]
+    fn network_parses_known_clusters() {
+        assert_eq!(Network::parse("mainnet"), Network::Mainnet);
+        assert_eq!(Network::parse("devnet"), Network::Devnet);
+        assert_eq!(Network::parse(" Devnet "), Network::Devnet);
+        assert_eq!(Network::parse("testnet"), Network::Testnet);
+        assert_eq!(Network::parse("localnet"), Network::Localnet);
+        assert_eq!(Network::parse("localhost"), Network::Localnet);
+    }
+
+    #[test]
+    fn network_default_rpc_matches_cluster() {
+        assert_eq!(
+            Network::Devnet.default_rpc(),
+            "https://api.devnet.solana.com"
+        );
     }
 }
