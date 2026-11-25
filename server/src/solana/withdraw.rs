@@ -23,7 +23,9 @@ pub struct Broadcast {
     pub failed: bool,
 }
 
-/// Sends SOL from the treasury to `destination`. The treasury pays the fee.
+/// Sends `amount` SOL from the treasury to `destination`. `amount` is the net
+/// amount after the withdrawal fee has been withheld; the treasury still signs
+/// and pays the network fee, which the withheld fee covers.
 pub async fn send_sol_from_treasury(
     config: &Config,
     client: &SolanaClient,

@@ -18,6 +18,8 @@ export interface WithdrawalResult {
 	balanceUnits?: number;
 	confirmed?: boolean;
 	amount?: number;
+	fee?: number;
+	net?: number;
 }
 
 export async function submitWithdrawal(
@@ -33,6 +35,8 @@ export async function submitWithdrawal(
 			signature: data.withdraw.signature,
 			confirmed: data.withdraw.confirmed,
 			amount: toUnits(data.withdraw.amount),
+			fee: toUnits(data.withdraw.fee),
+			net: toUnits(data.withdraw.net),
 			balanceUnits: toUnits(data.withdraw.balance)
 		};
 	} catch (error) {

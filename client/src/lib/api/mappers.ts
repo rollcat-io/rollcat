@@ -45,6 +45,7 @@ export function mapConfig(dto: ConfigDto): PublicConfig {
 		durationSeconds: dto.durationSeconds,
 		stakeAmount: toUnits(dto.stakeAmount),
 		minWithdrawAmount: toUnits(dto.minWithdrawAmount),
+		withdrawFee: toUnits(dto.withdrawFee),
 		network: dto.network,
 		treasuryAddress: dto.treasuryAddress,
 		publicRpcUrl: dto.publicRpcUrl,

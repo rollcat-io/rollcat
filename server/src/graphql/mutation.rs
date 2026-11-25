@@ -196,6 +196,16 @@ impl Mutation {
             .unwrap_or(&user.wallet)
             .to_string();
 
+        // The player pays their own on-chain costs: the fee is withheld from
+        // the withdrawal and only the net amount is transferred.
+        let fee = state.config.withdrawal_fee(amount);
+        let net = amount - fee;
+        if net <= Amount::ZERO {
+            return gql_err(AppError::bad_request(
+                "Withdrawal is too small to cover the fee",
+            ));
+        }
+
         let Some(reserved) = withdrawals::reserve(&state.db, user.id, &destination, amount).await?
         else {
             return gql_err(AppError::bad_request(
@@ -207,7 +217,7 @@ impl Mutation {
             &state.config,
             &state.solana,
             &destination,
-            amount,
+            net,
         )
         .await
         {
@@ -236,6 +246,8 @@ impl Mutation {
             signature: broadcast.signature,
             confirmed: broadcast.confirmed,
             amount,
+            fee,
+            net,
             balance: reserved.balance,
         })
     }

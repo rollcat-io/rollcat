@@ -9,6 +9,8 @@ use crate::amount::Amount;
 const DEV_AUTH_SECRET: &str = "rollcat-development-secret-do-not-use-in-production";
 const DEFAULT_SESSION_TTL_SECONDS: i64 = 60 * 60 * 24 * 30;
 const DEFAULT_DURATION_SECONDS: i64 = 5;
+/// Fixed withdrawal fee, in lamports (0.01 SOL).
+const DEFAULT_WITHDRAW_FEE_LAMPORTS: i128 = 10_000_000;
 
 /// Native SOL precision. All amounts are lamports.
 pub const SOL_DECIMALS: u8 = 9;
@@ -57,6 +59,9 @@ pub struct Config {
     pub game_duration_seconds: i64,
     pub stake_amount: Amount,
     pub min_withdraw_amount: Amount,
+    /// Fixed withdrawal fee in lamports, deducted from the amount the player
+    /// receives so they cover their own on-chain costs.
+    pub withdraw_fee: Amount,
     pub solvency_buffer: Amount,
     pub network: Network,
     pub rpc_url: String,
@@ -115,6 +120,11 @@ impl Config {
                 "MIN_WITHDRAW_AMOUNT",
                 Amount::one_token(SOL_DECIMALS).get(),
             )?),
+            withdraw_fee: Amount(parse_fee_amount(
+                &env_string("WITHDRAW_FEE_AMOUNT"),
+                "WITHDRAW_FEE_AMOUNT",
+                DEFAULT_WITHDRAW_FEE_LAMPORTS,
+            )?),
             solvency_buffer: Amount(parse_clamped(
                 &env_string("SOLVENCY_BUFFER_AMOUNT"),
                 0,
@@ -151,6 +161,12 @@ impl Config {
     pub fn using_default_auth_secret(&self) -> bool {
         self.auth_secret == DEV_AUTH_SECRET
     }
+
+    /// The fixed fee withheld from a withdrawal, in lamports. Capped at the
+    /// withdrawal amount so the fee can never exceed what the player asked for.
+    pub fn withdrawal_fee(&self, amount: Amount) -> Amount {
+        Amount(self.withdraw_fee.get().min(amount.get()).max(0))
+    }
 }
 
 impl std::fmt::Debug for Config {
@@ -165,6 +181,7 @@ impl std::fmt::Debug for Config {
             .field("game_duration_seconds", &self.game_duration_seconds)
             .field("stake_amount", &self.stake_amount)
             .field("min_withdraw_amount", &self.min_withdraw_amount)
+            .field("withdraw_fee", &self.withdraw_fee)
             .field("solvency_buffer", &self.solvency_buffer)
             .field("network", &self.network)
             .field("rpc_url", &self.rpc_url)
@@ -231,6 +248,26 @@ fn parse_amount(raw: &str, key: &str, fallback: i128) -> Result<i128> {
     };
     if lamports < 1 {
         anyhow::bail!("{key} must be at least 1 lamport (0.000000001 SOL)");
+    }
+    Ok(lamports.min(MAX_STAKE_UNITS))
+}
+
+/// Like [`parse_amount`], but a fixed fee may be zero to disable it.
+fn parse_fee_amount(raw: &str, key: &str, fallback: i128) -> Result<i128> {
+    let value = raw.trim();
+    if value.is_empty() {
+        return Ok(fallback);
+    }
+    let lamports = if value.contains('.') {
+        sol_to_lamports(value)
+            .with_context(|| format!("{key} `{value}` is not a valid SOL amount"))?
+    } else {
+        value
+            .parse::<i128>()
+            .with_context(|| format!("{key} `{value}` is not a valid lamport amount"))?
+    };
+    if lamports < 0 {
+        anyhow::bail!("{key} must not be negative");
     }
     Ok(lamports.min(MAX_STAKE_UNITS))
 }
@@ -326,6 +363,58 @@ mod tests {
             parse_amount("0.5", "MIN_WITHDRAW_AMOUNT", default).unwrap(),
             500_000_000
         );
+    }
+
+    #[test]
+    fn withdraw_fee_is_a_fixed_amount() {
+        assert_eq!(
+            parse_fee_amount("", "WITHDRAW_FEE_AMOUNT", DEFAULT_WITHDRAW_FEE_LAMPORTS).unwrap(),
+            DEFAULT_WITHDRAW_FEE_LAMPORTS
+        );
+        assert_eq!(
+            parse_fee_amount("0.01", "WITHDRAW_FEE_AMOUNT", DEFAULT_WITHDRAW_FEE_LAMPORTS).unwrap(),
+            10_000_000
+        );
+        // Zero is allowed so the fee can be disabled.
+        assert_eq!(
+            parse_fee_amount("0", "WITHDRAW_FEE_AMOUNT", DEFAULT_WITHDRAW_FEE_LAMPORTS).unwrap(),
+            0
+        );
+        assert!(parse_fee_amount("-1", "WITHDRAW_FEE_AMOUNT", 0).is_err());
+    }
+
+    #[test]
+    fn withdraw_fee_is_the_same_for_every_amount() {
+        let config = Config {
+            database_url: String::new(),
+            bind_addr: "0.0.0.0:0".parse().unwrap(),
+            auth_secret: String::new(),
+            auth_domain: String::new(),
+            session_ttl_seconds: 0,
+            game_duration_seconds: 0,
+            stake_amount: Amount::ZERO,
+            min_withdraw_amount: Amount::ZERO,
+            withdraw_fee: Amount(DEFAULT_WITHDRAW_FEE_LAMPORTS),
+            solvency_buffer: Amount::ZERO,
+            network: Network::Mainnet,
+            rpc_url: String::new(),
+            public_rpc_url: String::new(),
+            treasury_address: None,
+            treasury_private_key: None,
+            admin_wallet: None,
+            cors_origins: Vec::new(),
+            max_deposit_age_seconds: 0,
+            request_timeout: Duration::from_secs(1),
+        };
+
+        // 0.1 SOL and 1 SOL both pay the same fixed 0.01 SOL fee.
+        assert_eq!(config.withdrawal_fee(Amount(100_000_000)).get(), 10_000_000);
+        assert_eq!(
+            config.withdrawal_fee(Amount(1_000_000_000)).get(),
+            10_000_000
+        );
+        // The fee never exceeds the withdrawal amount.
+        assert_eq!(config.withdrawal_fee(Amount(150)).get(), 150);
     }
 
     #[test]

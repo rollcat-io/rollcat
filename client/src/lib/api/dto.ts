@@ -10,6 +10,7 @@ export interface ConfigDto {
 	durationSeconds: number;
 	stakeAmount: AmountValue;
 	minWithdrawAmount: AmountValue;
+	withdrawFee: AmountValue;
 	network: NetworkValue;
 	treasuryAddress: string | null;
 	publicRpcUrl: string;
@@ -106,6 +107,8 @@ export interface WithdrawResultDto {
 	signature: string;
 	confirmed: boolean;
 	amount: AmountValue;
+	fee: AmountValue;
+	net: AmountValue;
 	balance: AmountValue;
 }
 

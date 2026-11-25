@@ -8,12 +8,14 @@
 		signature,
 		confirmed,
 		amount,
+		fee,
 		decimals,
 		network
 	}: {
 		signature: string;
 		confirmed: boolean;
 		amount: number;
+		fee: number;
 		decimals: number;
 		network: PublicConfig['network'];
 	} = $props();
@@ -29,6 +31,12 @@
 		{formatTokenAmount(amount, decimals)}
 		<SolanaMark size={15} />
 	</div>
+	{#if fee > 0}
+		<div class="mt-1 text-[8px] tracking-[0.14em] text-muted">
+			FEE {formatTokenAmount(fee, decimals, decimals)}
+			<SolanaMark size={10} />
+		</div>
+	{/if}
 	<div class="mt-2.5 text-[9px] text-muted">
 		{confirmed ? 'Confirmed on-chain.' : 'Broadcast. Confirmation is still pending.'}
 	</div>

@@ -48,6 +48,7 @@ export const CONFIG_FIELDS = `
 		durationSeconds
 		stakeAmount
 		minWithdrawAmount
+		withdrawFee
 		network
 		treasuryAddress
 		publicRpcUrl
@@ -169,6 +170,8 @@ export const WITHDRAW_MUTATION = `
 			signature
 			confirmed
 			amount
+			fee
+			net
 			balance
 		}
 	}

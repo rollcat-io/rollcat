@@ -40,6 +40,7 @@ impl Query {
             duration_seconds: state.config.game_duration_seconds as i32,
             stake_amount: state.config.stake_amount,
             min_withdraw_amount: state.config.min_withdraw_amount,
+            withdraw_fee: state.config.withdraw_fee,
             network: state.config.network,
             treasury_address: status.address.clone(),
             public_rpc_url: state.config.public_rpc_url.clone(),

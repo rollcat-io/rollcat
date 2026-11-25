@@ -1,11 +1,12 @@
 <script lang="ts">
-	import { formatTokenAmount } from '#lib/game/economics';
+	import { formatTokenAmount, parseTokenAmount } from '#lib/game/economics';
 	import SolanaMark from '../SolanaMark.svelte';
 
 	let {
 		balance,
 		decimals,
 		minWithdrawAmount,
+		withdrawFee,
 		amount = $bindable(),
 		destination = $bindable(),
 		busy,
@@ -16,6 +17,7 @@
 		balance: number;
 		decimals: number;
 		minWithdrawAmount: number;
+		withdrawFee: number;
 		amount: string;
 		destination: string;
 		busy: boolean;
@@ -23,6 +25,10 @@
 		onmax: () => void;
 		onsubmit: () => void;
 	} = $props();
+
+	const parsed = $derived(parseTokenAmount(amount, decimals) ?? 0);
+	const receiveUnits = $derived(Math.max(0, parsed - withdrawFee));
+	const showFee = $derived(withdrawFee > 0);
 </script>
 
 <div class="mb-4 flex items-baseline justify-between text-[8px] tracking-[0.2em] text-muted">
@@ -60,10 +66,36 @@
 	/>
 </label>
 
-	<p class="mt-1 mb-3.5 text-[9px] leading-normal text-muted">
-		Withdrawals are sent on-chain from the house wallet. Minimum
-		{formatTokenAmount(minWithdrawAmount, decimals)} SOL.
-	</p>
+{#if showFee}
+	<div class="mb-3 flex flex-col gap-1.5 rounded-lg border border-white/8 bg-white/2 px-2.5 py-2">
+		<div class="flex items-center justify-between text-[8px] tracking-[0.16em] text-muted">
+			<span>FEE</span>
+			<span class="text-[#f1f4ff]">
+				{formatTokenAmount(withdrawFee, decimals, decimals)}
+				<SolanaMark size={11} />
+			</span>
+		</div>
+		{#if parsed > 0}
+			<div class="flex items-center justify-between text-[8px] tracking-[0.16em] text-muted">
+				<span>YOU RECEIVE</span>
+				<span class="font-display text-[11px] tracking-[0.04em] text-neon">
+					{formatTokenAmount(receiveUnits, decimals, decimals)}
+					<SolanaMark size={11} />
+				</span>
+			</div>
+		{/if}
+	</div>
+{/if}
+
+<p class="mt-1 mb-3.5 text-[9px] leading-normal text-muted">
+	Withdrawals are sent on-chain from the house wallet.
+	{#if withdrawFee > 0}
+		A fixed {formatTokenAmount(withdrawFee, decimals, decimals)} SOL fee covers the network cost, so the
+		amount received is slightly lower.
+	{/if}
+	Minimum
+	{formatTokenAmount(minWithdrawAmount, decimals)} SOL.
+</p>
 
 {#if error}
 	<div

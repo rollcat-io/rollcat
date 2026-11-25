@@ -170,6 +170,7 @@ defaults live in code.
 | `GAME_DURATION_SECONDS`   | `5`             | Clamped 1–120                                                   |
 | `STAKE_AMOUNT`            | 1 SOL           | Fixed stake per round. `0.1` is SOL; a bare integer is lamports |
 | `MIN_WITHDRAW_AMOUNT`     | 1 SOL           | Smallest withdrawal. `0.1` is SOL; a bare integer is lamports   |
+| `WITHDRAW_FEE_AMOUNT`     | 0.01 SOL        | Fixed fee deducted from each withdrawal. `0.01` is SOL; `0` disables |
 | `TREASURY_ADDRESS`        | —               | Deposit address; derived from the key if omitted                |
 | `TREASURY_PRIVATE_KEY`    | —               | Base58 secret key or JSON byte array. Required for withdrawals  |
 | `ADMIN_WALLET`            | —               | Wallet address allowed into the admin API                       |
@@ -207,10 +208,12 @@ credited—by design.
 
 ### Withdrawals
 
-`withdraw(amount, destination)` debits the internal balance, broadcasts a native SOL transfer from
-the treasury, and records the signature. The treasury wallet pays the network fee. A broadcast
-failure is refunded. A confirmation timeout is **not** refunded, because the transaction may still
-land; the admin can reconcile it.
+`withdraw(amount, destination)` debits the internal balance, withholds a fixed withdrawal fee
+(`WITHDRAW_FEE_AMOUNT`, default 0.01 SOL), broadcasts a native SOL transfer of the net amount from
+the treasury, and records the signature. Withholding the fee means the player covers their own
+on-chain cost instead of the treasury: withdrawing `1` SOL sends `0.99` SOL. A broadcast failure
+is refunded. A confirmation timeout is **not** refunded, because the transaction may still land;
+the admin can reconcile it.
 
 ## Admin
 

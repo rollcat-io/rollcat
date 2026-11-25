@@ -15,10 +15,12 @@
 	let signature = $state<string | null>(null);
 	let confirmed = $state(false);
 	let withdrawnAmount = $state(0);
+	let withdrawnFee = $state(0);
 
 	const balance = $derived(auth.session?.balanceUnits ?? 0);
 	const decimals = $derived(game.config?.decimals ?? 9);
 	const minWithdrawAmount = $derived(game.config?.minWithdrawAmount ?? 0);
+	const withdrawFee = $derived(game.config?.withdrawFee ?? 0);
 	const parsed = $derived(parseTokenAmount(amount, decimals));
 	const network = $derived(game.config?.network ?? 'mainnet');
 
@@ -36,6 +38,10 @@
 			error = 'Amount is larger than your balance';
 			return;
 		}
+		if (parsed <= withdrawFee) {
+			error = 'Amount is too small to cover the fee';
+			return;
+		}
 		if (!destination.trim()) {
 			error = 'Enter a destination wallet';
 			return;
@@ -46,7 +52,8 @@
 			const data = await submitWithdrawal(parsed, destination);
 			signature = data.signature;
 			confirmed = Boolean(data.confirmed);
-			withdrawnAmount = data.amount ?? parsed;
+			withdrawnAmount = data.net ?? data.amount ?? parsed;
+			withdrawnFee = data.fee ?? 0;
 			if (typeof data.balanceUnits === 'number') auth.updateBalance(data.balanceUnits);
 			amount = '';
 		} catch (err) {
@@ -59,12 +66,20 @@
 
 <Modal title="WITHDRAW SOL" onclose={() => (game.withdrawOpen = false)}>
 	{#if signature}
-		<WithdrawSuccess {signature} {confirmed} amount={withdrawnAmount} {decimals} {network} />
+		<WithdrawSuccess
+			{signature}
+			{confirmed}
+			amount={withdrawnAmount}
+			fee={withdrawnFee}
+			{decimals}
+			{network}
+		/>
 	{:else}
 		<WithdrawForm
 			{balance}
 			{decimals}
 			{minWithdrawAmount}
+			{withdrawFee}
 			bind:amount
 			bind:destination
 			{busy}

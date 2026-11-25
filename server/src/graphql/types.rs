@@ -48,6 +48,7 @@ pub struct PublicConfig {
     pub duration_seconds: i32,
     pub stake_amount: Amount,
     pub min_withdraw_amount: Amount,
+    pub withdraw_fee: Amount,
     pub network: Network,
     pub treasury_address: Option<String>,
     pub public_rpc_url: String,
@@ -157,7 +158,12 @@ pub struct DepositResult {
 pub struct WithdrawResult {
     pub signature: String,
     pub confirmed: bool,
+    /// Gross amount debited from the player's balance.
     pub amount: Amount,
+    /// Fee retained from the withdrawal.
+    pub fee: Amount,
+    /// Net amount actually sent on-chain.
+    pub net: Amount,
     pub balance: Amount,
 }
 
