@@ -64,7 +64,7 @@
 	}
 </script>
 
-<Modal title="WITHDRAW SOL" onclose={() => (game.withdrawOpen = false)}>
+<Modal title="WITHDRAW SOL" onclose={() => (game.withdrawOpen = false)} wide>
 	{#if signature}
 		<WithdrawSuccess
 			{signature}
