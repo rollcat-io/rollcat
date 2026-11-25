@@ -31,6 +31,7 @@ export class GameState {
 	placing = $state(false);
 	error = $state<string | null>(null);
 	now = $state(Date.now());
+	fundingOpen = $state(false);
 	depositOpen = $state(false);
 	withdrawOpen = $state(false);
 

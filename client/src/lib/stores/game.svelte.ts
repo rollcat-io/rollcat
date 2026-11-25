@@ -102,8 +102,18 @@ export class GameStore extends GameState {
 		this.error = null;
 	}
 
+	openFunding(): void {
+		if (this.demoOnly) return;
+		if (!this.auth.session) {
+			this.auth.openModal();
+			return;
+		}
+		this.fundingOpen = true;
+	}
+
 	openDeposit(): void {
 		if (this.demoOnly) return;
+		this.fundingOpen = false;
 		if (!this.auth.session) {
 			this.auth.openModal();
 			return;
@@ -113,6 +123,7 @@ export class GameStore extends GameState {
 
 	openWithdraw(): void {
 		if (this.demoOnly) return;
+		this.fundingOpen = false;
 		if (!this.auth.session) {
 			this.auth.openModal();
 			return;

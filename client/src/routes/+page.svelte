@@ -5,6 +5,7 @@
 	import Chart from '#lib/components/Chart.svelte';
 	import DepositModal from '#lib/components/DepositModal.svelte';
 	import ErrorToast from '#lib/components/ErrorToast.svelte';
+	import FundingModal from '#lib/components/FundingModal.svelte';
 	import Leaderboard from '#lib/components/Leaderboard.svelte';
 	import LoginModal from '#lib/components/LoginModal.svelte';
 	import PriceHud from '#lib/components/PriceHud.svelte';
@@ -91,6 +92,9 @@
 
 	{#if auth.modalOpen && !data.demoMode}
 		<LoginModal {auth} onAuthenticated={() => game.onAuthenticated()} />
+	{/if}
+	{#if game.fundingOpen && !data.demoMode}
+		<FundingModal />
 	{/if}
 	{#if game.depositOpen && !data.demoMode}
 		<DepositModal />

@@ -4,11 +4,13 @@
 
 	let {
 		title,
+		label,
 		onclose,
 		children,
 		wide = false
 	}: {
-		title: string;
+		title?: string;
+		label?: string;
 		onclose: () => void;
 		children: Snippet;
 		wide?: boolean;
@@ -40,21 +42,30 @@
 			: ''}"
 		role="dialog"
 		aria-modal="true"
-		aria-label={title}
+		aria-label={label ?? title ?? 'Dialog'}
 		tabindex="-1"
 		bind:this={panel}
 	>
-		<div class="mb-4 flex items-center justify-between gap-3">
-			<h2 class="m-0 font-display text-[15px] font-bold tracking-[0.24em] text-[#f0f3ff]">
-				{title}
-			</h2>
+		{#if title}
+			<div class="mb-4 flex items-center justify-between gap-3">
+				<h2 class="m-0 font-display text-[15px] font-bold tracking-[0.24em] text-[#f0f3ff]">
+					{title}
+				</h2>
+				<button
+					type="button"
+					class="grid size-7.5 cursor-pointer place-items-center rounded-full border border-white/10 bg-transparent text-lg leading-none text-muted hover:border-white/25 hover:text-white"
+					aria-label="Close"
+					onclick={onclose}>×</button
+				>
+			</div>
+		{:else}
 			<button
 				type="button"
-				class="grid size-7.5 cursor-pointer place-items-center rounded-full border border-white/10 bg-transparent text-lg leading-none text-muted hover:border-white/25 hover:text-white"
+				class="absolute top-4 right-4 grid size-7.5 cursor-pointer place-items-center rounded-full border border-white/10 bg-transparent text-lg leading-none text-muted hover:border-white/25 hover:text-white"
 				aria-label="Close"
 				onclick={onclose}>×</button
 			>
-		</div>
+		{/if}
 		{@render children()}
 	</div>
 </div>

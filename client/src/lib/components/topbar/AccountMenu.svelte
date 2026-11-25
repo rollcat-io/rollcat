@@ -34,16 +34,6 @@
 		game.setMode('demo');
 	}
 
-	function deposit(): void {
-		onclose();
-		game.openDeposit();
-	}
-
-	function withdraw(): void {
-		onclose();
-		game.openWithdraw();
-	}
-
 	function resetDemo(): void {
 		onclose();
 		game.resetDemo();
@@ -66,8 +56,6 @@
 			{shortWallet(session.wallet, 6, 6)}
 		</div>
 		{#if mode === 'live'}
-			<button type="button" role="menuitem" class={menuItem} onclick={deposit}>DEPOSIT</button>
-			<button type="button" role="menuitem" class={menuItem} onclick={withdraw}>WITHDRAW</button>
 			<button type="button" role="menuitem" class={menuItem} onclick={goDemo}>DEMO MODE</button>
 		{:else}
 			<button type="button" role="menuitem" class={menuItem} onclick={goLive}>GO LIVE</button>

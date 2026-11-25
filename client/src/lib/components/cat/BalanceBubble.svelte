@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { formatTokenAmount } from '#lib/game/economics';
+	import { useGameContext } from '#lib/game/context';
 	import SolanaMark from '../SolanaMark.svelte';
 
 	let {
@@ -8,17 +9,12 @@
 		live = false
 	}: { balance: number; decimals: number; live?: boolean } = $props();
 
+	const { game } = useGameContext();
+
 	const label = $derived(live ? 'SOL balance' : 'Demo SOL balance');
 </script>
 
-<div
-	class="relative inline-flex motion-safe:animate-bubble-in"
-	role="status"
-	aria-live="polite"
-	title={label}
->
-	<span class="sr-only">{label} </span>
-
+{#snippet orb()}
 	<div
 		class="pointer-events-none absolute inset-0 rounded-[50%] border bg-[#080514]/88 backdrop-blur-[6px] {live
 			? 'border-neon/35 shadow-[0_6px_20px_rgba(0,0,0,0.45),0_0_18px_rgba(61,255,192,0.16)]'
@@ -48,4 +44,24 @@
 			{formatTokenAmount(balance, decimals)}
 		</span>
 	</div>
+{/snippet}
+
+<div class="relative inline-flex motion-safe:animate-bubble-in">
+	{#if live}
+		<button
+			type="button"
+			class="pointer-events-auto relative inline-flex cursor-pointer overflow-visible rounded-full border-0 bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-neon/70"
+			aria-label={`${label}: ${formatTokenAmount(balance, decimals)}. Deposit or withdraw.`}
+			aria-haspopup="dialog"
+			title={label}
+			onclick={() => game.openFunding()}
+		>
+			{@render orb()}
+		</button>
+	{:else}
+		<div role="status" aria-live="polite" title={label}>
+			<span class="sr-only">{label} </span>
+			{@render orb()}
+		</div>
+	{/if}
 </div>
