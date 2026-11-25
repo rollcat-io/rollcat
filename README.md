@@ -168,7 +168,7 @@ defaults live in code.
 | `RPC_URL`                 | network default | Server-side Solana RPC. Can contain an API key                  |
 | `PUBLIC_RPC_URL`          | network default | Exposed to the browser for wallet-sent deposits                 |
 | `GAME_DURATION_SECONDS`   | `5`             | Clamped 1–120                                                   |
-| `STAKE_AMOUNT`            | 1 SOL           | Fixed stake per round, in lamports                               |
+| `STAKE_AMOUNT`            | 1 SOL           | Fixed stake per round. `0.1` is SOL; a bare integer is lamports |
 | `TREASURY_ADDRESS`        | —               | Deposit address; derived from the key if omitted                |
 | `TREASURY_PRIVATE_KEY`    | —               | Base58 secret key or JSON byte array. Required for withdrawals  |
 | `ADMIN_WALLET`            | —               | Wallet address allowed into the admin API                       |

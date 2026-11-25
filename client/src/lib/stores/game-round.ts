@@ -1,6 +1,6 @@
 import type { Direction, GameView } from '#lib/game/types';
 import { generateUUID } from '#lib/game/uuid';
-import { calcPayoutUnits, resolveOutcome } from '#lib/game/economics';
+import { calcPayoutUnits, formatTokenAmount, resolveOutcome } from '#lib/game/economics';
 import { createDemoBet, liveBetFromGame, type ActiveBet } from '#lib/game/bet';
 import { liveDisabledText } from '#lib/game/messages';
 import { requestPendingGame, requestPlaceBet } from '#lib/api/game';
@@ -53,7 +53,8 @@ export async function placeBet(store: GameStore, direction: Direction): Promise<
 		return;
 	}
 	if (store.mode === 'live' && store.balanceUnits < debitUnits) {
-		store.fail('Not enough balance. Deposit SOL to keep playing.');
+		const stake = formatTokenAmount(debitUnits, config.decimals);
+		store.fail(`Not enough balance. Each round costs ${stake} SOL — deposit to keep playing.`);
 		return;
 	}
 

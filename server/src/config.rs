@@ -69,8 +69,6 @@ impl Config {
     pub fn from_env() -> Result<Arc<Self>> {
         let network = Network::parse(&env_string("SOLANA_NETWORK"));
 
-        let stake_default = Amount::one_token(SOL_DECIMALS).get();
-
         let auth_secret = env_string("AUTH_SECRET");
         let using_default_secret = auth_secret.is_empty();
 
@@ -103,12 +101,7 @@ impl Config {
                 1,
                 120,
             ) as i64,
-            stake_amount: Amount(parse_clamped(
-                &env_string("STAKE_AMOUNT"),
-                stake_default,
-                1,
-                MAX_STAKE_UNITS,
-            )),
+            stake_amount: Amount(parse_stake_amount(&env_string("STAKE_AMOUNT"))?),
             solvency_buffer: Amount(parse_clamped(
                 &env_string("SOLVENCY_BUFFER_AMOUNT"),
                 0,
@@ -202,10 +195,82 @@ fn required_env(key: &str) -> Result<String> {
     Ok(value)
 }
 
+/// Reads the fixed stake from the environment.
+///
+/// A value containing a decimal point is read as whole SOL (`0.1` is
+/// 100_000_000 lamports), which is how the amount is written in `.env` files.
+/// A bare integer keeps its historical meaning of raw lamports. Invalid input
+/// is rejected at boot instead of silently falling back to the default, since
+/// a typo there changes what every round costs.
+fn parse_stake_amount(raw: &str) -> Result<i128> {
+    let value = raw.trim();
+    if value.is_empty() {
+        return Ok(Amount::one_token(SOL_DECIMALS).get());
+    }
+    let lamports = if value.contains('.') {
+        sol_to_lamports(value)
+            .with_context(|| format!("STAKE_AMOUNT `{value}` is not a valid SOL amount"))?
+    } else {
+        value
+            .parse::<i128>()
+            .with_context(|| format!("STAKE_AMOUNT `{value}` is not a valid lamport amount"))?
+    };
+    if lamports < 1 {
+        anyhow::bail!("STAKE_AMOUNT must be at least 1 lamport (0.000000001 SOL)");
+    }
+    Ok(lamports.min(MAX_STAKE_UNITS))
+}
+
+/// Converts a decimal SOL string into lamports without floating point drift.
+fn sol_to_lamports(value: &str) -> Option<i128> {
+    let (whole, fraction) = value.split_once('.')?;
+    if whole.is_empty() || !whole.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    if fraction.len() > usize::from(SOL_DECIMALS)
+        || !fraction.bytes().all(|byte| byte.is_ascii_digit())
+    {
+        return None;
+    }
+    let fraction_len = fraction.len();
+    let whole: i128 = whole.parse().ok()?;
+    let fraction: i128 = if fraction_len == 0 {
+        0
+    } else {
+        fraction.parse().ok()?
+    };
+    let scale = 10i128.checked_pow(u32::from(SOL_DECIMALS) - fraction_len as u32)?;
+    whole
+        .checked_mul(Amount::one_token(SOL_DECIMALS).get())?
+        .checked_add(fraction.checked_mul(scale)?)
+}
+
 fn parse_clamped(raw: &str, fallback: i128, min: i128, max: i128) -> i128 {
     raw.trim()
         .parse::<i128>()
         .ok()
         .map(|value| value.clamp(min, max))
         .unwrap_or(fallback)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn stake_accepts_decimal_sol_and_lamports() {
+        assert_eq!(parse_stake_amount("0.1").unwrap(), 100_000_000);
+        assert_eq!(parse_stake_amount("1.5").unwrap(), 1_500_000_000);
+        assert_eq!(parse_stake_amount("0.000000001").unwrap(), 1);
+        assert_eq!(parse_stake_amount("250000000").unwrap(), 250_000_000);
+        assert_eq!(parse_stake_amount("").unwrap(), 1_000_000_000);
+    }
+
+    #[test]
+    fn stake_rejects_invalid_values() {
+        assert!(parse_stake_amount("abc").is_err());
+        assert!(parse_stake_amount("-1").is_err());
+        assert!(parse_stake_amount("0").is_err());
+        assert!(parse_stake_amount("0.0000000001").is_err());
+    }
 }
