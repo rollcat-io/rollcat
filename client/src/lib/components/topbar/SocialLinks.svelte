@@ -22,7 +22,7 @@
 
 	<a
 		class="{linkBase} hover:border-violet/40 hover:text-violet"
-		href="https://discord.gg/AJ8hRZuM"
+		href="https://discord.gg/vR4YS8Yxwz"
 		target="_blank"
 		rel="noopener noreferrer"
 		aria-label="Rollcat on Discord"
