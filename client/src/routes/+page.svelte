@@ -2,6 +2,7 @@
 	import { onMount, untrack } from 'svelte';
 	import type { PageData } from './$types';
 	import BetControl from '#lib/components/BetControl.svelte';
+	import BreakingNews from '#lib/components/BreakingNews.svelte';
 	import Chart from '#lib/components/Chart.svelte';
 	import DepositModal from '#lib/components/DepositModal.svelte';
 	import ErrorToast from '#lib/components/ErrorToast.svelte';
@@ -94,6 +95,9 @@
 	<ResultFlash />
 	<ErrorToast />
 	<BetControl />
+	{#if !data.demoMode}
+		<BreakingNews />
+	{/if}
 
 	{#if auth.modalOpen && !data.demoMode}
 		<LoginModal {auth} onAuthenticated={() => game.onAuthenticated()} />

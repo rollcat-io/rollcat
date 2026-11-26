@@ -152,8 +152,8 @@ Queries: `config`, `me`, `leaderboard`, `recentGames`, `rollStats`, `onlineCount
 
 Every account receives a generated gfycat-style handle (`NobleOtter`) and a DiceBear bottts
 avatar derived from it. The client shows online presence, house PnL, available winnings, the win
-rate, recent up/down/side rolls, and the settled-round split in the top bar, a live roll feed
-under the leaderboard, and other players' bets on the chart while rounds are open.
+rate, recent up/down/side rolls, and the settled-round split in the top bar, a moving
+breaking-news ticker along the bottom, and other players' bets on the chart while rounds are open.
 
 Mutations: `loginChallenge`, `login`, `play`, `verifyDeposit`, `withdraw`, `setGameEnabled`,
 `heartbeat`.

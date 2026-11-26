@@ -34,6 +34,7 @@
 	--animate-bubble-tail-sway: bubble-tail-sway 1s ease-in-out infinite;
 	--animate-bubble-tail-new: bubble-tail-new 1s ease-in-out infinite;
 	--animate-reaction-pop: reaction-pop 0.5s cubic-bezier(0.2, 1.5, 0.3, 1) both;
+	--animate-news-scroll: news-scroll 50s linear infinite;
 
 	@keyframes menu-in {
 		from {
@@ -185,6 +186,11 @@
 		100% {
 			opacity: 1;
 			transform: scale(1);
+		}
+	}
+	@keyframes news-scroll {
+		to {
+			transform: translateX(-50%);
 		}
 	}
 }

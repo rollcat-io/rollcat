@@ -2,7 +2,6 @@
 	import { formatSignedTokenAmount } from '#lib/game/economics';
 	import { useGameContext } from '#lib/game/context';
 	import Avatar from './Avatar.svelte';
-	import RecentRolls from './RecentRolls.svelte';
 
 	const { game } = useGameContext();
 
@@ -12,7 +11,7 @@
 </script>
 
 <aside
-	class="pointer-events-none absolute top-[calc(56px+env(safe-area-inset-top,0px))] bottom-23 left-4 z-[32] flex w-52 flex-col overflow-hidden px-2.75 pt-2.5 pb-2.25 [text-shadow:0_1px_5px_rgba(5,3,12,0.95)] max-[760px]:top-[calc(122px+env(safe-area-inset-top,0px))] max-[760px]:bottom-43 max-[760px]:left-2.5 max-[760px]:w-40 max-[760px]:px-2.25 max-[760px]:pt-2 max-[760px]:pb-1.75 min-[1100px]:bottom-6"
+	class="pointer-events-none absolute top-[calc(56px+env(safe-area-inset-top,0px))] left-4 z-[32] w-52 px-2.75 pt-2.5 pb-2.25 [text-shadow:0_1px_5px_rgba(5,3,12,0.95)] max-[760px]:top-[calc(122px+env(safe-area-inset-top,0px))] max-[760px]:left-2.5 max-[760px]:w-40 max-[760px]:px-2.25 max-[760px]:pt-2 max-[760px]:pb-1.75"
 	aria-label="Leaderboard"
 >
 	<div
@@ -67,6 +66,4 @@
 			{/if}
 		</div>
 	</div>
-
-	<RecentRolls />
 </aside>

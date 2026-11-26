@@ -9,10 +9,16 @@
 	const betting = $derived(game.mode !== null);
 	const livePaused = $derived(game.mode === 'live' && !config?.playEnabled);
 	const waitingForPrice = $derived(market.price === null);
+	const ticker = $derived(!game.demoOnly);
+	const dockPadding = $derived(
+		ticker
+			? 'pb-[calc(60px+env(safe-area-inset-bottom,0px))] max-sm:pb-[calc(62px+env(safe-area-inset-bottom,0px))]'
+			: 'pb-[calc(18px+env(safe-area-inset-bottom,0px))] max-sm:pb-[calc(20px+env(safe-area-inset-bottom,0px))]'
+	);
 </script>
 
 <div
-	class="dock pointer-events-none absolute inset-x-0 bottom-0 z-25 flex flex-col items-center gap-2.25 bg-[linear-gradient(0deg,rgba(5,3,12,0.96)_0%,rgba(5,3,12,0.72)_55%,transparent_100%)] px-4 pt-5 pb-[calc(18px+env(safe-area-inset-bottom,0px))] max-sm:gap-2 max-sm:px-2.5 max-sm:pt-4 max-sm:pb-[calc(20px+env(safe-area-inset-bottom,0px))]"
+	class="dock pointer-events-none absolute inset-x-0 bottom-0 z-25 flex flex-col items-center gap-2.25 bg-[linear-gradient(0deg,rgba(5,3,12,0.96)_0%,rgba(5,3,12,0.72)_55%,transparent_100%)] px-4 pt-5 {dockPadding} max-sm:gap-2 max-sm:px-2.5 max-sm:pt-4"
 >
 	{#if !betting}
 		<div class="pointer-events-auto flex w-[min(620px,100%)] gap-3 max-sm:gap-2.25">

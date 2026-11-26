@@ -33,9 +33,10 @@ I am leaning on the first option. So we can run without cron or background jobs.
 
 ## Leaderboard
 
-Display top winners and losers on top left, with generated handles and DiceBear avatars. Recent
-settled rolls follow beneath the board. The top strip shows online visitors, house PnL, available
-winnings, win rate, the latest up/down/side badges, and the settled-round split.
+Display top winners and losers on top left, with generated handles and DiceBear avatars. A moving
+breaking-news ticker along the bottom shows recent settled rolls. The top strip shows online
+visitors, house PnL, available winnings, win rate, the latest up/down/side badges, and the
+settled-round split.
 
 ## Tech stack
 
