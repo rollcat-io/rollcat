@@ -64,10 +64,6 @@
 	function share(count: number, all: number): number {
 		return all ? count / all : 0;
 	}
-
-	function segmentLabel(share: number, pct: number, label: string): string {
-		return share >= 0.1 ? `${label} ${pct}%` : '';
-	}
 </script>
 
 <div
@@ -195,7 +191,7 @@
 		>
 			{#each moves as item, index (item.id)}
 				<span
-					class="grid size-4 shrink-0 place-items-center rounded-full border font-display text-[10px] leading-none sm:size-7 sm:text-[14px] {badge(
+					class="grid size-4 shrink-0 place-items-center rounded-full border font-display text-[11px] leading-none sm:size-7 sm:text-[16px] {badge(
 						item.move
 					)} {index > 1 ? 'max-sm:hidden' : ''}">{arrow(item.move)}</span
 				>
@@ -226,16 +222,42 @@
 			{#if moveTotal}
 				<span
 					class="flex h-full items-center justify-center overflow-hidden border-r border-ink/15 bg-neon last:border-r-0"
-					style:width={`${upShare * 100}%`}>{segmentLabel(upShare, upPct, 'UP')}</span
+					style:width={`${upShare * 100}%`}
 				>
+					{#if upShare >= 0.1}
+						<span class="flex items-center gap-0.5 sm:gap-1">
+							<span class="font-display text-[12px] leading-none sm:text-[15px]">{arrow('up')}</span
+							>
+							<span>{upPct}%</span>
+						</span>
+					{/if}
+				</span>
 				<span
 					class="flex h-full items-center justify-center overflow-hidden border-r border-ink/15 bg-hot last:border-r-0"
-					style:width={`${downShare * 100}%`}>{segmentLabel(downShare, downPct, 'DOWN')}</span
+					style:width={`${downShare * 100}%`}
 				>
+					{#if downShare >= 0.1}
+						<span class="flex items-center gap-0.5 sm:gap-1">
+							<span class="font-display text-[12px] leading-none sm:text-[15px]"
+								>{arrow('down')}</span
+							>
+							<span>{downPct}%</span>
+						</span>
+					{/if}
+				</span>
 				<span
 					class="flex h-full items-center justify-center overflow-hidden bg-flat"
-					style:width={`${sideShare * 100}%`}>{segmentLabel(sideShare, sidePct, 'SIDE')}</span
+					style:width={`${sideShare * 100}%`}
 				>
+					{#if sideShare >= 0.1}
+						<span class="flex items-center gap-0.5 sm:gap-1">
+							<span class="font-display text-[12px] leading-none sm:text-[15px]"
+								>{arrow('side')}</span
+							>
+							<span>{sidePct}%</span>
+						</span>
+					{/if}
+				</span>
 			{:else}
 				<span class="flex h-full w-full items-center justify-center text-white/25">—</span>
 			{/if}
