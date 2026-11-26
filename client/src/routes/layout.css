@@ -35,6 +35,9 @@
 	--animate-bubble-tail-new: bubble-tail-new 1s ease-in-out infinite;
 	--animate-reaction-pop: reaction-pop 0.5s cubic-bezier(0.2, 1.5, 0.3, 1) both;
 	--animate-news-scroll: news-scroll 50s linear infinite;
+	--animate-news-slam: news-slam 0.55s cubic-bezier(0.16, 1.25, 0.3, 1) both;
+	--animate-news-flash: news-flash 0.8s ease-out both;
+	--animate-news-stripes: news-stripes 0.9s linear infinite;
 
 	@keyframes menu-in {
 		from {
@@ -191,6 +194,39 @@
 	@keyframes news-scroll {
 		to {
 			transform: translateX(-50%);
+		}
+	}
+	@keyframes news-slam {
+		0% {
+			opacity: 0;
+			transform: translateX(-14%) skewX(-8deg) scaleX(1.04);
+			filter: blur(3px);
+		}
+		60% {
+			opacity: 1;
+			transform: translateX(1.5%) skewX(1deg) scaleX(1);
+			filter: blur(0);
+		}
+		100% {
+			opacity: 1;
+			transform: translateX(0) skewX(0) scaleX(1);
+			filter: blur(0);
+		}
+	}
+	@keyframes news-flash {
+		0% {
+			opacity: 0.75;
+		}
+		35% {
+			opacity: 0.3;
+		}
+		100% {
+			opacity: 0;
+		}
+	}
+	@keyframes news-stripes {
+		to {
+			background-position: 10px 0;
 		}
 	}
 }

@@ -9,6 +9,14 @@ function flag(value: string | undefined): boolean {
 	return normalized === '1' || normalized === 'true' || normalized === 'yes' || normalized === 'on';
 }
 
+function overlaySeconds(value: string | undefined): number {
+	const raw = value?.trim();
+	if (!raw) return 8;
+	const parsed = Number(raw);
+	if (!Number.isFinite(parsed)) return 8;
+	return Math.min(120, Math.max(0, Math.round(parsed)));
+}
+
 export const variables = defineEnvVars({
 	GRAPHQL_URL: {
 		schema: optionalString,
@@ -19,5 +27,11 @@ export const variables = defineEnvVars({
 		schema: flag,
 		description:
 			'Run the game as a wallet-free demo. Skips login, deposits, and withdrawals, and starts a demo round immediately.'
+	},
+	LAST_GAME_OVERLAY_SECONDS: {
+		public: true,
+		schema: overlaySeconds,
+		description:
+			'Seconds a newly settled game stays in the breaking-news overlay. Zero disables the overlay.'
 	}
 });

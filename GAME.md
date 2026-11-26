@@ -34,9 +34,10 @@ I am leaning on the first option. So we can run without cron or background jobs.
 ## Leaderboard
 
 Display top winners and losers on top left, with generated handles and DiceBear avatars. A moving
-breaking-news ticker along the bottom shows recent settled rolls. The top strip shows online
-visitors, house PnL, available winnings, win rate, the latest up/down/side badges, and the
-settled-round split.
+breaking-news ticker along the bottom shows recent settled rolls. When a roll settles, a news-style
+overlay slams in over the ticker for a few seconds (`LAST_GAME_OVERLAY_SECONDS`) and is replaced by
+the next settled roll. The top strip shows online visitors, house PnL, available winnings, win rate,
+the latest up/down/side badges, and the settled-round split.
 
 ## Tech stack
 

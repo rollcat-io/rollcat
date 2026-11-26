@@ -1,6 +1,8 @@
 <script lang="ts">
+	import { LAST_GAME_OVERLAY_SECONDS } from '$app/env/public';
 	import { formatTokenAmount, isFlatline } from '#lib/game/economics';
 	import { useGameContext } from '#lib/game/context';
+	import type { RecentRoll } from '#lib/game/types';
 	import Avatar from './Avatar.svelte';
 
 	const { game } = useGameContext();
@@ -19,6 +21,45 @@
 	});
 
 	const duration = $derived(Math.max(60, Math.round(feed.length * 6)));
+
+	const newestSettled = $derived(
+		game.recentGames.find((roll) => roll.status === 'won' || roll.status === 'lost') ?? null
+	);
+
+	let initialized = false;
+	let newestSeen: string | null = null;
+	let overlayRoll = $state<RecentRoll | null>(null);
+	let overlayUntil = $state(0);
+
+	const overlay = $derived(overlayRoll && game.now < overlayUntil ? overlayRoll : null);
+
+	$effect(() => {
+		const newest = newestSettled;
+		if (game.demoOnly) return;
+		// The first snapshot is history, not a fresh settlement.
+		if (!initialized) {
+			initialized = true;
+			newestSeen = newest?.id ?? null;
+			return;
+		}
+		if (!newest || newest.id === newestSeen) return;
+		newestSeen = newest.id;
+		if (LAST_GAME_OVERLAY_SECONDS <= 0) return;
+		overlayRoll = newest;
+		overlayUntil = game.now + LAST_GAME_OVERLAY_SECONDS * 1000;
+	});
+
+	function outcome(roll: RecentRoll): string {
+		if (roll.status === 'won') return 'doubled';
+		if (isFlatline(roll.status, roll.startPrice, roll.endPrice)) return 'flatlined';
+		return 'got rugged';
+	}
+
+	function outcomeClass(roll: RecentRoll): string {
+		if (roll.status === 'won') return 'text-[#0a7d3e]';
+		if (isFlatline(roll.status, roll.startPrice, roll.endPrice)) return 'text-[#a86b00]';
+		return 'text-[#c40000]';
+	}
 
 	function timeAgo(settledAt: number | null, endTs: number): string {
 		const seconds = Math.max(0, nowSeconds - (settledAt ?? endTs));
@@ -59,53 +100,103 @@
 				>
 			</div>
 
-			<div
-				class="relative min-w-0 flex-1 overflow-hidden bg-white [mask-image:linear-gradient(90deg,#000_94%,transparent)]"
-			>
-				{#if feed.length}
-					<div
-						class="flex h-full w-max animate-news-scroll items-center motion-reduce:animate-none"
-						style:animation-duration={`${duration}s`}
-						aria-hidden="true"
-					>
-						{#each [0, 1] as copy (copy)}
-							<div class="flex h-full shrink-0 items-center">
-								{#each feed as roll, index (roll.id + '-' + copy + '-' + index)}
+			<div class="relative min-w-0 flex-1 bg-white">
+				<div
+					class="absolute inset-0 overflow-hidden [mask-image:linear-gradient(90deg,#000_94%,transparent)]"
+				>
+					{#if feed.length}
+						<div
+							class="flex h-full w-max animate-news-scroll items-center motion-reduce:animate-none"
+							style:animation-duration={`${duration}s`}
+							aria-hidden="true"
+						>
+							{#each [0, 1] as copy (copy)}
+								<div class="flex h-full shrink-0 items-center">
+									{#each feed as roll, index (roll.id + '-' + copy + '-' + index)}
+										<div
+											class="flex shrink-0 items-center gap-2 px-3.5 text-[10px] font-bold text-[#0a0a0c] uppercase sm:text-[11px]"
+										>
+											<span
+												class="text-[14px] leading-none font-black sm:text-[16px] {roll.status ===
+												'won'
+													? 'text-[#0a7d3e]'
+													: 'text-[#c40000]'}"
+												aria-hidden="true">{roll.status === 'won' ? '▲' : '▼'}</span
+											>
+											<Avatar seed={roll.name} size={24} class="ring-1 ring-black/15" />
+											<span class="font-black">{roll.name}</span>
+											<span>rolled {formatTokenAmount(roll.stakeUnits, decimals)} and</span>
+											<span class={outcomeClass(roll)}>{outcome(roll)}</span>
+											<span class="font-semibold text-black/45"
+												>{timeAgo(roll.settledAt, roll.endTs)}</span
+											>
+										</div>
+										<span class="size-1 shrink-0 rounded-full bg-[#d50f0f]"></span>
+									{/each}
+								</div>
+							{/each}
+						</div>
+					{:else}
+						<div
+							class="flex h-full items-center px-3.5 text-[10px] font-bold text-black/30 uppercase"
+						>
+							—
+						</div>
+					{/if}
+				</div>
+
+				{#if overlay}
+					{#key overlay.id}
+						<div
+							class="absolute inset-0 z-10 flex animate-news-slam items-center overflow-hidden border-r-2 border-[#0b3d91] bg-[linear-gradient(100deg,#ffeded_0%,#ffffff_42%)] shadow-[inset_0_-3px_0_#e00000] motion-reduce:animate-none sm:right-auto sm:shadow-[inset_0_-3px_0_#e00000,6px_0_16px_rgba(0,0,0,0.25)]"
+							aria-live="polite"
+						>
+							<span
+								class="pointer-events-none absolute inset-0 animate-news-flash bg-[#e00000] opacity-0 motion-reduce:animate-none"
+								aria-hidden="true"
+							></span>
+							<span
+								class="pointer-events-none absolute inset-y-0 left-0 w-1 bg-[#e00000]"
+								aria-hidden="true"
+							></span>
+							<span
+								class="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-[3px] animate-news-stripes bg-[repeating-linear-gradient(135deg,#e00000_0_5px,#ffffff_5px_10px)] motion-reduce:animate-none"
+								aria-hidden="true"
+							></span>
+							<div class="relative flex h-full min-w-0 items-center gap-2 pr-2.5 pl-2.5 sm:pl-0">
+								<span
+									class="hidden h-full shrink-0 items-center bg-[#e00000] px-2 font-sans text-[8px] font-black tracking-[0.16em] whitespace-nowrap text-white uppercase sm:flex"
+									>JUST IN</span
+								>
+								<span
+									class="text-[22px] leading-none font-black sm:text-[24px] {overlay.status ===
+									'won'
+										? 'text-[#0a7d3e]'
+										: 'text-[#c40000]'}"
+									aria-hidden="true">{overlay.status === 'won' ? '▲' : '▼'}</span
+								>
+								<Avatar seed={overlay.name} size={32} class="ring-2 ring-black/10" />
+								<div
+									class="flex min-w-0 flex-col justify-center leading-none sm:flex-row sm:items-baseline sm:gap-1.5"
+								>
 									<div
-										class="flex shrink-0 items-center gap-2 px-3.5 text-[10px] font-bold text-[#0a0a0c] uppercase sm:text-[11px]"
+										class="flex min-w-0 items-baseline gap-1 font-sans text-[10px] font-black whitespace-nowrap text-[#0a0a0c] uppercase sm:text-[12px]"
 									>
-										<span
-											class="text-[14px] leading-none font-black sm:text-[16px] {roll.status ===
-											'won'
-												? 'text-[#0a7d3e]'
-												: 'text-[#c40000]'}"
-											aria-hidden="true">{roll.status === 'won' ? '▲' : '▼'}</span
+										<span class="truncate">{overlay.name}</span>
+										<span class="shrink-0"
+											>rolled {formatTokenAmount(overlay.stakeUnits, decimals)}</span
 										>
-										<Avatar seed={roll.name} size={24} class="ring-1 ring-black/15" />
-										<span class="font-black">{roll.name}</span>
-										<span>rolled {formatTokenAmount(roll.stakeUnits, decimals)} and</span>
-										{#if roll.status === 'won'}
-											<span class="text-[#0a7d3e]">doubled</span>
-										{:else if isFlatline(roll.status, roll.startPrice, roll.endPrice)}
-											<span class="text-[#a86b00]">flatlined</span>
-										{:else}
-											<span class="text-[#c40000]">got rugged</span>
-										{/if}
-										<span class="font-semibold text-black/45"
-											>{timeAgo(roll.settledAt, roll.endTs)}</span
-										>
+										<span class="hidden shrink-0 sm:inline">and</span>
 									</div>
-									<span class="size-1 shrink-0 rounded-full bg-[#d50f0f]"></span>
-								{/each}
+									<div
+										class="mt-1 flex items-baseline gap-1 font-sans text-[10px] font-black whitespace-nowrap uppercase sm:mt-0 sm:text-[12px]"
+									>
+										<span class={outcomeClass(overlay)}>{outcome(overlay)}</span>
+									</div>
+								</div>
 							</div>
-						{/each}
-					</div>
-				{:else}
-					<div
-						class="flex h-full items-center px-3.5 text-[10px] font-bold text-black/30 uppercase"
-					>
-						—
-					</div>
+						</div>
+					{/key}
 				{/if}
 			</div>
 		</div>

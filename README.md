@@ -187,10 +187,11 @@ defaults live in code.
 
 ## Client environment
 
-| Name          | Default                         | Notes                                              |
-| ------------- | ------------------------------- | -------------------------------------------------- |
-| `GRAPHQL_URL` | `http://127.0.0.1:8080/graphql` | Absolute URL of the Rust GraphQL API (server-side) |
-| `DEMO_MODE`   | `false`                         | Demo-only game: no wallet UI, starts in demo mode  |
+| Name                        | Default                         | Notes                                                                         |
+| --------------------------- | ------------------------------- | ----------------------------------------------------------------------------- |
+| `GRAPHQL_URL`               | `http://127.0.0.1:8080/graphql` | Absolute URL of the Rust GraphQL API (server-side)                            |
+| `DEMO_MODE`                 | `false`                         | Demo-only game: no wallet UI, starts in demo mode                             |
+| `LAST_GAME_OVERLAY_SECONDS` | `8`                             | Seconds a newly settled roll stays pinned over the ticker; `0` disables it |
 
 The browser only calls same-origin `/api/graphql` and `/api/auth/*`; the API URL and bearer token
 never reach client JavaScript.
