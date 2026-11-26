@@ -6,11 +6,12 @@
 	const { game } = useGameContext();
 
 	const decimals = $derived(game.config?.decimals ?? 9);
+	const nowSeconds = $derived(Math.floor(game.now / 1000));
 
 	const feed = $derived.by(() => {
 		const settled = game.recentGames
 			.filter((roll) => roll.status === 'won' || roll.status === 'lost')
-			.slice(0, 20);
+			.slice(0, 10);
 		if (!settled.length) return [];
 		const items = [...settled];
 		while (items.length < 8) items.push(...settled);
@@ -18,6 +19,17 @@
 	});
 
 	const duration = $derived(Math.max(60, Math.round(feed.length * 6)));
+
+	function timeAgo(settledAt: number | null, endTs: number): string {
+		const seconds = Math.max(0, nowSeconds - (settledAt ?? endTs));
+		if (seconds < 60) return `${seconds} second${seconds === 1 ? '' : 's'} ago`;
+		const minutes = Math.floor(seconds / 60);
+		if (minutes < 60) return `${minutes} minute${minutes === 1 ? '' : 's'} ago`;
+		const hours = Math.floor(minutes / 60);
+		if (hours < 24) return `${hours} hour${hours === 1 ? '' : 's'} ago`;
+		const days = Math.floor(hours / 24);
+		return `${days} day${days === 1 ? '' : 's'} ago`;
+	}
 </script>
 
 {#if !game.demoOnly}
@@ -48,11 +60,11 @@
 			</div>
 
 			<div
-				class="group pointer-events-auto relative min-w-0 flex-1 overflow-hidden bg-white [mask-image:linear-gradient(90deg,#000_94%,transparent)]"
+				class="relative min-w-0 flex-1 overflow-hidden bg-white [mask-image:linear-gradient(90deg,#000_94%,transparent)]"
 			>
 				{#if feed.length}
 					<div
-						class="flex h-full w-max animate-news-scroll items-center group-hover:[animation-play-state:paused] motion-reduce:animate-none"
+						class="flex h-full w-max animate-news-scroll items-center motion-reduce:animate-none"
 						style:animation-duration={`${duration}s`}
 						aria-hidden="true"
 					>
@@ -73,12 +85,15 @@
 										<span class="font-black">{roll.name}</span>
 										<span>rolled {formatTokenAmount(roll.stakeUnits, decimals)} and</span>
 										{#if roll.status === 'won'}
-											<span class="text-[#0a7d3e]">doubled.</span>
+											<span class="text-[#0a7d3e]">doubled</span>
 										{:else if isFlatline(roll.status, roll.startPrice, roll.endPrice)}
-											<span class="text-[#a86b00]">flatlined.</span>
+											<span class="text-[#a86b00]">flatlined</span>
 										{:else}
-											<span class="text-[#c40000]">got rugged.</span>
+											<span class="text-[#c40000]">got rugged</span>
 										{/if}
+										<span class="font-semibold text-black/45"
+											>{timeAgo(roll.settledAt, roll.endTs)}</span
+										>
 									</div>
 									<span class="size-1 shrink-0 rounded-full bg-[#d50f0f]"></span>
 								{/each}
