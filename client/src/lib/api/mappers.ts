@@ -115,7 +115,7 @@ export function mapRecentRoll(dto: RecentGameDto): RecentRoll {
 }
 
 export function mapRollStats(dto: RollStatsDto): RollStats {
-	return { wins: dto.wins, losses: dto.losses };
+	return { wins: dto.wins, losses: dto.losses, up: dto.up, down: dto.down, side: dto.side };
 }
 
 export function mapMarket(dto: MarketDto): { candles: Candle[]; serverNow: number } {

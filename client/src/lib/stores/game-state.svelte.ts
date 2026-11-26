@@ -35,7 +35,10 @@ export class GameState {
 	lastResult = $state<ResultFlash | null>(null);
 	leaderboard = $state<Leaderboard>({ winners: [], losers: [] });
 	recentGames = $state<RecentRoll[]>([]);
-	rollStats = $state<RollStats>({ wins: 0, losses: 0 });
+	rollStats = $state<RollStats>({ wins: 0, losses: 0, up: 0, down: 0, side: 0 });
+	onlineCount = $state(0);
+	housePnlUnits = $state(0);
+	winningsAvailableUnits = $state<number | null>(null);
 	demoBalanceUnits = $state(0);
 	placing = $state(false);
 	error = $state<string | null>(null);

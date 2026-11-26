@@ -1,5 +1,7 @@
 use sqlx::PgPool;
 
+use crate::amount::Amount;
+
 use super::models::{RecentGameRow, RollStats};
 
 /// Latest rounds shown in the social proof feed. Pending rounds are included
@@ -22,19 +24,38 @@ pub async fn recent_games(pool: &PgPool, limit: i64) -> Result<Vec<RecentGameRow
     .await
 }
 
-/// Win/loss split across the most recent settled rounds.
+/// Win/loss split and price-move split across the most recent settled rounds.
 pub async fn roll_stats(pool: &PgPool) -> Result<RollStats, sqlx::Error> {
     sqlx::query_as::<_, RollStats>(
         r#"
         SELECT COUNT(*) FILTER (WHERE status = 'won') AS wins,
-               COUNT(*) FILTER (WHERE status = 'lost') AS losses
+               COUNT(*) FILTER (WHERE status = 'lost') AS losses,
+               COUNT(*) FILTER (WHERE end_price > start_price) AS up,
+               COUNT(*) FILTER (WHERE end_price < start_price) AS down,
+               COUNT(*) FILTER (WHERE end_price = start_price) AS side
         FROM (
-            SELECT status
+            SELECT status, start_price, end_price
             FROM games
             WHERE status IN ('won', 'lost')
             ORDER BY settled_at DESC NULLS LAST
             LIMIT 100
         ) recent
+        "#,
+    )
+    .fetch_one(pool)
+    .await
+}
+
+/// House profit from settled rounds: stakes kept on losses minus stakes paid on wins.
+pub async fn house_pnl(pool: &PgPool) -> Result<Amount, sqlx::Error> {
+    sqlx::query_scalar::<_, Amount>(
+        r#"
+        SELECT COALESCE(
+            SUM(CASE WHEN status = 'lost' THEN stake WHEN status = 'won' THEN -stake END),
+            0
+        )
+        FROM games
+        WHERE status IN ('won', 'lost')
         "#,
     )
     .fetch_one(pool)

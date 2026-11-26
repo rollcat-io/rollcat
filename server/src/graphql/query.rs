@@ -7,7 +7,7 @@ use crate::{
     amount::Amount,
     auth::{self, AuthContext, require_admin, require_user},
     config::SOL_DECIMALS,
-    db::{self, admin, games, leaderboard, social},
+    db::{self, admin, games, leaderboard, presence, social},
     error::{AppError, AppResult, GqlResult},
     game,
     graphql::types::{
@@ -92,6 +92,25 @@ impl Query {
     async fn roll_stats(&self, ctx: &Context<'_>) -> GqlResult<RollStatsView> {
         let state = app_state(ctx)?;
         Ok(RollStatsView::from(&social::roll_stats(&state.db).await?))
+    }
+
+    async fn online_count(&self, ctx: &Context<'_>) -> GqlResult<i32> {
+        let state = app_state(ctx)?;
+        let count = presence::online_count(&state.db).await?;
+        Ok(count.min(i64::from(i32::MAX)) as i32)
+    }
+
+    async fn house_pnl(&self, ctx: &Context<'_>) -> GqlResult<Amount> {
+        let state = app_state(ctx)?;
+        Ok(social::house_pnl(&state.db).await?)
+    }
+
+    async fn winnings_available(&self, ctx: &Context<'_>) -> GqlResult<Option<Amount>> {
+        let state = app_state(ctx)?;
+        let status = crate::treasury::status(state, Amount::ZERO).await?;
+        Ok(status
+            .balance
+            .map(|balance| (balance - status.liabilities).max(Amount::ZERO)))
     }
 
     async fn market(&self, ctx: &Context<'_>, limit: Option<i32>) -> GqlResult<Market> {

@@ -78,6 +78,9 @@ export interface RecentRoll {
 export interface RollStats {
 	wins: number;
 	losses: number;
+	up: number;
+	down: number;
+	side: number;
 }
 
 export interface WalletSession {

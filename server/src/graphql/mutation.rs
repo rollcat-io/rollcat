@@ -10,7 +10,7 @@ use crate::{
     db::{
         self,
         deposits::{self, DepositOutcome},
-        nonces,
+        nonces, presence,
         withdrawals::{self},
     },
     error::{AppError, GqlResult, gql_err},
@@ -262,6 +262,22 @@ impl Mutation {
         let status = crate::treasury::setting_game_enabled(state, enabled).await?;
         Ok(TreasuryStatusView::from(&status))
     }
+
+    async fn heartbeat(&self, ctx: &Context<'_>, visitor_id: String) -> GqlResult<bool> {
+        let state = app_state(ctx)?;
+        if !is_valid_visitor_id(&visitor_id) {
+            return Ok(false);
+        }
+        presence::touch(&state.db, &visitor_id).await?;
+        Ok(true)
+    }
+}
+
+fn is_valid_visitor_id(value: &str) -> bool {
+    (8..=64).contains(&value.len())
+        && value
+            .chars()
+            .all(|character| character.is_ascii_alphanumeric() || matches!(character, '-' | '_'))
 }
 
 async fn refund_or_log(

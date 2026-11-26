@@ -75,6 +75,9 @@ export interface RecentGameDto {
 export interface RollStatsDto {
 	wins: number;
 	losses: number;
+	up: number;
+	down: number;
+	side: number;
 }
 
 export interface CandleDto {
@@ -216,6 +219,9 @@ export interface BootstrapDto {
 	leaderboard: LeaderboardDto;
 	rollStats: RollStatsDto;
 	recentGames: RecentGameDto[];
+	onlineCount: number;
+	housePnl: AmountValue;
+	winningsAvailable: AmountValue | null;
 	market: MarketDto;
 	pendingGame: GameDto | null;
 }

@@ -34,7 +34,8 @@ I am leaning on the first option. So we can run without cron or background jobs.
 ## Leaderboard
 
 Display top winners and losers on top left, with generated handles and DiceBear avatars. Recent
-settled rolls follow beneath the board. The top strip shows round outcomes and the win ratio.
+settled rolls follow beneath the board. The top strip shows online visitors, house PnL, available
+winnings, win rate, the latest up/down/side badges, and the settled-round split.
 
 ## Tech stack
 
@@ -57,7 +58,7 @@ settled rolls follow beneath the board. The top strip shows round outcomes and t
 - Continuous game loop. Win or loss will display a game style announcement but it will not interrupt the flow by showing a blocking popup.
 
 - DO NOT ADD marketing tickers, unnecessary text or rules. The top strip is reserved for live
-  round outcomes and their ratio. Keep the "demo" vs "login" selector at the bottom on the chart. Demo mode- play without logging in or wagering. Start with some balance, track this balance in memory.
+  game stats. Keep the "demo" vs "login" selector at the bottom on the chart. Demo mode- play without logging in or wagering. Start with some balance, track this balance in memory.
 
 - No amount selector. Fixed wager in SOL only.
 

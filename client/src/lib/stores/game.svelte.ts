@@ -9,7 +9,8 @@ import type {
 	RollStats,
 	SessionUser
 } from '#lib/game/types';
-import { requestLeaderboard, requestSocialFeed } from '#lib/api/game';
+import { requestHeartbeat, requestLeaderboard, requestSocialFeed } from '#lib/api/game';
+import { getVisitorId } from '#lib/game/visitor';
 import { demoStartAmount, DEMO_START_SOL, GameState } from './game-state.svelte';
 
 export { DEMO_START_SOL };
@@ -20,6 +21,7 @@ import { attachLiveGame, placeBet, tickRound } from './game-round';
 export class GameStore extends GameState {
 	private clock: ReturnType<typeof setInterval> | null = null;
 	private socialClock: ReturnType<typeof setInterval> | null = null;
+	private presenceClock: ReturnType<typeof setInterval> | null = null;
 	private socialLoading = false;
 	private resultTimer: ReturnType<typeof setTimeout> | null = null;
 	private errorTimer: ReturnType<typeof setTimeout> | null = null;
@@ -30,6 +32,9 @@ export class GameStore extends GameState {
 		leaderboard: Leaderboard;
 		recentGames: RecentRoll[];
 		rollStats: RollStats;
+		onlineCount: number;
+		housePnlUnits: number;
+		winningsAvailableUnits: number | null;
 		pendingGame: GameView | null;
 		serverNow: number;
 		demoMode: boolean;
@@ -37,7 +42,12 @@ export class GameStore extends GameState {
 		this.config = input.config;
 		this.leaderboard = input.leaderboard;
 		this.recentGames = input.demoMode ? [] : input.recentGames;
-		this.rollStats = input.demoMode ? { wins: 0, losses: 0 } : input.rollStats;
+		this.rollStats = input.demoMode
+			? { wins: 0, losses: 0, up: 0, down: 0, side: 0 }
+			: input.rollStats;
+		this.onlineCount = input.demoMode ? 0 : input.onlineCount;
+		this.housePnlUnits = input.demoMode ? 0 : input.housePnlUnits;
+		this.winningsAvailableUnits = input.demoMode ? null : input.winningsAvailableUnits;
 		this.serverOffset = input.serverNow - Date.now();
 		this.now = input.serverNow;
 		this.demoBalanceUnits = demoStartAmount(input.config.decimals);
@@ -64,16 +74,27 @@ export class GameStore extends GameState {
 		}, 100);
 
 		if (!this.demoOnly) {
+			this.startPresence();
 			void this.refreshSocial();
 			this.socialClock = setInterval(() => void this.refreshSocial(), 2500);
 		}
 	}
 
+	private startPresence(): void {
+		const visitorId = getVisitorId();
+		if (!visitorId) return;
+		this.onlineCount = Math.max(this.onlineCount, 1);
+		void requestHeartbeat(visitorId);
+		this.presenceClock = setInterval(() => void requestHeartbeat(visitorId), 20_000);
+	}
+
 	stopClock(): void {
 		if (this.clock) clearInterval(this.clock);
 		if (this.socialClock) clearInterval(this.socialClock);
+		if (this.presenceClock) clearInterval(this.presenceClock);
 		this.clock = null;
 		this.socialClock = null;
+		this.presenceClock = null;
 		if (this.resultTimer) clearTimeout(this.resultTimer);
 		if (this.errorTimer) clearTimeout(this.errorTimer);
 		this.resultTimer = null;
@@ -164,6 +185,9 @@ export class GameStore extends GameState {
 			if (!feed) return;
 			this.recentGames = feed.recentGames;
 			this.rollStats = feed.stats;
+			this.onlineCount = feed.onlineCount;
+			this.housePnlUnits = feed.housePnlUnits;
+			this.winningsAvailableUnits = feed.winningsAvailableUnits;
 		} finally {
 			this.socialLoading = false;
 		}

@@ -9,6 +9,7 @@ import type {
 
 import {
 	GAME_QUERY,
+	HEARTBEAT_MUTATION,
 	LEADERBOARD_QUERY,
 	MARKET_QUERY,
 	PENDING_GAME_QUERY,
@@ -31,6 +32,7 @@ import {
 	mapMarket,
 	mapRecentRoll,
 	mapRollStats,
+	optionalUnits,
 	toUnits
 } from './mappers';
 
@@ -83,18 +85,34 @@ export async function requestLeaderboard(): Promise<Leaderboard | null> {
 export interface SocialFeed {
 	recentGames: RecentRoll[];
 	stats: RollStats;
+	onlineCount: number;
+	housePnlUnits: number;
+	winningsAvailableUnits: number | null;
 }
 
 export async function requestSocialFeed(): Promise<SocialFeed | null> {
 	try {
-		const data = await gql<{ rollStats: RollStatsDto; recentGames: RecentGameDto[] }>(SOCIAL_QUERY);
+		const data = await gql<{
+			rollStats: RollStatsDto;
+			recentGames: RecentGameDto[];
+			onlineCount: number;
+			housePnl: string;
+			winningsAvailable: string | null;
+		}>(SOCIAL_QUERY);
 		return {
 			recentGames: data.recentGames.map(mapRecentRoll),
-			stats: mapRollStats(data.rollStats)
+			stats: mapRollStats(data.rollStats),
+			onlineCount: data.onlineCount,
+			housePnlUnits: toUnits(data.housePnl),
+			winningsAvailableUnits: optionalUnits(data.winningsAvailable)
 		};
 	} catch {
 		return null;
 	}
+}
+
+export async function requestHeartbeat(visitorId: string): Promise<void> {
+	await gql<{ heartbeat: boolean }>(HEARTBEAT_MUTATION, { visitorId }).catch(() => undefined);
 }
 
 export async function requestMarket(

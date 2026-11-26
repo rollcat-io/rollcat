@@ -83,8 +83,11 @@ export const BOOTSTRAP_QUERY = `
 			winners { wallet name net games }
 			losers { wallet name net games }
 		}
-		rollStats { wins losses }
+		rollStats { wins losses up down side }
 		recentGames(limit: 40) { ...SocialFields }
+		onlineCount
+		housePnl
+		winningsAvailable
 		market(limit: 240) {
 			candles { time open high low close volume }
 			source
@@ -139,10 +142,19 @@ export const LEADERBOARD_QUERY = `
 
 export const SOCIAL_QUERY = `
 	query SocialFeed {
-		rollStats { wins losses }
+		rollStats { wins losses up down side }
 		recentGames(limit: 40) { ...SocialFields }
+		onlineCount
+		housePnl
+		winningsAvailable
 	}
 	${SOCIAL_FIELDS}
+`;
+
+export const HEARTBEAT_MUTATION = `
+	mutation Heartbeat($visitorId: String!) {
+		heartbeat(visitorId: $visitorId)
+	}
 `;
 
 export const MARKET_QUERY = `

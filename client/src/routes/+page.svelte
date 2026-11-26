@@ -36,6 +36,9 @@
 			leaderboard: data.leaderboard,
 			recentGames: data.recentGames,
 			rollStats: data.rollStats,
+			onlineCount: data.onlineCount,
+			housePnlUnits: data.housePnlUnits,
+			winningsAvailableUnits: data.winningsAvailableUnits,
 			pendingGame: data.pendingGame,
 			serverNow: data.serverNow,
 			demoMode: data.demoMode

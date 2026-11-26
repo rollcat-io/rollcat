@@ -164,6 +164,9 @@ pub struct RecentGameRow {
 pub struct RollStats {
     pub wins: i64,
     pub losses: i64,
+    pub up: i64,
+    pub down: i64,
+    pub side: i64,
 }
 
 #[derive(Debug, Clone, Copy, Default)]

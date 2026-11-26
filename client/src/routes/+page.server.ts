@@ -9,7 +9,9 @@ import {
 	mapLeaderboard,
 	mapRecentRoll,
 	mapRollStats,
-	mapSessionUser
+	mapSessionUser,
+	optionalUnits,
+	toUnits
 } from '#lib/api/mappers';
 import { DEMO_CONFIG, EMPTY_LEADERBOARD, EMPTY_ROLL_STATS } from '#lib/game/demo';
 import { TOKEN_COOKIE } from '#lib/server/auth';
@@ -34,6 +36,9 @@ export const load: PageServerLoad = async ({ cookies }) => {
 			leaderboard: data ? mapLeaderboard(data.leaderboard) : EMPTY_LEADERBOARD,
 			recentGames: data?.recentGames?.map(mapRecentRoll) ?? [],
 			rollStats: data?.rollStats ? mapRollStats(data.rollStats) : EMPTY_ROLL_STATS,
+			onlineCount: data?.onlineCount ?? 0,
+			housePnlUnits: toUnits(data?.housePnl),
+			winningsAvailableUnits: optionalUnits(data?.winningsAvailable),
 			initialCandles: data?.market.candles ?? [],
 			pendingGame: null,
 			serverNow: data?.market.serverNowMs || Date.now()
@@ -51,6 +56,9 @@ export const load: PageServerLoad = async ({ cookies }) => {
 		leaderboard: mapLeaderboard(data.leaderboard),
 		recentGames: data.recentGames.map(mapRecentRoll),
 		rollStats: mapRollStats(data.rollStats),
+		onlineCount: data.onlineCount,
+		housePnlUnits: toUnits(data.housePnl),
+		winningsAvailableUnits: optionalUnits(data.winningsAvailable),
 		initialCandles: data.market.candles,
 		pendingGame: data.pendingGame ? mapGame(data.pendingGame) : null,
 		serverNow: data.market.serverNowMs || Date.now()

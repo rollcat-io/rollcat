@@ -114,6 +114,9 @@ pub struct RecentGame {
 pub struct RollStatsView {
     pub wins: i32,
     pub losses: i32,
+    pub up: i32,
+    pub down: i32,
+    pub side: i32,
 }
 
 #[derive(SimpleObject)]
@@ -314,6 +317,9 @@ impl From<&RollStats> for RollStatsView {
         Self {
             wins: clamp_count(stats.wins),
             losses: clamp_count(stats.losses),
+            up: clamp_count(stats.up),
+            down: clamp_count(stats.down),
+            side: clamp_count(stats.side),
         }
     }
 }

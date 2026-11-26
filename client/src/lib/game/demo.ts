@@ -20,4 +20,4 @@ export const DEMO_CONFIG: PublicConfig = {
 
 export const EMPTY_LEADERBOARD: Leaderboard = { winners: [], losers: [] };
 
-export const EMPTY_ROLL_STATS: RollStats = { wins: 0, losses: 0 };
+export const EMPTY_ROLL_STATS: RollStats = { wins: 0, losses: 0, up: 0, down: 0, side: 0 };

@@ -4,6 +4,7 @@ pub mod games;
 pub mod leaderboard;
 pub mod models;
 pub mod nonces;
+pub mod presence;
 pub mod settings;
 pub mod social;
 pub mod users;
