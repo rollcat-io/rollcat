@@ -1,6 +1,9 @@
+import { browser } from '$app/env';
+import { ICU_LOSSES_REQUIRED } from '$app/env/public';
 import type {
 	Direction,
 	GameMode,
+	GameStatus,
 	GameView,
 	Leaderboard,
 	PublicConfig,
@@ -10,6 +13,7 @@ import type {
 	SessionUser
 } from '#lib/game/types';
 import { requestHeartbeat, requestLeaderboard, requestSocialFeed } from '#lib/api/game';
+import { ICU_HOLD_MS, ICU_TRIGGER_DELAY_MS, ICU_EXIT_MS } from '#lib/game/icu';
 import { getVisitorId } from '#lib/game/visitor';
 import { demoStartAmount, DEMO_START_SOL, GameState } from './game-state.svelte';
 
@@ -25,6 +29,9 @@ export class GameStore extends GameState {
 	private socialLoading = false;
 	private resultTimer: ReturnType<typeof setTimeout> | null = null;
 	private errorTimer: ReturnType<typeof setTimeout> | null = null;
+	private icuStartTimer: ReturnType<typeof setTimeout> | null = null;
+	private icuHoldTimer: ReturnType<typeof setTimeout> | null = null;
+	private icuEndTimer: ReturnType<typeof setTimeout> | null = null;
 
 	hydrate(input: {
 		config: PublicConfig;
@@ -55,6 +62,8 @@ export class GameStore extends GameState {
 		this.mode = input.demoMode ? 'demo' : input.session ? 'live' : null;
 		this.lastResult = null;
 		this.active = null;
+		this.lossStreak = 0;
+		this.resetIcu();
 		if (
 			!input.demoMode &&
 			input.session &&
@@ -99,6 +108,7 @@ export class GameStore extends GameState {
 		if (this.errorTimer) clearTimeout(this.errorTimer);
 		this.resultTimer = null;
 		this.errorTimer = null;
+		this.resetIcu();
 	}
 
 	setMode(mode: GameMode): void {
@@ -129,6 +139,8 @@ export class GameStore extends GameState {
 		this.mode = null;
 		this.lastResult = null;
 		this.demoBalanceUnits = demoStartAmount(this.config?.decimals ?? 9);
+		this.lossStreak = 0;
+		this.resetIcu();
 	}
 
 	resetDemo(): void {
@@ -136,6 +148,8 @@ export class GameStore extends GameState {
 		this.demoBalanceUnits = demoStartAmount(this.config?.decimals ?? 9);
 		this.lastResult = null;
 		this.error = null;
+		this.lossStreak = 0;
+		this.resetIcu();
 	}
 
 	openFunding(): void {
@@ -205,6 +219,74 @@ export class GameStore extends GameState {
 		else if (result.status === 'lost') {
 			this.sound.play(Math.random() < 0.22 ? 'lose-rage' : 'lose');
 		}
+
+		this.trackLossStreak(result.status);
+	}
+
+	/** Starts the return trip from the ICU. Safe to call repeatedly. */
+	dismissIcu(): void {
+		if (this.icuPhase !== 'shown') return;
+		if (this.icuStartTimer) clearTimeout(this.icuStartTimer);
+		if (this.icuHoldTimer) clearTimeout(this.icuHoldTimer);
+		this.icuStartTimer = null;
+		this.icuHoldTimer = null;
+		this.icuPhase = 'closing';
+		if (this.icuEndTimer) clearTimeout(this.icuEndTimer);
+		this.icuEndTimer = setTimeout(() => {
+			this.icuEndTimer = null;
+			this.icuPhase = 'hidden';
+		}, ICU_EXIT_MS);
+	}
+
+	private trackLossStreak(status: GameStatus): void {
+		if (ICU_LOSSES_REQUIRED <= 0) return;
+		if (status === 'won') {
+			this.lossStreak = 0;
+			if (this.icuStartTimer) clearTimeout(this.icuStartTimer);
+			this.icuStartTimer = null;
+			return;
+		}
+		if (status !== 'lost') return;
+
+		this.lossStreak += 1;
+		if (this.lossStreak < ICU_LOSSES_REQUIRED) return;
+
+		// Start a fresh count so a long losing streak can send the player back
+		// every N losses instead of on every subsequent one.
+		this.lossStreak = 0;
+		this.queueIcu();
+	}
+
+	private queueIcu(): void {
+		if (!browser) return;
+		if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+		if (this.icuStartTimer) clearTimeout(this.icuStartTimer);
+		this.icuStartTimer = setTimeout(() => {
+			this.icuStartTimer = null;
+			this.openIcu();
+		}, ICU_TRIGGER_DELAY_MS);
+	}
+
+	private openIcu(): void {
+		// If the player was fast enough to start another round, let them play.
+		if (this.icuPhase !== 'hidden' || this.active) return;
+		if (this.icuEndTimer) clearTimeout(this.icuEndTimer);
+		this.icuEndTimer = null;
+		this.icuPhase = 'shown';
+		this.icuHoldTimer = setTimeout(() => {
+			this.icuHoldTimer = null;
+			this.dismissIcu();
+		}, ICU_HOLD_MS);
+	}
+
+	private resetIcu(): void {
+		if (this.icuStartTimer) clearTimeout(this.icuStartTimer);
+		if (this.icuHoldTimer) clearTimeout(this.icuHoldTimer);
+		if (this.icuEndTimer) clearTimeout(this.icuEndTimer);
+		this.icuStartTimer = null;
+		this.icuHoldTimer = null;
+		this.icuEndTimer = null;
+		this.icuPhase = 'hidden';
 	}
 
 	fail(message: string, ms = 4500): void {

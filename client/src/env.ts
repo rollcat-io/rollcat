@@ -17,6 +17,14 @@ function overlaySeconds(value: string | undefined): number {
 	return Math.min(120, Math.max(0, Math.round(parsed)));
 }
 
+function icuLosses(value: string | undefined): number {
+	const raw = value?.trim();
+	if (!raw) return 3;
+	const parsed = Number(raw);
+	if (!Number.isInteger(parsed)) return 3;
+	return Math.min(100, Math.max(0, parsed));
+}
+
 export const variables = defineEnvVars({
 	GRAPHQL_URL: {
 		schema: optionalString,
@@ -33,5 +41,11 @@ export const variables = defineEnvVars({
 		schema: overlaySeconds,
 		description:
 			'Seconds a newly settled game stays in the breaking-news overlay. Zero disables the overlay.'
+	},
+	ICU_LOSSES_REQUIRED: {
+		public: true,
+		schema: icuLosses,
+		description:
+			'Consecutive losses required to trigger the ICU zoom-out. Zero disables the cutscene.'
 	}
 });

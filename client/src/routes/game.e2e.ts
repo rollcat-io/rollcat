@@ -86,6 +86,33 @@ test('demo mode runs a complete non-blocking round', async ({ page }) => {
 	await expect(page.locator('.cat-pad')).toBeEnabled();
 });
 
+test('three straight losses zoom the game into the ICU monitor', async ({ page }) => {
+	test.setTimeout(75_000);
+	await page.goto('/');
+
+	// Demo-only deployments start on the cat pad; full deployments need DEMO.
+	const demoButton = page.getByRole('button', { name: /DEMO/ });
+	if (await demoButton.count()) await demoButton.click();
+	const pad = page.locator('.cat-pad');
+
+	for (let round = 0; round < 3; round += 1) {
+		await expect(pad).toBeEnabled({ timeout: 12_000 });
+		await dragCat(page, 'up');
+		await expect(page.locator('.direction')).toHaveCount(1, { timeout: 3_000 });
+		await expect(page.locator('.direction')).toHaveCount(0, { timeout: 15_000 });
+	}
+
+	await expect(page.locator('.game-screen.icu-zoomed')).toHaveCount(1, { timeout: 6_000 });
+	await expect(page.locator('.icu-hud')).toBeVisible();
+	await expect(page.getByText('DOWN BAD')).toBeVisible();
+	await expect(page.locator('.icu-hud .icu-ecg-trace')).toBeVisible();
+
+	await page.getByRole('button', { name: 'Dismiss the ICU scene' }).click();
+	await expect(page.locator('.icu-hud')).toHaveCount(0, { timeout: 5_000 });
+	await expect(page.locator('.game-screen')).not.toHaveClass(/icu-zoomed/);
+	await expect(page.locator('.game-screen')).not.toHaveAttribute('inert');
+});
+
 test('a flat price shows FLATLINED on a yellow circle', async ({ page }) => {
 	test.setTimeout(40_000);
 	await page.addInitScript(() => {

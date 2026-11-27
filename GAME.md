@@ -74,6 +74,7 @@ the latest up/down/side badges, and the settled-round split.
   - If bet goes in desired direction: happy wojak, pepe etc
   - If goes in opposite direction: show sad wojak, bogdanoff etc.
   - Speech bubble carries the reaction; winning faces bob, losing faces shiver.
+- A consecutive-loss streak (`ICU_LOSSES_REQUIRED`, default 3; `0` disables) zooms the game into the bedside monitor of a hospital Wojak. The live chart keeps running inside the monitor as his heartbeat; the scene auto-dismisses or taps away. Portrait screens stack the hospital photo above a larger monitor panel.
 
 - Theme: retro futuristic neon.
 
