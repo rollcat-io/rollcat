@@ -82,6 +82,8 @@ pub struct GameRow {
     pub end_ts: i64,
     pub start_price: bigdecimal::BigDecimal,
     pub end_price: Option<bigdecimal::BigDecimal>,
+    pub start_price_ts: i64,
+    pub end_price_ts: Option<i64>,
     pub price_source: String,
     pub status: GameStatus,
     pub payout: Amount,
@@ -157,6 +159,8 @@ pub struct RecentGameRow {
     pub end_ts: i64,
     pub start_price: bigdecimal::BigDecimal,
     pub end_price: Option<bigdecimal::BigDecimal>,
+    pub start_price_ts: i64,
+    pub end_price_ts: Option<i64>,
     pub settled_at: Option<DateTime<Utc>>,
 }
 

@@ -42,6 +42,8 @@ export interface GameDto {
 	endTs: number;
 	startPrice: number;
 	endPrice: number | null;
+	startPriceTs: number;
+	endPriceTs: number | null;
 	status: GameStatusValue;
 	payout: AmountValue;
 }
@@ -69,6 +71,8 @@ export interface RecentGameDto {
 	endTs: number;
 	startPrice: number;
 	endPrice: number | null;
+	startPriceTs: number;
+	endPriceTs: number | null;
 	settledAt: number | null;
 }
 

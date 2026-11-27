@@ -56,6 +56,7 @@ pub struct NewGame<'a> {
     pub start_ts: i64,
     pub end_ts: i64,
     pub start_price: &'a BigDecimal,
+    pub start_price_ts: i64,
     pub price_source: &'a str,
 }
 
@@ -64,9 +65,9 @@ pub async fn insert(conn: &mut PgConnection, game: NewGame<'_>) -> Result<GameRo
         r#"
         INSERT INTO games (
             id, user_id, wallet, direction, stake,
-            start_ts, end_ts, start_price, price_source
+            start_ts, end_ts, start_price, start_price_ts, price_source
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
         RETURNING *
         "#,
     )
@@ -78,6 +79,7 @@ pub async fn insert(conn: &mut PgConnection, game: NewGame<'_>) -> Result<GameRo
     .bind(game.start_ts)
     .bind(game.end_ts)
     .bind(game.start_price)
+    .bind(game.start_price_ts)
     .bind(game.price_source)
     .fetch_one(conn)
     .await
@@ -88,6 +90,7 @@ pub async fn settle(
     id: Uuid,
     status: GameStatus,
     end_price: &BigDecimal,
+    end_price_ts: i64,
     payout: Amount,
 ) -> Result<Option<GameRow>, sqlx::Error> {
     sqlx::query_as::<_, GameRow>(
@@ -95,7 +98,8 @@ pub async fn settle(
         UPDATE games
         SET status = $2,
             end_price = $3,
-            payout = $4,
+            end_price_ts = $4,
+            payout = $5,
             settled_at = now()
         WHERE id = $1 AND status = 'pending'
         RETURNING *
@@ -104,6 +108,7 @@ pub async fn settle(
     .bind(id)
     .bind(status)
     .bind(end_price)
+    .bind(end_price_ts)
     .bind(payout)
     .fetch_optional(conn)
     .await

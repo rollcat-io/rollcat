@@ -8,6 +8,8 @@ export const GAME_FIELDS = `
 		endTs
 		startPrice
 		endPrice
+		startPriceTs
+		endPriceTs
 		status
 		payout
 	}
@@ -71,6 +73,8 @@ export const SOCIAL_FIELDS = `
 		endTs
 		startPrice
 		endPrice
+		startPriceTs
+		endPriceTs
 		settledAt
 	}
 `;

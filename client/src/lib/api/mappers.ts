@@ -80,6 +80,8 @@ export function mapGame(dto: GameDto): GameView {
 		endTs: dto.endTs,
 		startPrice: dto.startPrice,
 		endPrice: dto.endPrice,
+		startPriceTs: dto.startPriceTs,
+		endPriceTs: dto.endPriceTs,
 		status: dto.status,
 		payoutUnits: toUnits(dto.payout)
 	};
@@ -110,6 +112,8 @@ export function mapRecentRoll(dto: RecentGameDto): RecentRoll {
 		endTs: dto.endTs,
 		startPrice: dto.startPrice,
 		endPrice: dto.endPrice,
+		startPriceTs: dto.startPriceTs,
+		endPriceTs: dto.endPriceTs,
 		settledAt: dto.settledAt
 	};
 }

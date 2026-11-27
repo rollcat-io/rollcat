@@ -1,5 +1,5 @@
-use bigdecimal::BigDecimal;
-use num_traits::FromPrimitive;
+use std::time::Duration;
+
 use uuid::Uuid;
 
 use crate::{
@@ -18,6 +18,16 @@ pub struct CreatedGame {
     pub balance: Amount,
 }
 
+/// A round starts on the next whole-second candle boundary that is at least
+/// this far away, so the player gets a short, explicit lead-in and the entry
+/// price is a finalized candle close rather than a forming one.
+const START_LEAD_MS: i64 = 300;
+
+fn next_start_boundary(now_ms: i64) -> i64 {
+    let earliest = now_ms.saturating_add(START_LEAD_MS);
+    (earliest + 999).div_euclid(1000)
+}
+
 pub async fn create_game(
     state: &AppState,
     user: &UserRow,
@@ -30,24 +40,24 @@ pub async fn create_game(
         ));
     }
 
-    let start_ts = chrono::Utc::now().timestamp();
-    let start_price = state
+    let start_ts = next_start_boundary(chrono::Utc::now().timestamp_millis());
+    let wait_ms = (start_ts.saturating_mul(1000) - chrono::Utc::now().timestamp_millis())
+        .max(0)
+        .saturating_add(3_000);
+    let start = state
         .market
-        .price_at(start_ts)
+        .wait_for_boundary(start_ts, Duration::from_millis(wait_ms as u64))
         .await
-        .map_err(|error| {
-            tracing::warn!(%error, "start price unavailable");
+        .ok_or_else(|| {
+            tracing::warn!(start_ts, "start price unavailable for the chosen boundary");
             AppError::unavailable("Price feed unavailable. Try again.")
-        })?
-        .ok_or_else(|| AppError::unavailable("Could not resolve the start price. Try again."))?;
+        })?;
 
     let end_ts = start_ts + state.config.game_duration_seconds;
     if chrono::Utc::now().timestamp() >= end_ts {
         return Err(AppError::unavailable("Price feed was too slow. Try again."));
     }
 
-    let start_price = BigDecimal::from_f64(start_price)
-        .ok_or_else(|| AppError::unavailable("Could not resolve the start price. Try again."))?;
     let stake = state.config.stake_amount;
     let id = Uuid::new_v4();
 
@@ -66,7 +76,8 @@ pub async fn create_game(
             stake,
             start_ts,
             end_ts,
-            start_price: &start_price,
+            start_price: &start.price,
+            start_price_ts: start.candle_time,
             price_source: "binance",
         },
     )
@@ -93,4 +104,23 @@ fn is_unique_violation(error: &sqlx::Error) -> bool {
         .as_database_error()
         .and_then(|error| error.code())
         .is_some_and(|code| code == "23505")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rounds_start_on_the_next_candle_with_a_lead() {
+        let base = 1_700_000_000_000;
+
+        for offset in [0, 100, 699, 700, 900, 999] {
+            let now = base + offset;
+            let boundary = next_start_boundary(now);
+            let wait = boundary * 1000 - now;
+            assert!(boundary * 1000 >= now + START_LEAD_MS);
+            assert!(wait >= START_LEAD_MS, "wait {wait} too short");
+            assert!(wait <= 1_300, "wait {wait} too long");
+        }
+    }
 }

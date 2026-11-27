@@ -68,6 +68,8 @@ pub struct Game {
     pub end_ts: Timestamp,
     pub start_price: f64,
     pub end_price: Option<f64>,
+    pub start_price_ts: Timestamp,
+    pub end_price_ts: Option<Timestamp>,
     pub status: GameStatus,
     pub payout: Amount,
 }
@@ -107,6 +109,8 @@ pub struct RecentGame {
     pub end_ts: Timestamp,
     pub start_price: f64,
     pub end_price: Option<f64>,
+    pub start_price_ts: Timestamp,
+    pub end_price_ts: Option<Timestamp>,
     pub settled_at: Option<Timestamp>,
 }
 
@@ -277,6 +281,8 @@ impl From<&GameRow> for Game {
             end_ts: Timestamp(row.end_ts),
             start_price: row.start_price.to_f64().unwrap_or_default(),
             end_price: row.end_price.as_ref().and_then(ToPrimitive::to_f64),
+            start_price_ts: Timestamp(row.start_price_ts),
+            end_price_ts: row.end_price_ts.map(Timestamp),
             status: row.status,
             payout: row.payout,
         }
@@ -307,6 +313,8 @@ impl From<&RecentGameRow> for RecentGame {
             end_ts: Timestamp(row.end_ts),
             start_price: row.start_price.to_f64().unwrap_or_default(),
             end_price: row.end_price.as_ref().and_then(ToPrimitive::to_f64),
+            start_price_ts: Timestamp(row.start_price_ts),
+            end_price_ts: row.end_price_ts.map(Timestamp),
             settled_at: row.settled_at.map(Timestamp::from),
         }
     }

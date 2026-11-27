@@ -1,5 +1,6 @@
+use std::time::Duration;
+
 use bigdecimal::BigDecimal;
-use num_traits::FromPrimitive;
 use uuid::Uuid;
 
 use crate::{
@@ -15,7 +16,7 @@ use crate::{
 
 use super::economics::{payout_for, resolve_outcome};
 
-pub const SETTLE_BUFFER_MS: i64 = 2_000;
+pub const SETTLE_BUFFER_MS: i64 = 500;
 pub const SETTLE_GRACE_SECONDS: i64 = 180;
 
 pub struct Settlement {
@@ -45,16 +46,13 @@ pub async fn settle_if_due(state: &AppState, game: GameRow) -> AppResult<Settlem
         });
     }
 
-    let end_price = match state.market.price_at(game.end_ts).await {
-        Ok(price) => price,
-        Err(error) => {
-            tracing::warn!(%error, game = %game.id, "end price lookup failed");
-            None
-        }
-    };
+    let end_price = state
+        .market
+        .wait_for_boundary(game.end_ts, Duration::from_millis(750))
+        .await;
 
     let Some(end_price) = end_price else {
-        if now_ms >= end_ms + SETTLE_GRACE_SECONDS * 1000 {
+        if chrono::Utc::now().timestamp_millis() >= end_ms + SETTLE_GRACE_SECONDS * 1000 {
             let voided = void_game(state, game.id).await?;
             return Ok(Settlement {
                 game: voided,
@@ -65,15 +63,21 @@ pub async fn settle_if_due(state: &AppState, game: GameRow) -> AppResult<Settlem
         return Ok(Settlement {
             game,
             settled: false,
-            retry_after_ms: Some(1_000),
+            retry_after_ms: Some(500),
         });
     };
 
-    let end_price = BigDecimal::from_f64(end_price)
-        .ok_or_else(|| AppError::unavailable("Could not resolve the end price. Try again."))?;
-    let status = resolve_outcome(game.direction, &game.start_price, &end_price);
+    let status = resolve_outcome(game.direction, &game.start_price, &end_price.price);
     let payout = payout_for(game.stake, status == GameStatus::Won);
-    let settled_game = settle_game(state, game.id, status, &end_price, payout).await?;
+    let settled_game = settle_game(
+        state,
+        game.id,
+        status,
+        &end_price.price,
+        end_price.candle_time,
+        payout,
+    )
+    .await?;
 
     Ok(Settlement {
         game: settled_game,
@@ -87,6 +91,7 @@ async fn settle_game(
     id: Uuid,
     status: GameStatus,
     end_price: &BigDecimal,
+    end_price_ts: i64,
     payout: Amount,
 ) -> AppResult<GameRow> {
     let mut tx = state.db.begin().await?;
@@ -97,7 +102,8 @@ async fn settle_game(
         return Ok(game);
     }
 
-    let Some(updated) = games::settle(&mut tx, id, status, end_price, payout).await? else {
+    let Some(updated) = games::settle(&mut tx, id, status, end_price, end_price_ts, payout).await?
+    else {
         return Err(AppError::unavailable(
             "The round could not be settled. Try again.",
         ));

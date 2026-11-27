@@ -10,7 +10,8 @@ pub async fn recent_games(pool: &PgPool, limit: i64) -> Result<Vec<RecentGameRow
     sqlx::query_as::<_, RecentGameRow>(
         r#"
         SELECT g.id, u.name, g.direction, g.stake, g.payout, g.status,
-               g.start_ts, g.end_ts, g.start_price, g.end_price, g.settled_at
+               g.start_ts, g.end_ts, g.start_price, g.end_price,
+               g.start_price_ts, g.end_price_ts, g.settled_at
         FROM games g
         JOIN users u ON u.id = g.user_id
         WHERE g.status <> 'void'

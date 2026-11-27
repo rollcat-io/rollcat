@@ -32,12 +32,15 @@ Both sides are workspaces: npm workspaces for `client/` and a Cargo workspace fo
 ## How a round works
 
 1. The client sends `play(direction: up | down)` to the GraphQL API.
-2. The server snapshots `start_ts` and resolves `start_price` from the 1-second candle feed.
+2. The server picks the next whole-second candle boundary that is at least 300 ms away and waits
+   for that candle to finalize. Its close becomes `start_price`, so the entry price is never a
+   forming candle. The client shows `STARTING ROUND` during this short lead-in.
 3. The server debits the fixed stake and inserts the round in one Postgres transaction. A partial
    unique index allows only one pending round per player.
-4. At `end_ts + 2s`, the client asks for the result (`game(id)`). The server resolves `end_price`,
-   settles **once**, and credits `2x stake` on a win. Settlement locks the round row, and a ledger
-   entry keyed by round id makes the credit idempotent.
+4. Shortly after `end_ts`, the client asks for the result (`game(id)`). The server takes the finalized
+   close of the exact candle that ends at `end_ts`, settles **once**, and credits `2x stake` on a
+   win. Settlement locks the round row, and a ledger entry keyed by round id makes the credit
+   idempotent.
 5. A flat price is a loss for both sides. The round does not pay out without a strict move.
 6. If the feed stays unavailable for three minutes after a round ends, the round is voided and the
    stake is refunded.
@@ -163,34 +166,34 @@ Mutations: `loginChallenge`, `login`, `play`, `verifyDeposit`, `withdraw`, `setG
 Secrets belong in `server/.env` locally and in the process environment in production. Non-secret
 defaults live in code.
 
-| Name                      | Default         | Notes                                                           |
-| ------------------------- | --------------- | --------------------------------------------------------------- |
-| `DATABASE_URL`            | —               | **Required** Postgres connection string                         |
-| `BIND_ADDR`               | `0.0.0.0:8080`  | Listen address                                                  |
-| `AUTH_SECRET`             | dev fallback    | HMAC secret for bearer tokens. **Set in production**            |
-| `AUTH_DOMAIN`             | `localhost`     | Domain shown in the signed login message                        |
-| `SESSION_TTL_SECONDS`     | 30 days         | Bearer token lifetime                                           |
-| `SOLANA_NETWORK`          | `mainnet`       | `mainnet`, `devnet`, `testnet`, or `localnet`                   |
-| `RPC_URL`                 | network default | Server-side Solana RPC. Can contain an API key                  |
-| `PUBLIC_RPC_URL`          | network default | Exposed to the browser for wallet-sent deposits                 |
-| `GAME_DURATION_SECONDS`   | `5`             | Clamped 1–120                                                   |
-| `STAKE_AMOUNT`            | 1 SOL           | Fixed stake per round. `0.1` is SOL; a bare integer is lamports |
-| `MIN_WITHDRAW_AMOUNT`     | 1 SOL           | Smallest withdrawal. `0.1` is SOL; a bare integer is lamports   |
+| Name                      | Default         | Notes                                                                |
+| ------------------------- | --------------- | -------------------------------------------------------------------- |
+| `DATABASE_URL`            | —               | **Required** Postgres connection string                              |
+| `BIND_ADDR`               | `0.0.0.0:8080`  | Listen address                                                       |
+| `AUTH_SECRET`             | dev fallback    | HMAC secret for bearer tokens. **Set in production**                 |
+| `AUTH_DOMAIN`             | `localhost`     | Domain shown in the signed login message                             |
+| `SESSION_TTL_SECONDS`     | 30 days         | Bearer token lifetime                                                |
+| `SOLANA_NETWORK`          | `mainnet`       | `mainnet`, `devnet`, `testnet`, or `localnet`                        |
+| `RPC_URL`                 | network default | Server-side Solana RPC. Can contain an API key                       |
+| `PUBLIC_RPC_URL`          | network default | Exposed to the browser for wallet-sent deposits                      |
+| `GAME_DURATION_SECONDS`   | `5`             | Clamped 1–120                                                        |
+| `STAKE_AMOUNT`            | 1 SOL           | Fixed stake per round. `0.1` is SOL; a bare integer is lamports      |
+| `MIN_WITHDRAW_AMOUNT`     | 1 SOL           | Smallest withdrawal. `0.1` is SOL; a bare integer is lamports        |
 | `WITHDRAW_FEE_AMOUNT`     | 0.01 SOL        | Fixed fee deducted from each withdrawal. `0.01` is SOL; `0` disables |
-| `TREASURY_ADDRESS`        | —               | Deposit address; derived from the key if omitted                |
-| `TREASURY_PRIVATE_KEY`    | —               | Base58 secret key or JSON byte array. Required for withdrawals  |
-| `ADMIN_WALLET`            | —               | Wallet address allowed into the admin API                       |
-| `SOLVENCY_BUFFER_AMOUNT`  | `0`             | Extra house buffer above liabilities, in lamports               |
-| `CORS_ORIGINS`            | any             | Comma-separated allowlist; empty allows any origin              |
-| `MAX_DEPOSIT_AGE_SECONDS` | `604800`        | Deposits older than this are rejected                           |
-| `REQUEST_TIMEOUT_MS`      | `8000`          | Timeout for external RPC/price calls                            |
+| `TREASURY_ADDRESS`        | —               | Deposit address; derived from the key if omitted                     |
+| `TREASURY_PRIVATE_KEY`    | —               | Base58 secret key or JSON byte array. Required for withdrawals       |
+| `ADMIN_WALLET`            | —               | Wallet address allowed into the admin API                            |
+| `SOLVENCY_BUFFER_AMOUNT`  | `0`             | Extra house buffer above liabilities, in lamports                    |
+| `CORS_ORIGINS`            | any             | Comma-separated allowlist; empty allows any origin                   |
+| `MAX_DEPOSIT_AGE_SECONDS` | `604800`        | Deposits older than this are rejected                                |
+| `REQUEST_TIMEOUT_MS`      | `8000`          | Timeout for external RPC/price calls                                 |
 
 ## Client environment
 
-| Name                        | Default                         | Notes                                                                         |
-| --------------------------- | ------------------------------- | ----------------------------------------------------------------------------- |
-| `GRAPHQL_URL`               | `http://127.0.0.1:8080/graphql` | Absolute URL of the Rust GraphQL API (server-side)                            |
-| `DEMO_MODE`                 | `false`                         | Demo-only game: no wallet UI, starts in demo mode                             |
+| Name                        | Default                         | Notes                                                                      |
+| --------------------------- | ------------------------------- | -------------------------------------------------------------------------- |
+| `GRAPHQL_URL`               | `http://127.0.0.1:8080/graphql` | Absolute URL of the Rust GraphQL API (server-side)                         |
+| `DEMO_MODE`                 | `false`                         | Demo-only game: no wallet UI, starts in demo mode                          |
 | `LAST_GAME_OVERLAY_SECONDS` | `8`                             | Seconds a newly settled roll stays pinned over the ticker; `0` disables it |
 
 The browser only calls same-origin `/api/graphql` and `/api/auth/*`; the API URL and bearer token
@@ -235,14 +238,23 @@ available.
 
 ## Price feed
 
-`server/src/market.rs` requests `SOLUSDT` 1-second klines from Binance's public market-data endpoint
-(`data-api.binance.vision`), falling back to `api.binance.com`. `price_at(timestamp)` uses the close
-of the last completed 1-second candle strictly before the boundary, making every settlement
-replayable from stored timestamps. The round records the timestamp and resolved price.
+`server/src/market.rs` keeps an always-on WebSocket to Binance's `solusdt@kline_1s` stream
+(`data-stream.binance.vision`, falling back to `stream.binance.com`). Only events flagged as closed
+(`k.x = true`) enter the finalized-candle book, so a forming second can never become a game price.
+REST klines (`data-api.binance.vision`, then `api.binance.com`) backfill history on startup and
+reconnect, and fill any gaps the socket misses; REST rows are accepted only after their exchange
+close time has passed.
+
+Rounds are defined on candle boundaries. `start_ts` and `end_ts` land on whole seconds, and the
+price used at each boundary is the close of the candle opened at `boundary - 1`. The database stores
+that candle's open time in `start_price_ts` / `end_price_ts`, so the chart can place markers exactly
+on the candle whose close decided the round. Because only finalized candles are used, the chart and
+the settlement price always agree. Every round remains replayable from the stored timestamps and
+prices.
 
 The chart also accepts Binance's 1-second WebSocket stream in the browser. If it is blocked, it falls
 back to polling the API's `market` query, which is edge-cache friendly and internally cached for
-about one second.
+about one second. Game prices are decided by the server's finalized-candle feed, not by the browser.
 
 ## Deploying
 

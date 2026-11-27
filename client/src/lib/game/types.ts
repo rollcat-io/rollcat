@@ -45,6 +45,8 @@ export interface GameView {
 	endTs: number;
 	startPrice: number;
 	endPrice: number | null;
+	startPriceTs: number;
+	endPriceTs: number | null;
 	status: GameStatus;
 	payoutUnits: number;
 }
@@ -72,6 +74,8 @@ export interface RecentRoll {
 	endTs: number;
 	startPrice: number;
 	endPrice: number | null;
+	startPriceTs: number;
+	endPriceTs: number | null;
 	settledAt: number | null;
 }
 

@@ -27,6 +27,7 @@ impl AppState {
             .context("failed to run database migrations")?;
 
         let market = PriceFeed::new(config.request_timeout)?;
+        market.spawn_ingester();
         let solana = SolanaClient::new(config.rpc_url.clone(), config.request_timeout)?;
 
         Ok(Arc::new(Self {

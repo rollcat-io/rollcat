@@ -59,14 +59,15 @@
 		const next: BetMarker[] = [];
 
 		for (const [index, roll] of game.recentGames.slice(0, 8).entries()) {
-			const startX = timeScale.timeToCoordinate(roll.startTs as UTCTimestamp);
+			const startX = timeScale.timeToCoordinate(roll.startPriceTs as UTCTimestamp);
 			const startY = series.priceToCoordinate(roll.startPrice);
 			if (startX === null || startY === null) continue;
 			if (Number(startX) < -12 || Number(startX) > width + 12) continue;
 			if (Number(startY) < -8 || Number(startY) > height + 8) continue;
 
 			const settled = roll.status === 'won' || roll.status === 'lost';
-			const endX = settled ? timeScale.timeToCoordinate(roll.endTs as UTCTimestamp) : null;
+			const endTs = roll.endPriceTs ?? roll.endTs - 1;
+			const endX = settled ? timeScale.timeToCoordinate(endTs as UTCTimestamp) : null;
 			const endY =
 				settled && roll.endPrice !== null ? series.priceToCoordinate(roll.endPrice) : null;
 			const faces = facesFor(roll.id);
@@ -77,9 +78,9 @@
 				name: roll.name,
 				direction: roll.direction,
 				status: settled ? (roll.status === 'won' ? 'won' : 'lost') : 'pending',
-				startX: Number(startX) - 6,
+				startX: Number(startX),
 				startY: Number(startY),
-				endX: endX === null ? null : Number(endX) + 6,
+				endX: endX === null ? null : Number(endX),
 				endY: endY === null ? null : Number(endY),
 				face: settled
 					? roll.status === 'won'

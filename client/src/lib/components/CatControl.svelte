@@ -26,7 +26,7 @@
 
 	const statusLabel = $derived(
 		game.placing
-			? 'LOCKING IN'
+			? 'STARTING ROUND'
 			: livePaused
 				? 'LIVE PAUSED'
 				: waitingForPrice
