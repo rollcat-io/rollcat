@@ -27,6 +27,7 @@
 		flat: boolean;
 		pending: boolean;
 		labelLift: number;
+		endLabelLift: number;
 	}
 
 	const { game, market } = useGameContext();
@@ -92,7 +93,8 @@
 				win: roll.status === 'won',
 				flat,
 				pending: !settled,
-				labelLift: index % 2 === 0 ? 21 : 31
+				labelLift: index % 2 === 0 ? 38 : 48,
+				endLabelLift: index % 2 === 0 ? 30 : 40
 			});
 		}
 
@@ -205,9 +207,9 @@
 	<div
 		class="pointer-events-none absolute inset-[10%_8%] bg-[radial-gradient(ellipse_at_50%_55%,rgba(34,232,255,0.045),transparent_62%)] blur-[20px]"
 	></div>
-	<div class="absolute inset-0" bind:this={host}></div>
+	<div class="absolute inset-0 z-0" bind:this={host}></div>
 
-	<div class="pointer-events-none absolute inset-0 overflow-hidden">
+	<div class="pointer-events-none absolute inset-0 z-20 overflow-hidden">
 		<svg class="absolute inset-0 size-full">
 			{#each markers as marker (marker.id)}
 				{#if marker.endX !== null && marker.endY !== null}
@@ -229,7 +231,7 @@
 		</svg>
 
 		{#each markers as marker (marker.id)}
-			<div class="absolute" style:left={`${marker.startX}px`} style:top={`${marker.startY}px`}>
+			<div class="absolute z-10" style:left={`${marker.startX}px`} style:top={`${marker.startY}px`}>
 				<div class="absolute -translate-x-1/2 -translate-y-1/2">
 					<div
 						class="relative grid place-items-center rounded-full bg-ink/75 p-0.5 ring-1 backdrop-blur-sm {marker.pending
@@ -238,7 +240,7 @@
 								? 'ring-neon/45'
 								: 'ring-hot/45'}"
 					>
-						<Avatar seed={marker.name} size={16} />
+						<Avatar seed={marker.name} size={32} />
 						{#if marker.pending}
 							<span
 								class="absolute inset-0 animate-ping rounded-full border border-ice/40 motion-reduce:hidden"
@@ -247,7 +249,7 @@
 					</div>
 				</div>
 				<div
-					class="absolute left-0 -translate-x-1/2 rounded-full bg-ink/78 px-1.25 py-px text-[8px] leading-[1.35] font-semibold tracking-[0.03em] whitespace-nowrap text-[#e9ecff] ring-1 ring-white/10 backdrop-blur-sm"
+					class="absolute left-0 -translate-x-1/2 rounded-full bg-ink/90 px-2.5 py-0.5 text-[11px] leading-[1.35] font-bold tracking-[0.03em] whitespace-nowrap text-[#f1f4ff] ring-1 ring-white/15 backdrop-blur-sm"
 					style:top={`${-marker.labelLift}px`}
 				>
 					{marker.name}
@@ -256,20 +258,27 @@
 
 			{#if marker.face && marker.endX !== null && marker.endY !== null}
 				<div
-					class="absolute -translate-x-1/2 -translate-y-1/2 rounded-full ring-1 {marker.win
-						? 'shadow-[0_0_12px_rgba(61,255,192,0.35)] ring-neon/55'
+					class="absolute z-10 -translate-x-1/2 -translate-y-1/2 rounded-full ring-1 {marker.win
+						? 'shadow-[0_0_16px_rgba(61,255,192,0.35)] ring-neon/55'
 						: marker.flat
-							? 'shadow-[0_0_12px_rgba(255,216,77,0.3)] ring-flat/50'
-							: 'shadow-[0_0_12px_rgba(255,46,136,0.35)] ring-hot/55'}"
+							? 'shadow-[0_0_16px_rgba(255,216,77,0.3)] ring-flat/50'
+							: 'shadow-[0_0_16px_rgba(255,46,136,0.35)] ring-hot/55'}"
 					style:left={`${marker.endX}px`}
 					style:top={`${marker.endY}px`}
 				>
 					<img
 						src={marker.face}
 						alt=""
-						class="size-6 rounded-full object-cover"
+						class="size-10 rounded-full object-cover"
 						draggable="false"
 					/>
+				</div>
+				<div
+					class="absolute z-10 -translate-x-1/2 rounded-full bg-ink/90 px-2.5 py-0.5 text-[11px] leading-[1.35] font-bold tracking-[0.03em] whitespace-nowrap text-[#f1f4ff] ring-1 ring-white/15 backdrop-blur-sm"
+					style:left={`${marker.endX}px`}
+					style:top={`${marker.endY + marker.endLabelLift}px`}
+				>
+					{marker.name}
 				</div>
 			{/if}
 		{/each}
