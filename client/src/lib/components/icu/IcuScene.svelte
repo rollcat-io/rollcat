@@ -106,12 +106,12 @@
 <style>
 	.icu-scene {
 		opacity: 0;
-		transition: opacity 950ms ease-out;
+		transition: opacity 1700ms ease-out;
 	}
 
 	.icu-scene.icu-open {
 		opacity: 1;
-		transition-duration: 520ms;
+		transition-duration: 900ms;
 	}
 
 	.icu-photo {
@@ -146,7 +146,7 @@
 
 	.icu-flash {
 		background: radial-gradient(ellipse at 72% 31%, rgba(255, 255, 255, 0.32), transparent 56%);
-		animation: icu-flash 900ms ease-out both;
+		animation: icu-flash 1200ms ease-out both;
 	}
 
 	@keyframes icu-breathe {

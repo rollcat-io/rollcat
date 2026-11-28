@@ -153,20 +153,20 @@
 <style>
 	.icu-hud {
 		opacity: 0;
-		transition: opacity 900ms ease-out;
+		transition: opacity 1600ms ease-out;
 	}
 
 	.icu-hud.icu-open {
 		opacity: 1;
-		transition-duration: 450ms;
+		transition-duration: 800ms;
 	}
 
 	.icu-hud-top {
-		animation: icu-top-in 700ms cubic-bezier(0.16, 0.9, 0.3, 1) 500ms both;
+		animation: icu-top-in 900ms cubic-bezier(0.16, 0.9, 0.3, 1) 900ms both;
 	}
 
 	.icu-hud-caption {
-		animation: icu-caption-in 800ms cubic-bezier(0.16, 0.9, 0.3, 1) 800ms both;
+		animation: icu-caption-in 1000ms cubic-bezier(0.16, 0.9, 0.3, 1) 1300ms both;
 	}
 
 	.icu-title {
@@ -176,7 +176,7 @@
 	}
 
 	.icu-hint {
-		animation: icu-hint-pulse 1.8s ease-in-out infinite;
+		animation: icu-hint-pulse 2.4s ease-in-out infinite;
 	}
 
 	.icu-monitor-glow {
@@ -206,7 +206,7 @@
 		stroke-dasharray: 8 92;
 		stroke-dashoffset: 100;
 		filter: drop-shadow(0 0 6px rgba(255, 46, 88, 0.95));
-		animation: icu-ecg 2.6s linear infinite;
+		animation: icu-ecg 3.8s linear infinite;
 	}
 
 	.icu-screen-scan {
@@ -215,7 +215,7 @@
 
 	.icu-scan-band {
 		background: linear-gradient(180deg, transparent, rgba(255, 92, 124, 0.12), transparent);
-		animation: icu-scan 3.2s linear infinite;
+		animation: icu-scan 4.4s linear infinite;
 	}
 
 	@keyframes icu-top-in {

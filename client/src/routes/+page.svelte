@@ -17,7 +17,7 @@
 	import TopBar from '#lib/components/TopBar.svelte';
 	import WithdrawModal from '#lib/components/WithdrawModal.svelte';
 	import { setGameContext } from '#lib/game/context';
-	import { layoutIcu, type IcuLayout } from '#lib/game/icu';
+	import { ICU_ZOOM_MS, layoutIcu, type IcuLayout } from '#lib/game/icu';
 	import { AuthStore } from '#lib/stores/auth.svelte';
 	import { GameStore } from '#lib/stores/game.svelte';
 	import { MarketStore } from '#lib/stores/market.svelte';
@@ -79,9 +79,11 @@
 	});
 
 	const icuStageStyle = $derived.by(() => {
-		if (!icuLayout) return undefined;
+		const zoom = `--icu-zoom-ms:${ICU_ZOOM_MS}ms`;
+		if (!icuLayout) return zoom;
 		const { stage, clip } = icuLayout;
 		return [
+			zoom,
 			`--icu-tx:${stage.x.toFixed(2)}px`,
 			`--icu-ty:${stage.y.toFixed(2)}px`,
 			`--icu-scale:${stage.scale.toFixed(5)}`,
@@ -183,8 +185,8 @@
 		transform-origin: 0 0;
 		clip-path: inset(0% 0% 0% 0% round 0px);
 		transition:
-			transform 1250ms cubic-bezier(0.7, 0, 0.24, 1),
-			clip-path 1250ms cubic-bezier(0.7, 0, 0.24, 1);
+			transform var(--icu-zoom-ms, 2200ms) cubic-bezier(0.7, 0, 0.24, 1),
+			clip-path var(--icu-zoom-ms, 2200ms) cubic-bezier(0.7, 0, 0.24, 1);
 	}
 
 	.game-screen.icu-zoomed {

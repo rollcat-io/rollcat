@@ -90,6 +90,8 @@ test('three straight losses zoom the game into the ICU monitor', async ({ page }
 	test.setTimeout(75_000);
 	await page.goto('/');
 
+	const scream = page.waitForRequest('**/audio/icu-scream.ogg', { timeout: 20_000 });
+
 	// Demo-only deployments start on the cat pad; full deployments need DEMO.
 	const demoButton = page.getByRole('button', { name: /DEMO/ });
 	if (await demoButton.count()) await demoButton.click();
@@ -102,6 +104,7 @@ test('three straight losses zoom the game into the ICU monitor', async ({ page }
 		await expect(page.locator('.direction')).toHaveCount(0, { timeout: 15_000 });
 	}
 
+	await scream;
 	await expect(page.locator('.game-screen.icu-zoomed')).toHaveCount(1, { timeout: 6_000 });
 	await expect(page.locator('.icu-hud')).toBeVisible();
 	await expect(page.getByText('DOWN BAD')).toBeVisible();

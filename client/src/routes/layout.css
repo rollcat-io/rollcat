@@ -1,9 +1,11 @@
+@import '@fontsource-variable/inter';
 @import '@fontsource-variable/orbitron';
 @import 'tailwindcss';
 @plugin '@tailwindcss/typography';
 
 @theme {
 	--font-display: 'Orbitron Variable', ui-sans-serif, system-ui, sans-serif;
+	--font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
 
 	--color-ink: #05030c;
 	--color-ink-soft: #080512;

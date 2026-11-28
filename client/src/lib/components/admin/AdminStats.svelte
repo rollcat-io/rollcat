@@ -44,14 +44,16 @@
 	]);
 </script>
 
-<section class="mt-3.5 grid grid-cols-4 gap-2.5 max-[900px]:grid-cols-2">
+<section class="mt-3.5 grid grid-cols-4 gap-3 max-[900px]:grid-cols-2">
 	{#each cards as card (card.label)}
-		<div class="{CARD} flex flex-col gap-1 border-white/7 p-3.5">
-			<span class="text-[7.5px] tracking-[0.2em] text-muted">{card.label}</span>
-			<b class="font-display text-[19px] font-semibold text-[#eef1ff] tabular-nums {card.tone}"
+		<div class="{CARD} flex flex-col gap-1.5 border-white/7 p-4.5">
+			<span class="text-[12px] font-semibold tracking-[0.08em] text-muted-strong">{card.label}</span
+			>
+			<b
+				class="text-[clamp(21px,2.4vw,28px)] font-semibold wrap-anywhere text-[#eef1ff] tabular-nums {card.tone}"
 				>{card.value}</b
 			>
-			{#if card.hint}<i class="text-[8px] text-muted not-italic">{card.hint}</i>{/if}
+			{#if card.hint}<i class="text-[12px] text-muted-strong not-italic">{card.hint}</i>{/if}
 		</div>
 	{/each}
 </section>

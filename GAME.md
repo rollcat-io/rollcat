@@ -68,13 +68,13 @@ the latest up/down/side badges, and the settled-round split.
 - Get assets from ../upupgo-assets. Convert to webp and resize as necessary.
 - Get music and sounds from ../upupgo-sounds. Optimize size and convert to ogg as necessary.
   - graf money plays in the background by default. Have a music off option in the top.
-  - Win and loss sounds
+  - Win and loss sounds; the ICU cutscene replaces the loss stinger with a scream
 - When a bet is placed, the cat dial spins for the length of the round. It holds on the first frame while idle and returns to that frame when the round settles.
 - Wojak reactions sit in the empty runway to the right of the newest candle, scaled up so they read as a spectator watching the chart.
   - If bet goes in desired direction: happy wojak, pepe etc
   - If goes in opposite direction: show sad wojak, bogdanoff etc.
   - Speech bubble carries the reaction; winning faces bob, losing faces shiver.
-- A consecutive-loss streak (`ICU_LOSSES_REQUIRED`, default 3; `0` disables) zooms the game into the bedside monitor of a hospital Wojak. The live chart keeps running inside the monitor as his heartbeat; the scene auto-dismisses or taps away. Portrait screens stack the hospital photo above a larger monitor panel.
+- A consecutive-loss streak (`ICU_LOSSES_REQUIRED`, default 3; `0` disables) zooms the game into the bedside monitor of a hospital Wojak. The live chart keeps running inside the monitor as his heartbeat; the scene auto-dismisses or taps away. Portrait screens stack the hospital photo above a larger monitor panel. The triggering loss plays the ICU scream instead of the normal loss sound.
 
 - Theme: retro futuristic neon.
 

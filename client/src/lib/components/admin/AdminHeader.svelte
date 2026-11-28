@@ -16,13 +16,15 @@
 >
 	<a href={resolve('/')} class="no-underline" aria-label="Back to game"><Logo /></a>
 	<span
-		class="rounded-full border border-ice/28 px-1.75 py-1 font-display text-[8px] font-bold tracking-[0.24em] text-ice"
+		class="rounded-full border border-ice/28 px-2.5 py-1 text-[11px] font-bold tracking-[0.16em] text-ice"
 		>ADMIN</span
 	>
 	<div class="flex-1"></div>
-	<span class="text-[8px] tracking-[0.16em] text-muted max-sm:hidden">{network.toUpperCase()}</span>
+	<span class="text-[12px] tracking-[0.08em] text-muted-strong max-sm:hidden"
+		>{network.toUpperCase()}</span
+	>
 	{#if wallet}
-		<span class="text-[8px] tracking-[0.16em] text-muted max-sm:hidden"
+		<span class="text-[12px] tracking-[0.08em] text-muted-strong max-sm:hidden"
 			>{shortWallet(wallet, 4, 4)}</span
 		>
 	{/if}

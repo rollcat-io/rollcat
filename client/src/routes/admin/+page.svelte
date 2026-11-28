@@ -54,12 +54,12 @@
 </script>
 
 <main
-	class="fixed inset-0 overflow-y-auto bg-ink bg-[radial-gradient(ellipse_at_75%_-10%,rgba(164,92,255,0.13),transparent_55%)]"
+	class="fixed inset-0 overflow-y-auto bg-ink bg-[radial-gradient(ellipse_at_75%_-10%,rgba(164,92,255,0.13),transparent_55%)] font-sans"
 >
 	<AdminHeader network={data.network} wallet={data.wallet} onrefresh={refresh} />
 
 	<div
-		class="mx-auto w-[min(1240px,100%)] px-5 pt-7 pb-15 max-sm:px-3 max-sm:pt-4.5 max-sm:pb-12.5"
+		class="mx-auto w-[min(1320px,100%)] px-6 pt-7 pb-15 max-sm:px-3.5 max-sm:pt-4.5 max-sm:pb-12.5"
 	>
 		{#if !data.signedIn || !data.authorized}
 			<AdminGate

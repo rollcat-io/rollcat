@@ -25,15 +25,15 @@ function expectGameOnMonitor(
 }
 
 describe('ICU zoom-out layout', () => {
-	it('lands the game exactly on the bedside monitor at 16:9', () => {
-		const layout = layoutIcu(1920, 1080);
+	it('lands the game exactly on the bedside monitor at the scene size', () => {
+		const layout = layoutIcu(ICU_IMAGE.width, ICU_IMAGE.height);
 
 		expect(layout.mode).toBe('scene');
 		expect(layout.monitor.left).toBeCloseTo(ICU_MONITOR.left * ICU_IMAGE.width, 6);
 		expect(layout.monitor.top).toBeCloseTo(ICU_MONITOR.top * ICU_IMAGE.height, 6);
 		expect(layout.monitor.width).toBeCloseTo(ICU_MONITOR.width * ICU_IMAGE.width, 6);
 		expect(layout.monitor.height).toBeCloseTo(ICU_MONITOR.height * ICU_IMAGE.height, 6);
-		expectGameOnMonitor(layout, 1920, 1080);
+		expectGameOnMonitor(layout, ICU_IMAGE.width, ICU_IMAGE.height);
 	});
 
 	it('fills any monitor aspect with a cover crop', () => {

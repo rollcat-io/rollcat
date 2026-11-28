@@ -215,12 +215,15 @@ export class GameStore extends GameState {
 			this.lastResult = null;
 		}, 3200);
 
-		if (result.status === 'won') this.sound.play('win');
-		else if (result.status === 'lost') {
+		const icuQueued = this.trackLossStreak(result.status);
+		if (icuQueued) {
+			// The scream takes over from the normal loss stinger for the cutscene round.
+			this.sound.play('icu-scream');
+		} else if (result.status === 'won') {
+			this.sound.play('win');
+		} else if (result.status === 'lost') {
 			this.sound.play(Math.random() < 0.22 ? 'lose-rage' : 'lose');
 		}
-
-		this.trackLossStreak(result.status);
 	}
 
 	/** Starts the return trip from the ICU. Safe to call repeatedly. */
@@ -238,33 +241,34 @@ export class GameStore extends GameState {
 		}, ICU_EXIT_MS);
 	}
 
-	private trackLossStreak(status: GameStatus): void {
-		if (ICU_LOSSES_REQUIRED <= 0) return;
+	private trackLossStreak(status: GameStatus): boolean {
+		if (ICU_LOSSES_REQUIRED <= 0) return false;
 		if (status === 'won') {
 			this.lossStreak = 0;
 			if (this.icuStartTimer) clearTimeout(this.icuStartTimer);
 			this.icuStartTimer = null;
-			return;
+			return false;
 		}
-		if (status !== 'lost') return;
+		if (status !== 'lost') return false;
 
 		this.lossStreak += 1;
-		if (this.lossStreak < ICU_LOSSES_REQUIRED) return;
+		if (this.lossStreak < ICU_LOSSES_REQUIRED) return false;
 
 		// Start a fresh count so a long losing streak can send the player back
 		// every N losses instead of on every subsequent one.
 		this.lossStreak = 0;
-		this.queueIcu();
+		return this.queueIcu();
 	}
 
-	private queueIcu(): void {
-		if (!browser) return;
-		if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+	private queueIcu(): boolean {
+		if (!browser) return false;
+		if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
 		if (this.icuStartTimer) clearTimeout(this.icuStartTimer);
 		this.icuStartTimer = setTimeout(() => {
 			this.icuStartTimer = null;
 			this.openIcu();
 		}, ICU_TRIGGER_DELAY_MS);
+		return true;
 	}
 
 	private openIcu(): void {

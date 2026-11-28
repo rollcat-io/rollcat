@@ -3,20 +3,26 @@
 /** Beat after the result lands before the camera starts pulling back. */
 export const ICU_TRIGGER_DELAY_MS = 700;
 
+/** Pull-back and return speed for the camera move into the monitor. */
+export const ICU_ZOOM_MS = 2200;
+
 /** How long the scene stays open before it starts closing on its own. */
-export const ICU_HOLD_MS = 4200;
+export const ICU_HOLD_MS = 7000;
 
 /** Time allowed for the return transition before the scene unmounts. */
-export const ICU_EXIT_MS = 1100;
+export const ICU_EXIT_MS = ICU_ZOOM_MS + 150;
 
-export const ICU_IMAGE = { width: 1920, height: 1080 } as const;
+export const ICU_IMAGE = { width: 1200, height: 678 } as const;
 
-/** The bedside monitor's display, as a fraction of the scene image. */
+/**
+ * Inner display in asset pixels (x 807, y 99, 282 × 208) on the 1200 × 678 scene,
+ * expressed as fractions so the overlay tracks any viewport size.
+ */
 export const ICU_MONITOR = {
-	left: 1296 / ICU_IMAGE.width,
-	top: 168 / ICU_IMAGE.height,
-	width: 414 / ICU_IMAGE.width,
-	height: 317 / ICU_IMAGE.height
+	left: 807 / ICU_IMAGE.width,
+	top: 99 / ICU_IMAGE.height,
+	width: 282 / ICU_IMAGE.width,
+	height: 208 / ICU_IMAGE.height
 } as const;
 
 const MONITOR_ASPECT = ICU_MONITOR.width / ICU_MONITOR.height;
