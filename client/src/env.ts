@@ -51,7 +51,7 @@ export const variables = defineEnvVars({
 		public: true,
 		schema: cutsceneChance,
 		description:
-			'Percent chance that a losing roll opens a cutscene instead of the normal loss. Zero disables cutscenes.'
+			'Percent chance that a losing roll opens a cutscene or the roaming-cat easter egg. Zero disables both.'
 	},
 	CUTSCENE_ICU_ENABLED: {
 		public: true,
@@ -77,5 +77,11 @@ export const variables = defineEnvVars({
 		public: true,
 		schema: enabledFlag,
 		description: 'Include the ourlana propaganda cutscene in the rotation. Enabled by default.'
+	},
+	CUTSCENE_STOP_IT_BRO_ENABLED: {
+		public: true,
+		schema: enabledFlag,
+		description:
+			'Include the roaming-cat stop-it-bro easter egg in the loss rotation. Enabled by default.'
 	}
 });

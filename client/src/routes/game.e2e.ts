@@ -90,7 +90,7 @@ test('demo mode runs a complete non-blocking round', async ({ page }) => {
 	await expect(page.locator('.cat-pad')).toBeEnabled();
 });
 
-test('loss cutscenes rotate without repeating', async ({ page }) => {
+test('loss events rotate without repeating', async ({ page }) => {
 	test.setTimeout(150_000);
 	// Force every loss to roll a cutscene, and make the shuffle deterministic.
 	await page.addInitScript(() => {
@@ -105,6 +105,7 @@ test('loss cutscenes rotate without repeating', async ({ page }) => {
 	const hud = page.locator(
 		'.icu-hud, .winning-son-hud, .ghost-tv-hud, .ooga-booga-hud, .ourlana-hud'
 	);
+	const roaming = page.locator('.stage.cat-roaming');
 	const seen = new Set<string>();
 
 	async function loseRound(): Promise<void> {
@@ -114,11 +115,20 @@ test('loss cutscenes rotate without repeating', async ({ page }) => {
 		await expect(page.locator('.direction')).toHaveCount(0, { timeout: 15_000 });
 	}
 
-	async function loseIntoCutscene(): Promise<string> {
+	async function loseIntoEvent(): Promise<string> {
 		await loseRound();
-		await expect(page.locator('.game-screen.cutscene-zoomed')).toHaveCount(1, { timeout: 6_000 });
-		await expect(hud).toBeVisible();
+		await expect
+			.poll(async () => (await hud.count()) + (await roaming.count()), { timeout: 6_000 })
+			.toBeGreaterThan(0);
 
+		if ((await roaming.count()) > 0) {
+			expect(seen.has('stop-it-bro')).toBe(false);
+			seen.add('stop-it-bro');
+			return 'stop-it-bro';
+		}
+
+		await expect(page.locator('.game-screen.cutscene-zoomed')).toHaveCount(1);
+		await expect(hud).toBeVisible();
 		const classes = (await hud.first().getAttribute('class')) ?? '';
 		const id = classes.includes('icu-hud')
 			? 'icu'
@@ -134,39 +144,100 @@ test('loss cutscenes rotate without repeating', async ({ page }) => {
 		return id;
 	}
 
-	async function dismiss(): Promise<void> {
+	async function dismiss(id: string): Promise<void> {
+		if (id === 'stop-it-bro') {
+			await expect(roaming).toHaveCount(0, { timeout: 12_000 });
+			await expect(page.locator('.game-screen')).not.toHaveAttribute('inert');
+			return;
+		}
 		await page.getByRole('button', { name: 'Dismiss the cutscene' }).click();
 		await expect(hud).toHaveCount(0, { timeout: 6_000 });
 		await expect(page.locator('.game-screen')).not.toHaveClass(/cutscene-zoomed/);
 		await expect(page.locator('.game-screen')).not.toHaveAttribute('inert');
 	}
 
-	const first = await loseIntoCutscene();
-	expect(['icu', 'winning-son', 'ghost-tv', 'ooga-booga', 'ourlana']).toContain(first);
+	let current = await loseIntoEvent();
+	expect(['icu', 'winning-son', 'ghost-tv', 'ooga-booga', 'ourlana', 'stop-it-bro']).toContain(
+		current
+	);
 
-	if (first === 'icu') {
+	if (current === 'icu') {
 		await expect(page.getByText('DOWN BAD')).toBeVisible();
 		await expect(page.locator('.icu-hud .icu-ecg-trace')).toBeVisible();
-	} else if (first === 'winning-son') {
+	} else if (current === 'winning-son') {
 		await expect(page.getByText('NOT WINNING')).toBeVisible();
-	} else if (first === 'ghost-tv') {
+	} else if (current === 'ghost-tv') {
 		await expect(page.getByText('SEVEN DAYS')).toBeVisible();
-	} else if (first === 'ourlana') {
+	} else if (current === 'ourlana') {
 		await expect(page.getByText('TOVARISHCH REKT')).toBeVisible();
+	} else if (current === 'stop-it-bro') {
+		await expect(page.getByText('stop it bro')).toBeVisible();
+		// The cat easter egg must not zoom the chart into a scene.
+		await expect(page.locator('.game-screen')).not.toHaveClass(/cutscene-zoomed/);
 	} else {
 		await expect(page.getByText('OOGA BOOGA')).toBeVisible();
 	}
 
-	await dismiss();
-	await loseIntoCutscene();
-	await dismiss();
-	await loseIntoCutscene();
-	await dismiss();
-	await loseIntoCutscene();
-	await dismiss();
-	await loseIntoCutscene();
+	await dismiss(current);
+	for (let i = 0; i < 5; i += 1) {
+		current = await loseIntoEvent();
+		await dismiss(current);
+	}
 
-	expect(seen.size).toBe(5);
+	expect(seen.size).toBe(6);
+});
+
+test('the cat dial roams and dodges the cursor', async ({ page }) => {
+	test.setTimeout(90_000);
+	await page.addInitScript(() => {
+		Math.random = () => 0;
+	});
+	await page.goto('/');
+
+	const demoButton = page.getByRole('button', { name: /DEMO/ });
+	if (await demoButton.count()) await demoButton.click();
+	const pad = page.locator('.cat-pad');
+
+	async function loseRound(): Promise<void> {
+		await expect(pad).toBeEnabled({ timeout: 12_000 });
+		await dragCat(page, 'up');
+		await expect(page.locator('.direction')).toHaveCount(1, { timeout: 3_000 });
+		await expect(page.locator('.direction')).toHaveCount(0, { timeout: 15_000 });
+	}
+
+	// The deterministic rotation opens on ICU, then hands out the cat roam.
+	await loseRound();
+	await expect(page.locator('.icu-hud')).toBeVisible({ timeout: 6_000 });
+	await page.getByRole('button', { name: 'Dismiss the cutscene' }).click();
+	await expect(page.locator('.icu-hud')).toHaveCount(0, { timeout: 6_000 });
+
+	await loseRound();
+	const roamingCat = page.locator('.stage.cat-roaming');
+	await expect(roamingCat).toBeVisible({ timeout: 6_000 });
+	await expect(page.getByText('stop it bro')).toBeVisible();
+	// The easter egg must not zoom the chart into a cutscene.
+	await expect(page.locator('.game-screen')).not.toHaveClass(/cutscene-zoomed/);
+
+	const before = await roamingCat.boundingBox();
+	if (!before) throw new Error('roaming cat is not laid out');
+	const pointerX = before.x + before.width / 2;
+	const pointerY = before.y + before.height / 2;
+	await page.mouse.move(pointerX, pointerY);
+
+	await expect
+		.poll(async () => {
+			const after = await roamingCat.boundingBox();
+			if (!after) return 0;
+			const centerX = after.x + after.width / 2;
+			const centerY = after.y + after.height / 2;
+			return Math.hypot(centerX - pointerX, centerY - pointerY);
+		})
+		.toBeGreaterThan(160);
+
+	// The cat escaped and is still roaming instead of starting a new round.
+	await expect(roamingCat).toBeVisible();
+	await expect(roamingCat).toHaveCount(0, { timeout: 12_000 });
+	await expect(pad).toBeEnabled({ timeout: 5_000 });
 });
 
 test('a flat price shows FLATLINED on a yellow circle', async ({ page }) => {

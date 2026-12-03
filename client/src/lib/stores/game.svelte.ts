@@ -5,6 +5,7 @@ import {
 	CUTSCENE_ICU_ENABLED,
 	CUTSCENE_OOGA_BOOGA_ENABLED,
 	CUTSCENE_OURLANA_ENABLED,
+	CUTSCENE_STOP_IT_BRO_ENABLED,
 	CUTSCENE_WINNING_SON_ENABLED
 } from '$app/env/public';
 import type {
@@ -20,7 +21,14 @@ import type {
 	SessionUser
 } from '#lib/game/types';
 import { requestHeartbeat, requestLeaderboard, requestSocialFeed } from '#lib/api/game';
-import { CUTSCENES, enabledCutsceneIds, type CutsceneId } from '#lib/game/cutscene';
+import {
+	CUTSCENES,
+	STOP_IT_BRO_HOLD_MS,
+	STOP_IT_BRO_TRIGGER_DELAY_MS,
+	enabledCutsceneIds,
+	type CutsceneId,
+	type LossEventId
+} from '#lib/game/cutscene';
 import { getVisitorId } from '#lib/game/visitor';
 import { demoStartAmount, DEMO_START_SOL, GameState } from './game-state.svelte';
 
@@ -41,7 +49,8 @@ export class GameStore extends GameState {
 	private cutsceneSoundTimer: ReturnType<typeof setTimeout> | null = null;
 	private cutsceneHoldTimer: ReturnType<typeof setTimeout> | null = null;
 	private cutsceneEndTimer: ReturnType<typeof setTimeout> | null = null;
-	private cutsceneBag: CutsceneId[] = [];
+	private catRoamTimer: ReturnType<typeof setTimeout> | null = null;
+	private cutsceneBag: LossEventId[] = [];
 	private readonly enabledCutscenes = enabledCutsceneIds({
 		icu: CUTSCENE_ICU_ENABLED,
 		'winning-son': CUTSCENE_WINNING_SON_ENABLED,
@@ -49,6 +58,10 @@ export class GameStore extends GameState {
 		'ooga-booga': CUTSCENE_OOGA_BOOGA_ENABLED,
 		ourlana: CUTSCENE_OURLANA_ENABLED
 	});
+	private readonly enabledLossEvents: LossEventId[] = [
+		...this.enabledCutscenes,
+		...(CUTSCENE_STOP_IT_BRO_ENABLED ? (['stop-it-bro'] as const) : [])
+	];
 
 	hydrate(input: {
 		config: PublicConfig;
@@ -230,13 +243,17 @@ export class GameStore extends GameState {
 			this.lastResult = null;
 		}, 3200);
 
-		const cutscene = this.maybeQueueCutscene(result.status);
-		if (cutscene) {
+		const event = this.maybeQueueLossEvent(result.status);
+		if (event === 'stop-it-bro') {
+			// The easter egg has no stinger of its own, so keep the music and play
+			// the normal loss sound while the cat runs away.
+			this.sound.play(Math.random() < 0.22 ? 'lose-rage' : 'lose');
+		} else if (event) {
 			// The scene brings its own stinger, so clear the background track for it.
 			this.sound.suspendMusic();
 			// Scenes that use a reveal stinger stay quiet until the camera lands.
-			if (CUTSCENES[cutscene].soundAt === 'trigger') {
-				this.sound.play(CUTSCENES[cutscene].sound);
+			if (CUTSCENES[event].soundAt === 'trigger') {
+				this.sound.play(CUTSCENES[event].sound);
 			}
 		} else if (result.status === 'won') {
 			this.sound.play('win');
@@ -274,35 +291,52 @@ export class GameStore extends GameState {
 	}
 
 	/**
-	 * Rolls for a cutscene on a loss. The rotation bag hands out every scene once
-	 * before any scene can come back around.
+	 * Rolls for a loss event. The rotation bag hands out every cutscene and the
+	 * roaming-cat easter egg once before any of them can come back around.
 	 */
-	private maybeQueueCutscene(status: GameStatus): CutsceneId | null {
+	private maybeQueueLossEvent(status: GameStatus): LossEventId | null {
 		if (status !== 'lost') return null;
 		if (CUTSCENE_CHANCE <= 0) return null;
 		if (!browser) return null;
 		if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
-		if (this.cutsceneStartTimer || this.cutscenePhase !== 'hidden') return null;
-		if (this.enabledCutscenes.length === 0) return null;
+		if (this.cutsceneStartTimer || this.cutscenePhase !== 'hidden' || this.catRoaming) return null;
+		if (this.enabledLossEvents.length === 0) return null;
 		if (Math.random() * 100 >= CUTSCENE_CHANCE) return null;
 
-		const id = this.nextCutscene();
+		const id = this.nextLossEvent();
+		const delay =
+			id === 'stop-it-bro' ? STOP_IT_BRO_TRIGGER_DELAY_MS : CUTSCENES[id].triggerDelayMs;
 		this.cutsceneStartTimer = setTimeout(() => {
 			this.cutsceneStartTimer = null;
-			this.beginCutscene(id);
-		}, CUTSCENES[id].triggerDelayMs);
+			if (id === 'stop-it-bro') {
+				this.beginCatRoam();
+			} else {
+				this.beginCutscene(id);
+			}
+		}, delay);
 		return id;
 	}
 
-	private nextCutscene(): CutsceneId {
+	private nextLossEvent(): LossEventId {
 		if (this.cutsceneBag.length === 0) {
-			this.cutsceneBag = [...this.enabledCutscenes];
+			this.cutsceneBag = [...this.enabledLossEvents];
 			for (let i = this.cutsceneBag.length - 1; i > 0; i -= 1) {
 				const j = Math.floor(Math.random() * (i + 1));
 				[this.cutsceneBag[i], this.cutsceneBag[j]] = [this.cutsceneBag[j], this.cutsceneBag[i]];
 			}
 		}
-		return this.cutsceneBag.pop() ?? this.enabledCutscenes[0];
+		return this.cutsceneBag.pop() ?? this.enabledLossEvents[0];
+	}
+
+	/** Sends the cat dial darting around the screen instead of zooming out. */
+	private beginCatRoam(): void {
+		if (this.cutscenePhase !== 'hidden' || this.active || this.catRoaming) return;
+		if (this.catRoamTimer) clearTimeout(this.catRoamTimer);
+		this.catRoaming = true;
+		this.catRoamTimer = setTimeout(() => {
+			this.catRoamTimer = null;
+			this.catRoaming = false;
+		}, STOP_IT_BRO_HOLD_MS);
 	}
 
 	private beginCutscene(id: CutsceneId): void {
@@ -352,13 +386,16 @@ export class GameStore extends GameState {
 		if (this.cutsceneSoundTimer) clearTimeout(this.cutsceneSoundTimer);
 		if (this.cutsceneHoldTimer) clearTimeout(this.cutsceneHoldTimer);
 		if (this.cutsceneEndTimer) clearTimeout(this.cutsceneEndTimer);
+		if (this.catRoamTimer) clearTimeout(this.catRoamTimer);
 		this.cutsceneStartTimer = null;
 		this.cutsceneCrackTimer = null;
 		this.cutsceneSoundTimer = null;
 		this.cutsceneHoldTimer = null;
 		this.cutsceneEndTimer = null;
+		this.catRoamTimer = null;
 		this.cutscenePhase = 'hidden';
 		this.cutsceneId = null;
+		this.catRoaming = false;
 		this.sound.resumeMusic();
 	}
 

@@ -7,6 +7,7 @@
 
 	const config = $derived(game.config);
 	const betting = $derived(game.mode !== null);
+	const roaming = $derived(game.catRoaming);
 	const livePaused = $derived(game.mode === 'live' && !config?.playEnabled);
 	const waitingForPrice = $derived(market.price === null);
 	const ticker = $derived(!game.demoOnly);
@@ -19,6 +20,7 @@
 
 <div
 	class="dock pointer-events-none absolute inset-x-0 bottom-0 z-25 flex flex-col items-center gap-2.25 bg-[linear-gradient(0deg,rgba(5,3,12,0.96)_0%,rgba(5,3,12,0.72)_55%,transparent_100%)] px-4 pt-5 {dockPadding} max-sm:gap-2 max-sm:px-2.5 max-sm:pt-4"
+	class:dock-roaming={roaming}
 >
 	{#if !betting}
 		<div class="pointer-events-auto flex w-[min(620px,100%)] gap-3 max-sm:gap-2.25">
@@ -61,3 +63,11 @@
 		</div>
 	{/if}
 </div>
+
+<style>
+	/* While the cat roams it must stay visible above the chart HUD. */
+	.dock-roaming {
+		z-index: 40;
+		background: none;
+	}
+</style>

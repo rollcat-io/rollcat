@@ -43,6 +43,8 @@ export class GameState {
 	demoBalanceUnits = $state(0);
 	cutsceneId = $state<CutsceneId | null>(null);
 	cutscenePhase = $state<CutscenePhase>('hidden');
+	/** Set while the cat easter egg has the dial darting around the screen. */
+	catRoaming = $state(false);
 	placing = $state(false);
 	error = $state<string | null>(null);
 	now = $state(Date.now());

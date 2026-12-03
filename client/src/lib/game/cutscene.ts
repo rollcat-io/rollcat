@@ -1,6 +1,7 @@
 /** Constants and layout math for the randomly triggered losing cutscenes. */
 
 export type CutsceneId = 'icu' | 'winning-son' | 'ghost-tv' | 'ooga-booga' | 'ourlana';
+export type LossEventId = CutsceneId | 'stop-it-bro';
 export type CutscenePhase = 'hidden' | 'cracking' | 'shown' | 'closing';
 export type CutsceneMode = 'scene' | 'stacked';
 
@@ -77,6 +78,8 @@ export const OOGA_BOOGA_ZOOM_MS = 1400;
 export const OOGA_BOOGA_TRIGGER_DELAY_MS = 0;
 export const OURLANA_ZOOM_MS = 2000;
 export const OURLANA_TRIGGER_DELAY_MS = CUTSCENE_TRIGGER_DELAY_MS;
+/** The roaming cat uses the loss roll but never zooms the game out. */
+export const STOP_IT_BRO_TRIGGER_DELAY_MS = CUTSCENE_TRIGGER_DELAY_MS;
 
 /** How long each scene stays open before it starts closing on its own. */
 export const ICU_HOLD_MS = 7000;
@@ -84,6 +87,7 @@ export const WINNING_SON_HOLD_MS = 6800;
 export const GHOST_TV_HOLD_MS = 8000;
 export const OOGA_BOOGA_HOLD_MS = 9800;
 export const OURLANA_HOLD_MS = 8600;
+export const STOP_IT_BRO_HOLD_MS = 6500;
 
 /** Time allowed for the return transition before the scene unmounts. */
 export const ICU_EXIT_MS = ICU_ZOOM_MS + 150;
