@@ -72,5 +72,10 @@ export const variables = defineEnvVars({
 		public: true,
 		schema: enabledFlag,
 		description: 'Include the ooga-booga caveman cutscene in the rotation. Enabled by default.'
+	},
+	CUTSCENE_OURLANA_ENABLED: {
+		public: true,
+		schema: enabledFlag,
+		description: 'Include the ourlana propaganda cutscene in the rotation. Enabled by default.'
 	}
 });

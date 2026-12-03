@@ -200,6 +200,7 @@ defaults live in code.
 | `CUTSCENE_WINNING_SON_ENABLED` | `true`                          | Include the winning-son cutscene in the rotation                           |
 | `CUTSCENE_GHOST_TV_ENABLED`    | `true`                          | Include the ghost-TV cutscene in the rotation                              |
 | `CUTSCENE_OOGA_BOOGA_ENABLED`  | `true`                          | Include the ooga-booga caveman cutscene in the rotation                    |
+| `CUTSCENE_OURLANA_ENABLED`     | `true`                          | Include the ourlana propaganda cutscene in the rotation                    |
 
 The browser only calls same-origin `/api/graphql` and `/api/auth/*`; the API URL and bearer token
 never reach client JavaScript.

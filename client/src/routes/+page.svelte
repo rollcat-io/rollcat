@@ -13,6 +13,8 @@
 	import GhostTvScene from '#lib/components/cutscene/GhostTvScene.svelte';
 	import OogaBoogaOverlay from '#lib/components/cutscene/OogaBoogaOverlay.svelte';
 	import OogaBoogaScene from '#lib/components/cutscene/OogaBoogaScene.svelte';
+	import OurlanaOverlay from '#lib/components/cutscene/OurlanaOverlay.svelte';
+	import OurlanaScene from '#lib/components/cutscene/OurlanaScene.svelte';
 	import ScreenCrack from '#lib/components/cutscene/ScreenCrack.svelte';
 	import WinningSonOverlay from '#lib/components/cutscene/WinningSonOverlay.svelte';
 	import WinningSonScene from '#lib/components/cutscene/WinningSonScene.svelte';
@@ -143,6 +145,8 @@
 		<GhostTvScene layout={cutsceneLayout} phase={game.cutscenePhase} />
 	{:else if cutsceneLayout && game.cutsceneId === 'ooga-booga'}
 		<OogaBoogaScene layout={cutsceneLayout} phase={game.cutscenePhase} />
+	{:else if cutsceneLayout && game.cutsceneId === 'ourlana'}
+		<OurlanaScene layout={cutsceneLayout} phase={game.cutscenePhase} />
 	{/if}
 
 	<div
@@ -215,6 +219,12 @@
 		/>
 	{:else if cutsceneLayout && game.cutsceneId === 'ooga-booga'}
 		<OogaBoogaOverlay
+			layout={cutsceneLayout}
+			phase={game.cutscenePhase}
+			onDismiss={() => game.dismissCutscene(true)}
+		/>
+	{:else if cutsceneLayout && game.cutsceneId === 'ourlana'}
+		<OurlanaOverlay
 			layout={cutsceneLayout}
 			phase={game.cutscenePhase}
 			onDismiss={() => game.dismissCutscene(true)}

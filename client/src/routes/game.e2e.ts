@@ -91,7 +91,7 @@ test('demo mode runs a complete non-blocking round', async ({ page }) => {
 });
 
 test('loss cutscenes rotate without repeating', async ({ page }) => {
-	test.setTimeout(120_000);
+	test.setTimeout(150_000);
 	// Force every loss to roll a cutscene, and make the shuffle deterministic.
 	await page.addInitScript(() => {
 		Math.random = () => 0;
@@ -102,7 +102,9 @@ test('loss cutscenes rotate without repeating', async ({ page }) => {
 	const demoButton = page.getByRole('button', { name: /DEMO/ });
 	if (await demoButton.count()) await demoButton.click();
 	const pad = page.locator('.cat-pad');
-	const hud = page.locator('.icu-hud, .winning-son-hud, .ghost-tv-hud, .ooga-booga-hud');
+	const hud = page.locator(
+		'.icu-hud, .winning-son-hud, .ghost-tv-hud, .ooga-booga-hud, .ourlana-hud'
+	);
 	const seen = new Set<string>();
 
 	async function loseRound(): Promise<void> {
@@ -124,7 +126,9 @@ test('loss cutscenes rotate without repeating', async ({ page }) => {
 				? 'winning-son'
 				: classes.includes('ghost-tv-hud')
 					? 'ghost-tv'
-					: 'ooga-booga';
+					: classes.includes('ourlana-hud')
+						? 'ourlana'
+						: 'ooga-booga';
 		expect(seen.has(id)).toBe(false);
 		seen.add(id);
 		return id;
@@ -138,7 +142,7 @@ test('loss cutscenes rotate without repeating', async ({ page }) => {
 	}
 
 	const first = await loseIntoCutscene();
-	expect(['icu', 'winning-son', 'ghost-tv', 'ooga-booga']).toContain(first);
+	expect(['icu', 'winning-son', 'ghost-tv', 'ooga-booga', 'ourlana']).toContain(first);
 
 	if (first === 'icu') {
 		await expect(page.getByText('DOWN BAD')).toBeVisible();
@@ -147,6 +151,8 @@ test('loss cutscenes rotate without repeating', async ({ page }) => {
 		await expect(page.getByText('NOT WINNING')).toBeVisible();
 	} else if (first === 'ghost-tv') {
 		await expect(page.getByText('SEVEN DAYS')).toBeVisible();
+	} else if (first === 'ourlana') {
+		await expect(page.getByText('TOVARISHCH REKT')).toBeVisible();
 	} else {
 		await expect(page.getByText('OOGA BOOGA')).toBeVisible();
 	}
@@ -157,8 +163,10 @@ test('loss cutscenes rotate without repeating', async ({ page }) => {
 	await loseIntoCutscene();
 	await dismiss();
 	await loseIntoCutscene();
+	await dismiss();
+	await loseIntoCutscene();
 
-	expect(seen.size).toBe(4);
+	expect(seen.size).toBe(5);
 });
 
 test('a flat price shows FLATLINED on a yellow circle', async ({ page }) => {

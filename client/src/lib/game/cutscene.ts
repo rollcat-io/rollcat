@@ -1,6 +1,6 @@
 /** Constants and layout math for the randomly triggered losing cutscenes. */
 
-export type CutsceneId = 'icu' | 'winning-son' | 'ghost-tv' | 'ooga-booga';
+export type CutsceneId = 'icu' | 'winning-son' | 'ghost-tv' | 'ooga-booga' | 'ourlana';
 export type CutscenePhase = 'hidden' | 'cracking' | 'shown' | 'closing';
 export type CutsceneMode = 'scene' | 'stacked';
 
@@ -54,7 +54,7 @@ export interface CutsceneDefinition {
 	zoomMs: number;
 	holdMs: number;
 	exitMs: number;
-	sound: 'icu-scream' | 'lose-rage' | 'horror-scream' | 'ooga-booga';
+	sound: 'icu-scream' | 'lose-rage' | 'horror-scream' | 'ooga-booga' | 'ourlana-anthem';
 	/** Play the stinger on the loss, or after the camera reach the screen. */
 	soundAt: 'trigger' | 'reveal';
 	/** Delay from the reveal before a `reveal` stinger fires. */
@@ -75,18 +75,22 @@ export const GHOST_TV_SCREAM_DELAY_MS = GHOST_TV_ZOOM_MS;
 export const OOGA_BOOGA_ZOOM_MS = 1400;
 /** The 10-second soundtrack fires with the loss, and the scene appears at once. */
 export const OOGA_BOOGA_TRIGGER_DELAY_MS = 0;
+export const OURLANA_ZOOM_MS = 2000;
+export const OURLANA_TRIGGER_DELAY_MS = CUTSCENE_TRIGGER_DELAY_MS;
 
 /** How long each scene stays open before it starts closing on its own. */
 export const ICU_HOLD_MS = 7000;
 export const WINNING_SON_HOLD_MS = 6800;
 export const GHOST_TV_HOLD_MS = 8000;
 export const OOGA_BOOGA_HOLD_MS = 9800;
+export const OURLANA_HOLD_MS = 8600;
 
 /** Time allowed for the return transition before the scene unmounts. */
 export const ICU_EXIT_MS = ICU_ZOOM_MS + 150;
 export const WINNING_SON_EXIT_MS = WINNING_SON_ZOOM_MS + 150;
 export const GHOST_TV_EXIT_MS = GHOST_TV_ZOOM_MS + 150;
 export const OOGA_BOOGA_EXIT_MS = OOGA_BOOGA_ZOOM_MS + 150;
+export const OURLANA_EXIT_MS = OURLANA_ZOOM_MS + 150;
 
 export const ICU_IMAGE = { width: 1200, height: 678, src: '/scene/icu.webp' } as const;
 
@@ -118,6 +122,22 @@ export const OOGA_BOOGA_IMAGE = {
 	height: 720,
 	src: '/scene/ooga-booga.webp'
 } as const;
+
+export const OURLANA_IMAGE = {
+	width: 1920,
+	height: 1129,
+	src: '/scene/ourlana.webp'
+} as const;
+
+/** The distressed hammer-and-sickle seal that marks the people's broadcast. */
+export const OURLANA_EMBLEM = {
+	width: 1024,
+	height: 1024,
+	src: '/scene/ourlana-emblem.webp'
+} as const;
+
+/** Aspect ratio of the framed broadcast panel that hosts the live chart. */
+export const OURLANA_SCREEN_ASPECT = 1.58;
 
 /** The pale moon that hosts the live game, in source image pixels. */
 export const OOGA_BOOGA_MOON = {
@@ -393,6 +413,46 @@ export function layoutOogaBooga(viewportWidth: number, viewportHeight: number): 
 	});
 }
 
+/**
+ * Frames the live chart as the Politburo's broadcast panel in front of the
+ * people's portrait. Portrait screens stack the painting above the panel.
+ */
+export function layoutOurlana(viewportWidth: number, viewportHeight: number): CutsceneLayout {
+	const vw = Math.max(viewportWidth, 1);
+	const vh = Math.max(viewportHeight, 1);
+
+	if (vw / vh < 1) {
+		const width = Math.min(vw * 0.9, 440);
+		const height = width / OURLANA_SCREEN_ASPECT;
+		const top = Math.max(Math.min(vh * 0.44, vh - height - 168), Math.min(vh * 0.28, 210));
+		return rectLayout(
+			'ourlana',
+			'stacked',
+			{ left: (vw - width) / 2, top, width, height },
+			vw,
+			vh,
+			14,
+			OURLANA_ZOOM_MS
+		);
+	}
+
+	const width = Math.min(vw * 0.44, vh * 0.5 * OURLANA_SCREEN_ASPECT, 640);
+	const height = width / OURLANA_SCREEN_ASPECT;
+	const bottomMargin = Math.max(Math.min(vh * 0.17, 150), 96);
+	const top = Math.max(vh - height - bottomMargin, vh * 0.2);
+
+	return rectLayout(
+		'ourlana',
+		'scene',
+		{ left: (vw - width) / 2, top, width, height },
+		vw,
+		vh,
+		10,
+		OURLANA_ZOOM_MS,
+		{ x: 50, y: 42 }
+	);
+}
+
 /** Places the live game on the cursed laptop that the ghost crawls out of. */
 export function layoutGhostTv(viewportWidth: number, viewportHeight: number): CutsceneLayout {
 	const vw = Math.max(viewportWidth, 1);
@@ -466,6 +526,19 @@ const definitions: Record<CutsceneId, CutsceneDefinition> = {
 		soundAt: 'trigger',
 		soundDelayMs: 0,
 		layout: layoutOogaBooga
+	},
+	ourlana: {
+		id: 'ourlana',
+		image: OURLANA_IMAGE.src,
+		triggerDelayMs: OURLANA_TRIGGER_DELAY_MS,
+		crackMs: 0,
+		zoomMs: OURLANA_ZOOM_MS,
+		holdMs: OURLANA_HOLD_MS,
+		exitMs: OURLANA_EXIT_MS,
+		sound: 'ourlana-anthem',
+		soundAt: 'trigger',
+		soundDelayMs: 0,
+		layout: layoutOurlana
 	}
 };
 

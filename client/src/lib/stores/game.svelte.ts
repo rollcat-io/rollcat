@@ -4,6 +4,7 @@ import {
 	CUTSCENE_GHOST_TV_ENABLED,
 	CUTSCENE_ICU_ENABLED,
 	CUTSCENE_OOGA_BOOGA_ENABLED,
+	CUTSCENE_OURLANA_ENABLED,
 	CUTSCENE_WINNING_SON_ENABLED
 } from '$app/env/public';
 import type {
@@ -45,7 +46,8 @@ export class GameStore extends GameState {
 		icu: CUTSCENE_ICU_ENABLED,
 		'winning-son': CUTSCENE_WINNING_SON_ENABLED,
 		'ghost-tv': CUTSCENE_GHOST_TV_ENABLED,
-		'ooga-booga': CUTSCENE_OOGA_BOOGA_ENABLED
+		'ooga-booga': CUTSCENE_OOGA_BOOGA_ENABLED,
+		ourlana: CUTSCENE_OURLANA_ENABLED
 	});
 
 	hydrate(input: {
@@ -246,6 +248,9 @@ export class GameStore extends GameState {
 		if (this.cutscenePhase !== 'shown') return;
 		if (interrupted && this.cutsceneId === 'ooga-booga') {
 			this.sound.stop('ooga-booga');
+		}
+		if (interrupted && this.cutsceneId === 'ourlana') {
+			this.sound.stop('ourlana-anthem');
 		}
 		if (this.cutsceneStartTimer) clearTimeout(this.cutsceneStartTimer);
 		if (this.cutsceneCrackTimer) clearTimeout(this.cutsceneCrackTimer);

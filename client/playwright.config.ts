@@ -10,7 +10,8 @@ export default defineConfig({
 			CUTSCENE_ICU_ENABLED: 'true',
 			CUTSCENE_WINNING_SON_ENABLED: 'true',
 			CUTSCENE_GHOST_TV_ENABLED: 'true',
-			CUTSCENE_OOGA_BOOGA_ENABLED: 'true'
+			CUTSCENE_OOGA_BOOGA_ENABLED: 'true',
+			CUTSCENE_OURLANA_ENABLED: 'true'
 		}
 	},
 	testMatch: '**/*.e2e.{ts,js}'

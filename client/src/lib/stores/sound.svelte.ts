@@ -1,6 +1,7 @@
 import { browser } from '$app/env';
 
-type SoundName = 'win' | 'lose' | 'lose-rage' | 'icu-scream' | 'horror-scream' | 'ooga-booga';
+type SoundName =
+	'win' | 'lose' | 'lose-rage' | 'icu-scream' | 'horror-scream' | 'ooga-booga' | 'ourlana-anthem';
 
 const STORAGE_KEY = 'rollcat:sound';
 
@@ -13,7 +14,8 @@ const SOUND_VOLUME: Record<SoundName, number> = {
 	'lose-rage': 0.25,
 	'icu-scream': 0.4,
 	'horror-scream': 0.42,
-	'ooga-booga': 0.5
+	'ooga-booga': 0.5,
+	'ourlana-anthem': 0.42
 };
 
 export class SoundStore {
