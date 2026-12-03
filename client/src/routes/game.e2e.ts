@@ -102,7 +102,7 @@ test('loss cutscenes rotate without repeating', async ({ page }) => {
 	const demoButton = page.getByRole('button', { name: /DEMO/ });
 	if (await demoButton.count()) await demoButton.click();
 	const pad = page.locator('.cat-pad');
-	const hud = page.locator('.icu-hud, .winning-son-hud, .ghost-tv-hud');
+	const hud = page.locator('.icu-hud, .winning-son-hud, .ghost-tv-hud, .ooga-booga-hud');
 	const seen = new Set<string>();
 
 	async function loseRound(): Promise<void> {
@@ -122,7 +122,9 @@ test('loss cutscenes rotate without repeating', async ({ page }) => {
 			? 'icu'
 			: classes.includes('winning-son-hud')
 				? 'winning-son'
-				: 'ghost-tv';
+				: classes.includes('ghost-tv-hud')
+					? 'ghost-tv'
+					: 'ooga-booga';
 		expect(seen.has(id)).toBe(false);
 		seen.add(id);
 		return id;
@@ -136,23 +138,27 @@ test('loss cutscenes rotate without repeating', async ({ page }) => {
 	}
 
 	const first = await loseIntoCutscene();
-	expect(['icu', 'winning-son', 'ghost-tv']).toContain(first);
+	expect(['icu', 'winning-son', 'ghost-tv', 'ooga-booga']).toContain(first);
 
 	if (first === 'icu') {
 		await expect(page.getByText('DOWN BAD')).toBeVisible();
 		await expect(page.locator('.icu-hud .icu-ecg-trace')).toBeVisible();
 	} else if (first === 'winning-son') {
 		await expect(page.getByText('NOT WINNING')).toBeVisible();
-	} else {
+	} else if (first === 'ghost-tv') {
 		await expect(page.getByText('SEVEN DAYS')).toBeVisible();
+	} else {
+		await expect(page.getByText('OOGA BOOGA')).toBeVisible();
 	}
 
 	await dismiss();
 	await loseIntoCutscene();
 	await dismiss();
 	await loseIntoCutscene();
+	await dismiss();
+	await loseIntoCutscene();
 
-	expect(seen.size).toBe(3);
+	expect(seen.size).toBe(4);
 });
 
 test('a flat price shows FLATLINED on a yellow circle', async ({ page }) => {

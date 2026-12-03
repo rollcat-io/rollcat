@@ -1,6 +1,6 @@
 import { browser } from '$app/env';
 
-type SoundName = 'win' | 'lose' | 'lose-rage' | 'icu-scream' | 'horror-scream';
+type SoundName = 'win' | 'lose' | 'lose-rage' | 'icu-scream' | 'horror-scream' | 'ooga-booga';
 
 const STORAGE_KEY = 'rollcat:sound';
 
@@ -12,7 +12,8 @@ const SOUND_VOLUME: Record<SoundName, number> = {
 	lose: 0.3,
 	'lose-rage': 0.25,
 	'icu-scream': 0.4,
-	'horror-scream': 0.42
+	'horror-scream': 0.42,
+	'ooga-booga': 0.5
 };
 
 export class SoundStore {
@@ -20,6 +21,7 @@ export class SoundStore {
 	private initialized = false;
 	private unlocked = false;
 	private music: HTMLAudioElement | null = null;
+	private oneShots: Partial<Record<SoundName, HTMLAudioElement>> = {};
 
 	init(): void {
 		if (!browser || this.initialized) return;
@@ -49,12 +51,28 @@ export class SoundStore {
 		if (!browser || !this.enabled || !this.unlocked) return;
 		const audio = new Audio(`/audio/${name}.ogg`);
 		audio.volume = SOUND_VOLUME[name];
+		this.oneShots[name]?.pause();
+		this.oneShots[name] = audio;
+		audio.addEventListener('ended', () => {
+			if (this.oneShots[name] === audio) delete this.oneShots[name];
+		});
 		void audio.play().catch(() => undefined);
+	}
+
+	/** Cuts a one-shot short, for scenes the player skips before it finishes. */
+	stop(name: SoundName): void {
+		const audio = this.oneShots[name];
+		if (!audio) return;
+		delete this.oneShots[name];
+		audio.pause();
+		audio.currentTime = 0;
 	}
 
 	destroy(): void {
 		this.music?.pause();
 		this.music = null;
+		for (const audio of Object.values(this.oneShots)) audio.pause();
+		this.oneShots = {};
 	}
 
 	private startMusic(): void {

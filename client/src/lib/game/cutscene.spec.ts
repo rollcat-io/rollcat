@@ -5,11 +5,14 @@ import {
 	GHOST_TV_IMAGE,
 	ICU_IMAGE,
 	ICU_MONITOR,
+	OOGA_BOOGA_IMAGE,
+	OOGA_BOOGA_MOON,
 	WINNING_SON_IMAGE,
 	enabledCutsceneIds,
 	layoutCutscene,
 	layoutGhostTv,
 	layoutIcu,
+	layoutOogaBooga,
 	layoutWinningSon,
 	toClipPath,
 	type CutsceneLayout
@@ -174,35 +177,87 @@ describe('ghost tv layout', () => {
 	});
 });
 
+describe('ooga-booga layout', () => {
+	it('puts the live game inside the moon at the source size', () => {
+		const layout = layoutOogaBooga(OOGA_BOOGA_IMAGE.width, OOGA_BOOGA_IMAGE.height);
+
+		expect(layout.id).toBe('ooga-booga');
+		expect(layout.mode).toBe('scene');
+		expect(layout.monitor.left).toBeCloseTo(OOGA_BOOGA_MOON.left * OOGA_BOOGA_IMAGE.width, 6);
+		expect(layout.monitor.top).toBeCloseTo(OOGA_BOOGA_MOON.top * OOGA_BOOGA_IMAGE.height, 6);
+		expect(layout.monitor.width).toBeCloseTo(OOGA_BOOGA_MOON.width * OOGA_BOOGA_IMAGE.width, 6);
+		expect(layout.monitor.height).toBeCloseTo(OOGA_BOOGA_MOON.height * OOGA_BOOGA_IMAGE.height, 6);
+		expect(layout.clip.kind).toBe('rect');
+		if (layout.clip.kind === 'rect') {
+			expect(layout.clip.radius * layout.stage.scale).toBeCloseTo(layout.monitor.width / 2, 6);
+		}
+		expectGameOnMonitor(layout, OOGA_BOOGA_IMAGE.width, OOGA_BOOGA_IMAGE.height);
+	});
+
+	it('keeps the moon in frame on a tall landscape screen', () => {
+		const layout = layoutOogaBooga(1024, 900);
+
+		expect(layout.mode).toBe('scene');
+		expect(layout.focus.x).toBeGreaterThan(50);
+		expect(layout.monitor.left).toBeGreaterThan(0);
+		expect(layout.monitor.left + layout.monitor.width).toBeLessThanOrEqual(1024);
+		expect(layout.monitor.top).toBeGreaterThanOrEqual(0);
+		expect(layout.monitor.top + layout.monitor.height).toBeLessThanOrEqual(900);
+		expectGameOnMonitor(layout, 1024, 900);
+	});
+
+	it('uses a cave panel on portrait screens', () => {
+		const layout = layoutOogaBooga(390, 844);
+
+		expect(layout.mode).toBe('stacked');
+		expect(layout.monitor.left).toBeGreaterThan(0);
+		expect(layout.monitor.left + layout.monitor.width).toBeLessThan(390);
+		expect(layout.monitor.top).toBeGreaterThan(200);
+		expect(layout.monitor.top + layout.monitor.height).toBeLessThan(844 - 120);
+		expectGameOnMonitor(layout, 390, 844);
+	});
+});
+
 describe('cutscene registry', () => {
 	it('dispatches to the requested scene', () => {
 		expect(layoutCutscene('icu', 1440, 900).id).toBe('icu');
 		expect(layoutCutscene('winning-son', 1440, 900).id).toBe('winning-son');
 		expect(layoutCutscene('ghost-tv', 1440, 900).id).toBe('ghost-tv');
+		expect(layoutCutscene('ooga-booga', 1440, 900).id).toBe('ooga-booga');
 	});
 
 	it('gives every scene its own stinger and timing', () => {
-		expect(CUTSCENE_IDS).toHaveLength(3);
+		expect(CUTSCENE_IDS).toHaveLength(4);
 		expect(CUTSCENES.icu.sound).toBe('icu-scream');
 		expect(CUTSCENES['winning-son'].sound).toBe('lose-rage');
 		expect(CUTSCENES['ghost-tv'].sound).toBe('horror-scream');
+		expect(CUTSCENES['ooga-booga'].sound).toBe('ooga-booga');
 		expect(CUTSCENES.icu.soundAt).toBe('trigger');
 		expect(CUTSCENES['winning-son'].soundAt).toBe('trigger');
 		expect(CUTSCENES['ghost-tv'].soundAt).toBe('reveal');
+		expect(CUTSCENES['ooga-booga'].soundAt).toBe('trigger');
 		expect(CUTSCENES['ghost-tv'].crackMs).toBeGreaterThan(0);
 		expect(CUTSCENES['ghost-tv'].soundDelayMs).toBeGreaterThanOrEqual(CUTSCENES['ghost-tv'].zoomMs);
 		expect(CUTSCENES.icu.zoomMs).toBeGreaterThan(0);
 		expect(CUTSCENES['winning-son'].zoomMs).toBeGreaterThan(0);
 		expect(CUTSCENES['ghost-tv'].zoomMs).toBeGreaterThan(0);
 		expect(CUTSCENES['ghost-tv'].exitMs).toBeGreaterThan(CUTSCENES['ghost-tv'].zoomMs);
+		expect(CUTSCENES['ooga-booga'].triggerDelayMs).toBe(0);
+		expect(CUTSCENES['ooga-booga'].holdMs).toBeGreaterThanOrEqual(9_000);
 	});
 
 	it('filters disabled scenes out of the rotation', () => {
-		expect(enabledCutsceneIds({ icu: true, 'winning-son': false, 'ghost-tv': true })).toEqual([
-			'icu',
-			'ghost-tv'
-		]);
-		expect(enabledCutsceneIds({ icu: false, 'winning-son': false, 'ghost-tv': false })).toEqual([]);
+		expect(
+			enabledCutsceneIds({ icu: true, 'winning-son': false, 'ghost-tv': true, 'ooga-booga': false })
+		).toEqual(['icu', 'ghost-tv']);
+		expect(
+			enabledCutsceneIds({
+				icu: false,
+				'winning-son': false,
+				'ghost-tv': false,
+				'ooga-booga': false
+			})
+		).toEqual([]);
 		expect(enabledCutsceneIds({})).toEqual(CUTSCENE_IDS);
 	});
 });

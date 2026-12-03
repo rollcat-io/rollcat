@@ -3,6 +3,7 @@ import {
 	CUTSCENE_CHANCE,
 	CUTSCENE_GHOST_TV_ENABLED,
 	CUTSCENE_ICU_ENABLED,
+	CUTSCENE_OOGA_BOOGA_ENABLED,
 	CUTSCENE_WINNING_SON_ENABLED
 } from '$app/env/public';
 import type {
@@ -43,7 +44,8 @@ export class GameStore extends GameState {
 	private readonly enabledCutscenes = enabledCutsceneIds({
 		icu: CUTSCENE_ICU_ENABLED,
 		'winning-son': CUTSCENE_WINNING_SON_ENABLED,
-		'ghost-tv': CUTSCENE_GHOST_TV_ENABLED
+		'ghost-tv': CUTSCENE_GHOST_TV_ENABLED,
+		'ooga-booga': CUTSCENE_OOGA_BOOGA_ENABLED
 	});
 
 	hydrate(input: {
@@ -240,8 +242,11 @@ export class GameStore extends GameState {
 	}
 
 	/** Starts the return trip from the active cutscene. Safe to call repeatedly. */
-	dismissCutscene(): void {
+	dismissCutscene(interrupted = false): void {
 		if (this.cutscenePhase !== 'shown') return;
+		if (interrupted && this.cutsceneId === 'ooga-booga') {
+			this.sound.stop('ooga-booga');
+		}
 		if (this.cutsceneStartTimer) clearTimeout(this.cutsceneStartTimer);
 		if (this.cutsceneCrackTimer) clearTimeout(this.cutsceneCrackTimer);
 		if (this.cutsceneSoundTimer) clearTimeout(this.cutsceneSoundTimer);

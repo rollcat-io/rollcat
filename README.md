@@ -190,15 +190,16 @@ defaults live in code.
 
 ## Client environment
 
-| Name                        | Default                         | Notes                                                                      |
-| --------------------------- | ------------------------------- | -------------------------------------------------------------------------- |
-| `GRAPHQL_URL`               | `http://127.0.0.1:8080/graphql` | Absolute URL of the Rust GraphQL API (server-side)                         |
-| `DEMO_MODE`                 | `false`                         | Demo-only game: no wallet UI, starts in demo mode                          |
-| `LAST_GAME_OVERLAY_SECONDS` | `8`                             | Seconds a newly settled roll stays pinned over the ticker; `0` disables it |
-| `CUTSCENE_CHANCE`           | `30`                            | Percent chance a losing roll opens a cutscene; `0` disables cutscenes      |
-| `CUTSCENE_ICU_ENABLED`      | `true`                          | Include the ICU cutscene in the rotation                                  |
-| `CUTSCENE_WINNING_SON_ENABLED` | `true`                       | Include the winning-son cutscene in the rotation                          |
-| `CUTSCENE_GHOST_TV_ENABLED` | `true`                          | Include the ghost-TV cutscene in the rotation                             |
+| Name                           | Default                         | Notes                                                                      |
+| ------------------------------ | ------------------------------- | -------------------------------------------------------------------------- |
+| `GRAPHQL_URL`                  | `http://127.0.0.1:8080/graphql` | Absolute URL of the Rust GraphQL API (server-side)                         |
+| `DEMO_MODE`                    | `false`                         | Demo-only game: no wallet UI, starts in demo mode                          |
+| `LAST_GAME_OVERLAY_SECONDS`    | `8`                             | Seconds a newly settled roll stays pinned over the ticker; `0` disables it |
+| `CUTSCENE_CHANCE`              | `30`                            | Percent chance a losing roll opens a cutscene; `0` disables cutscenes      |
+| `CUTSCENE_ICU_ENABLED`         | `true`                          | Include the ICU cutscene in the rotation                                   |
+| `CUTSCENE_WINNING_SON_ENABLED` | `true`                          | Include the winning-son cutscene in the rotation                           |
+| `CUTSCENE_GHOST_TV_ENABLED`    | `true`                          | Include the ghost-TV cutscene in the rotation                              |
+| `CUTSCENE_OOGA_BOOGA_ENABLED`  | `true`                          | Include the ooga-booga caveman cutscene in the rotation                    |
 
 The browser only calls same-origin `/api/graphql` and `/api/auth/*`; the API URL and bearer token
 never reach client JavaScript.

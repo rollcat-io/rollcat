@@ -1,6 +1,6 @@
 /** Constants and layout math for the randomly triggered losing cutscenes. */
 
-export type CutsceneId = 'icu' | 'winning-son' | 'ghost-tv';
+export type CutsceneId = 'icu' | 'winning-son' | 'ghost-tv' | 'ooga-booga';
 export type CutscenePhase = 'hidden' | 'cracking' | 'shown' | 'closing';
 export type CutsceneMode = 'scene' | 'stacked';
 
@@ -54,7 +54,7 @@ export interface CutsceneDefinition {
 	zoomMs: number;
 	holdMs: number;
 	exitMs: number;
-	sound: 'icu-scream' | 'lose-rage' | 'horror-scream';
+	sound: 'icu-scream' | 'lose-rage' | 'horror-scream' | 'ooga-booga';
 	/** Play the stinger on the loss, or after the camera reach the screen. */
 	soundAt: 'trigger' | 'reveal';
 	/** Delay from the reveal before a `reveal` stinger fires. */
@@ -72,16 +72,21 @@ export const GHOST_TV_ZOOM_MS = 1500;
 export const GHOST_TV_TRIGGER_DELAY_MS = 250;
 export const GHOST_TV_CRACK_MS = 800;
 export const GHOST_TV_SCREAM_DELAY_MS = GHOST_TV_ZOOM_MS;
+export const OOGA_BOOGA_ZOOM_MS = 1400;
+/** The 10-second soundtrack fires with the loss, and the scene appears at once. */
+export const OOGA_BOOGA_TRIGGER_DELAY_MS = 0;
 
 /** How long each scene stays open before it starts closing on its own. */
 export const ICU_HOLD_MS = 7000;
 export const WINNING_SON_HOLD_MS = 6800;
 export const GHOST_TV_HOLD_MS = 8000;
+export const OOGA_BOOGA_HOLD_MS = 9800;
 
 /** Time allowed for the return transition before the scene unmounts. */
 export const ICU_EXIT_MS = ICU_ZOOM_MS + 150;
 export const WINNING_SON_EXIT_MS = WINNING_SON_ZOOM_MS + 150;
 export const GHOST_TV_EXIT_MS = GHOST_TV_ZOOM_MS + 150;
+export const OOGA_BOOGA_EXIT_MS = OOGA_BOOGA_ZOOM_MS + 150;
 
 export const ICU_IMAGE = { width: 1200, height: 678, src: '/scene/icu.webp' } as const;
 
@@ -107,6 +112,22 @@ export const GHOST_TV_IMAGE = {
 	height: 1004,
 	src: '/scene/ghost-girl.webp'
 } as const;
+
+export const OOGA_BOOGA_IMAGE = {
+	width: 1280,
+	height: 720,
+	src: '/scene/ooga-booga.webp'
+} as const;
+
+/** The pale moon that hosts the live game, in source image pixels. */
+export const OOGA_BOOGA_MOON = {
+	left: 916 / OOGA_BOOGA_IMAGE.width,
+	top: 58 / OOGA_BOOGA_IMAGE.height,
+	width: 178 / OOGA_BOOGA_IMAGE.width,
+	height: 178 / OOGA_BOOGA_IMAGE.height
+} as const;
+
+const OOGA_BOOGA_PANEL_ASPECT = 1.4;
 
 /**
  * Interior of the blank monitor in the meme, clockwise from its top-left corner.
@@ -320,6 +341,58 @@ export function layoutWinningSon(viewportWidth: number, viewportHeight: number):
 	return quadLayout('winning-son', corners, vw, vh, WINNING_SON_ZOOM_MS);
 }
 
+/**
+ * Drops the live game into the moon of the caveman dream. Portrait screens turn
+ * the scene into an art band above a larger cave panel, matching the other
+ * stacked cutscenes.
+ */
+export function layoutOogaBooga(viewportWidth: number, viewportHeight: number): CutsceneLayout {
+	const vw = Math.max(viewportWidth, 1);
+	const vh = Math.max(viewportHeight, 1);
+
+	if (vw / vh < 1) {
+		const width = Math.min(vw * 0.88, 440);
+		const height = width / OOGA_BOOGA_PANEL_ASPECT;
+		const top = Math.max(Math.min(vh * 0.4, vh - height - 128), Math.min(vh * 0.22, 180));
+		return rectLayout(
+			'ooga-booga',
+			'stacked',
+			{ left: (vw - width) / 2, top, width, height },
+			vw,
+			vh,
+			18,
+			OOGA_BOOGA_ZOOM_MS
+		);
+	}
+
+	const cover = Math.max(vw / OOGA_BOOGA_IMAGE.width, vh / OOGA_BOOGA_IMAGE.height);
+	const drawWidth = OOGA_BOOGA_IMAGE.width * cover;
+	const drawHeight = OOGA_BOOGA_IMAGE.height * cover;
+	const focusX = focusAxis(
+		drawWidth,
+		vw,
+		OOGA_BOOGA_MOON.left,
+		OOGA_BOOGA_MOON.left + OOGA_BOOGA_MOON.width
+	);
+	const focusY = focusAxis(
+		drawHeight,
+		vh,
+		OOGA_BOOGA_MOON.top,
+		OOGA_BOOGA_MOON.top + OOGA_BOOGA_MOON.height
+	);
+	const monitor = {
+		left: (vw - drawWidth) * focusX + OOGA_BOOGA_MOON.left * drawWidth,
+		top: (vh - drawHeight) * focusY + OOGA_BOOGA_MOON.top * drawHeight,
+		width: OOGA_BOOGA_MOON.width * drawWidth,
+		height: OOGA_BOOGA_MOON.height * drawHeight
+	};
+
+	return rectLayout('ooga-booga', 'scene', monitor, vw, vh, monitor.width / 2, OOGA_BOOGA_ZOOM_MS, {
+		x: focusX * 100,
+		y: focusY * 100
+	});
+}
+
 /** Places the live game on the cursed laptop that the ghost crawls out of. */
 export function layoutGhostTv(viewportWidth: number, viewportHeight: number): CutsceneLayout {
 	const vw = Math.max(viewportWidth, 1);
@@ -380,6 +453,19 @@ const definitions: Record<CutsceneId, CutsceneDefinition> = {
 		soundAt: 'reveal',
 		soundDelayMs: GHOST_TV_SCREAM_DELAY_MS,
 		layout: layoutGhostTv
+	},
+	'ooga-booga': {
+		id: 'ooga-booga',
+		image: OOGA_BOOGA_IMAGE.src,
+		triggerDelayMs: OOGA_BOOGA_TRIGGER_DELAY_MS,
+		crackMs: 0,
+		zoomMs: OOGA_BOOGA_ZOOM_MS,
+		holdMs: OOGA_BOOGA_HOLD_MS,
+		exitMs: OOGA_BOOGA_EXIT_MS,
+		sound: 'ooga-booga',
+		soundAt: 'trigger',
+		soundDelayMs: 0,
+		layout: layoutOogaBooga
 	}
 };
 
