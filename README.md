@@ -201,6 +201,7 @@ defaults live in code.
 | `CUTSCENE_GHOST_TV_ENABLED`    | `true`                          | Include the ghost-TV cutscene in the rotation                              |
 | `CUTSCENE_OOGA_BOOGA_ENABLED`  | `true`                          | Include the ooga-booga caveman cutscene in the rotation                    |
 | `CUTSCENE_OURLANA_ENABLED`     | `true`                          | Include the ourlana propaganda cutscene in the rotation                    |
+| `CUTSCENE_DUBAI_ENABLED`       | `true`                          | Include the Burj Khalifa dubai-pump cutscene in the rotation               |
 | `CUTSCENE_STOP_IT_BRO_ENABLED` | `true`                          | Include the roaming-cat stop-it-bro easter egg in the rotation             |
 
 The browser only calls same-origin `/api/graphql` and `/api/auth/*`; the API URL and bearer token

@@ -5,6 +5,8 @@
 	import BreakingNews from '#lib/components/BreakingNews.svelte';
 	import Chart from '#lib/components/Chart.svelte';
 	import DepositModal from '#lib/components/DepositModal.svelte';
+	import DubaiOverlay from '#lib/components/cutscene/DubaiOverlay.svelte';
+	import DubaiScene from '#lib/components/cutscene/DubaiScene.svelte';
 	import ErrorToast from '#lib/components/ErrorToast.svelte';
 	import FundingModal from '#lib/components/FundingModal.svelte';
 	import IcuOverlay from '#lib/components/cutscene/IcuOverlay.svelte';
@@ -147,6 +149,8 @@
 		<OogaBoogaScene layout={cutsceneLayout} phase={game.cutscenePhase} />
 	{:else if cutsceneLayout && game.cutsceneId === 'ourlana'}
 		<OurlanaScene layout={cutsceneLayout} phase={game.cutscenePhase} />
+	{:else if cutsceneLayout && game.cutsceneId === 'dubai'}
+		<DubaiScene layout={cutsceneLayout} phase={game.cutscenePhase} />
 	{/if}
 
 	<div
@@ -225,6 +229,12 @@
 		/>
 	{:else if cutsceneLayout && game.cutsceneId === 'ourlana'}
 		<OurlanaOverlay
+			layout={cutsceneLayout}
+			phase={game.cutscenePhase}
+			onDismiss={() => game.dismissCutscene(true)}
+		/>
+	{:else if cutsceneLayout && game.cutsceneId === 'dubai'}
+		<DubaiOverlay
 			layout={cutsceneLayout}
 			phase={game.cutscenePhase}
 			onDismiss={() => game.dismissCutscene(true)}

@@ -1,7 +1,25 @@
 import { browser } from '$app/env';
 
 type SoundName =
-	'win' | 'lose' | 'lose-rage' | 'icu-scream' | 'horror-scream' | 'ooga-booga' | 'ourlana-anthem';
+	| 'win'
+	| 'lose'
+	| 'lose-rage'
+	| 'icu-scream'
+	| 'horror-scream'
+	| 'ooga-booga'
+	| 'ourlana-anthem'
+	| 'habibi-come-to-dubai';
+
+const SOUND_FILE: Record<SoundName, string> = {
+	win: 'win.ogg',
+	lose: 'lose.ogg',
+	'lose-rage': 'lose-rage.ogg',
+	'icu-scream': 'icu-scream.ogg',
+	'horror-scream': 'horror-scream.ogg',
+	'ooga-booga': 'ooga-booga.ogg',
+	'ourlana-anthem': 'ourlana-anthem.ogg',
+	'habibi-come-to-dubai': 'habibi-come-to-dubai.mp3'
+};
 
 const STORAGE_KEY = 'rollcat:sound';
 
@@ -15,7 +33,8 @@ const SOUND_VOLUME: Record<SoundName, number> = {
 	'icu-scream': 0.4,
 	'horror-scream': 0.42,
 	'ooga-booga': 0.5,
-	'ourlana-anthem': 0.42
+	'ourlana-anthem': 0.42,
+	'habibi-come-to-dubai': 0.5
 };
 
 export class SoundStore {
@@ -52,7 +71,7 @@ export class SoundStore {
 
 	play(name: SoundName): void {
 		if (!browser || !this.enabled || !this.unlocked) return;
-		const audio = new Audio(`/audio/${name}.ogg`);
+		const audio = new Audio(`/audio/${SOUND_FILE[name]}`);
 		audio.volume = SOUND_VOLUME[name];
 		this.oneShots[name]?.pause();
 		this.oneShots[name] = audio;

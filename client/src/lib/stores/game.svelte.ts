@@ -1,6 +1,7 @@
 import { browser } from '$app/env';
 import {
 	CUTSCENE_CHANCE,
+	CUTSCENE_DUBAI_ENABLED,
 	CUTSCENE_GHOST_TV_ENABLED,
 	CUTSCENE_ICU_ENABLED,
 	CUTSCENE_OOGA_BOOGA_ENABLED,
@@ -56,7 +57,8 @@ export class GameStore extends GameState {
 		'winning-son': CUTSCENE_WINNING_SON_ENABLED,
 		'ghost-tv': CUTSCENE_GHOST_TV_ENABLED,
 		'ooga-booga': CUTSCENE_OOGA_BOOGA_ENABLED,
-		ourlana: CUTSCENE_OURLANA_ENABLED
+		ourlana: CUTSCENE_OURLANA_ENABLED,
+		dubai: CUTSCENE_DUBAI_ENABLED
 	});
 	private readonly enabledLossEvents: LossEventId[] = [
 		...this.enabledCutscenes,
@@ -270,6 +272,9 @@ export class GameStore extends GameState {
 		}
 		if (interrupted && this.cutsceneId === 'ourlana') {
 			this.sound.stop('ourlana-anthem');
+		}
+		if (interrupted && this.cutsceneId === 'dubai') {
+			this.sound.stop('habibi-come-to-dubai');
 		}
 		if (this.cutsceneStartTimer) clearTimeout(this.cutsceneStartTimer);
 		if (this.cutsceneCrackTimer) clearTimeout(this.cutsceneCrackTimer);

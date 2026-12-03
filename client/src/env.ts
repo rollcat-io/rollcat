@@ -78,6 +78,11 @@ export const variables = defineEnvVars({
 		schema: enabledFlag,
 		description: 'Include the ourlana propaganda cutscene in the rotation. Enabled by default.'
 	},
+	CUTSCENE_DUBAI_ENABLED: {
+		public: true,
+		schema: enabledFlag,
+		description: 'Include the Burj Khalifa dubai-pump cutscene in the rotation. Enabled by default.'
+	},
 	CUTSCENE_STOP_IT_BRO_ENABLED: {
 		public: true,
 		schema: enabledFlag,

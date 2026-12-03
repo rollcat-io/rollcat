@@ -12,6 +12,7 @@ export default defineConfig({
 			CUTSCENE_GHOST_TV_ENABLED: 'true',
 			CUTSCENE_OOGA_BOOGA_ENABLED: 'true',
 			CUTSCENE_OURLANA_ENABLED: 'true',
+			CUTSCENE_DUBAI_ENABLED: 'true',
 			CUTSCENE_STOP_IT_BRO_ENABLED: 'true'
 		}
 	},

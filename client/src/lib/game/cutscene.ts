@@ -1,6 +1,6 @@
 /** Constants and layout math for the randomly triggered losing cutscenes. */
 
-export type CutsceneId = 'icu' | 'winning-son' | 'ghost-tv' | 'ooga-booga' | 'ourlana';
+export type CutsceneId = 'icu' | 'winning-son' | 'ghost-tv' | 'ooga-booga' | 'ourlana' | 'dubai';
 export type LossEventId = CutsceneId | 'stop-it-bro';
 export type CutscenePhase = 'hidden' | 'cracking' | 'shown' | 'closing';
 export type CutsceneMode = 'scene' | 'stacked';
@@ -55,7 +55,13 @@ export interface CutsceneDefinition {
 	zoomMs: number;
 	holdMs: number;
 	exitMs: number;
-	sound: 'icu-scream' | 'lose-rage' | 'horror-scream' | 'ooga-booga' | 'ourlana-anthem';
+	sound:
+		| 'icu-scream'
+		| 'lose-rage'
+		| 'horror-scream'
+		| 'ooga-booga'
+		| 'ourlana-anthem'
+		| 'habibi-come-to-dubai';
 	/** Play the stinger on the loss, or after the camera reach the screen. */
 	soundAt: 'trigger' | 'reveal';
 	/** Delay from the reveal before a `reveal` stinger fires. */
@@ -78,6 +84,8 @@ export const OOGA_BOOGA_ZOOM_MS = 1400;
 export const OOGA_BOOGA_TRIGGER_DELAY_MS = 0;
 export const OURLANA_ZOOM_MS = 2000;
 export const OURLANA_TRIGGER_DELAY_MS = CUTSCENE_TRIGGER_DELAY_MS;
+export const DUBAI_ZOOM_MS = 1600;
+export const DUBAI_TRIGGER_DELAY_MS = CUTSCENE_TRIGGER_DELAY_MS;
 /** The roaming cat uses the loss roll but never zooms the game out. */
 export const STOP_IT_BRO_TRIGGER_DELAY_MS = CUTSCENE_TRIGGER_DELAY_MS;
 
@@ -87,6 +95,7 @@ export const WINNING_SON_HOLD_MS = 6800;
 export const GHOST_TV_HOLD_MS = 8000;
 export const OOGA_BOOGA_HOLD_MS = 9800;
 export const OURLANA_HOLD_MS = 8600;
+export const DUBAI_HOLD_MS = 9200;
 export const STOP_IT_BRO_HOLD_MS = 6500;
 
 /** Time allowed for the return transition before the scene unmounts. */
@@ -95,6 +104,7 @@ export const WINNING_SON_EXIT_MS = WINNING_SON_ZOOM_MS + 150;
 export const GHOST_TV_EXIT_MS = GHOST_TV_ZOOM_MS + 150;
 export const OOGA_BOOGA_EXIT_MS = OOGA_BOOGA_ZOOM_MS + 150;
 export const OURLANA_EXIT_MS = OURLANA_ZOOM_MS + 150;
+export const DUBAI_EXIT_MS = DUBAI_ZOOM_MS + 150;
 
 export const ICU_IMAGE = { width: 1200, height: 678, src: '/scene/icu.webp' } as const;
 
@@ -132,6 +142,31 @@ export const OURLANA_IMAGE = {
 	height: 1129,
 	src: '/scene/ourlana.webp'
 } as const;
+
+/** Burj Khalifa at night by Robert Bock (CC0), the Dubai pump backdrop. */
+export const BURJ_IMAGE = {
+	width: 1920,
+	height: 1280,
+	src: '/scene/burj-khalifa.webp'
+} as const;
+
+/** `object-position` used for the scene photo, shared with the chart alignment. */
+export const BURJ_FOCUS = { x: 48, y: 0 } as const;
+
+/** Keeps the photo's clipped spire tip below the top edge so the chart can draw it. */
+export const BURJ_TOP_INSET = 24;
+
+/** Tower bounds in source-image fractions: spire top to the visible base. */
+export const BURJ_TOWER = {
+	left: 850 / BURJ_IMAGE.width,
+	top: 0,
+	width: 116 / BURJ_IMAGE.width,
+	height: 910 / BURJ_IMAGE.height
+} as const;
+
+/** Extra room between the tower silhouette and the candle frame. */
+export const DUBAI_MARGIN_X = 0.18;
+export const DUBAI_MARGIN_Y = 0.025;
 
 /** The distressed hammer-and-sickle seal that marks the people's broadcast. */
 export const OURLANA_EMBLEM = {
@@ -457,6 +492,38 @@ export function layoutOurlana(viewportWidth: number, viewportHeight: number): Cu
 	);
 }
 
+/**
+ * Places the candle chart directly over the tower. The chart height matches the
+ * tower's screen height and its centre follows the spire, so the candle tops
+ * land on the building's silhouette.
+ */
+export function layoutDubai(viewportWidth: number, viewportHeight: number): CutsceneLayout {
+	const vw = Math.max(viewportWidth, 1);
+	const vh = Math.max(viewportHeight, 1);
+	const cover = Math.max(vw / BURJ_IMAGE.width, vh / BURJ_IMAGE.height);
+	const drawWidth = BURJ_IMAGE.width * cover;
+	const drawHeight = BURJ_IMAGE.height * cover;
+	const offsetX = (vw - drawWidth) * (BURJ_FOCUS.x / 100);
+	const offsetY = BURJ_TOP_INSET;
+
+	const tower = {
+		left: offsetX + BURJ_TOWER.left * drawWidth,
+		top: offsetY + BURJ_TOWER.top * drawHeight,
+		width: BURJ_TOWER.width * drawWidth,
+		height: BURJ_TOWER.height * drawHeight
+	};
+
+	const width = tower.width + Math.max(10, tower.width * DUBAI_MARGIN_X) * 2;
+	const height = tower.height + Math.max(12, tower.height * DUBAI_MARGIN_Y);
+	const left = clamp(tower.left + tower.width / 2 - width / 2, 4, vw - width - 4);
+	const top = clamp(tower.top - (height - tower.height), 0, vh - height - 4);
+
+	return rectLayout('dubai', 'scene', { left, top, width, height }, vw, vh, 0, DUBAI_ZOOM_MS, {
+		x: BURJ_FOCUS.x,
+		y: BURJ_FOCUS.y
+	});
+}
+
 /** Places the live game on the cursed laptop that the ghost crawls out of. */
 export function layoutGhostTv(viewportWidth: number, viewportHeight: number): CutsceneLayout {
 	const vw = Math.max(viewportWidth, 1);
@@ -543,6 +610,19 @@ const definitions: Record<CutsceneId, CutsceneDefinition> = {
 		soundAt: 'trigger',
 		soundDelayMs: 0,
 		layout: layoutOurlana
+	},
+	dubai: {
+		id: 'dubai',
+		image: BURJ_IMAGE.src,
+		triggerDelayMs: DUBAI_TRIGGER_DELAY_MS,
+		crackMs: 0,
+		zoomMs: DUBAI_ZOOM_MS,
+		holdMs: DUBAI_HOLD_MS,
+		exitMs: DUBAI_EXIT_MS,
+		sound: 'habibi-come-to-dubai',
+		soundAt: 'reveal',
+		soundDelayMs: 0,
+		layout: layoutDubai
 	}
 };
 

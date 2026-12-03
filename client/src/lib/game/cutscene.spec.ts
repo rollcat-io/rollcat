@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+	BURJ_IMAGE,
+	BURJ_TOP_INSET,
+	BURJ_TOWER,
+	DUBAI_MARGIN_X,
+	DUBAI_MARGIN_Y,
 	CUTSCENES,
 	CUTSCENE_IDS,
 	GHOST_TV_IMAGE,
@@ -12,6 +17,7 @@ import {
 	WINNING_SON_IMAGE,
 	enabledCutsceneIds,
 	layoutCutscene,
+	layoutDubai,
 	layoutGhostTv,
 	layoutIcu,
 	layoutOogaBooga,
@@ -260,6 +266,37 @@ describe('ourlana layout', () => {
 	});
 });
 
+describe('dubai layout', () => {
+	it('leaves a margin around the tower at the source size', () => {
+		const layout = layoutDubai(BURJ_IMAGE.width, BURJ_IMAGE.height);
+		const towerWidth = BURJ_TOWER.width * BURJ_IMAGE.width;
+		const towerHeight = BURJ_TOWER.height * BURJ_IMAGE.height;
+		const towerCenter = (BURJ_TOWER.left + BURJ_TOWER.width / 2) * BURJ_IMAGE.width;
+		const marginX = Math.max(10, towerWidth * DUBAI_MARGIN_X);
+		const marginY = Math.max(12, towerHeight * DUBAI_MARGIN_Y);
+
+		expect(layout.id).toBe('dubai');
+		expect(layout.mode).toBe('scene');
+		expect(layout.clip.kind).toBe('rect');
+		expect(layout.monitor.width).toBeCloseTo(towerWidth + marginX * 2, 6);
+		expect(layout.monitor.height).toBeCloseTo(towerHeight + marginY, 6);
+		expect(layout.monitor.top).toBeCloseTo(BURJ_TOP_INSET - marginY, 6);
+		expect(layout.monitor.left + layout.monitor.width / 2).toBeCloseTo(towerCenter, 6);
+		expectGameOnMonitor(layout, BURJ_IMAGE.width, BURJ_IMAGE.height);
+	});
+
+	it('keeps the traced tower chart centered and inside a portrait screen', () => {
+		const layout = layoutDubai(390, 844);
+
+		expect(layout.mode).toBe('scene');
+		expect(layout.monitor.left).toBeGreaterThan(0);
+		expect(layout.monitor.left + layout.monitor.width).toBeLessThan(390);
+		expect(layout.monitor.top).toBeGreaterThanOrEqual(0);
+		expect(layout.monitor.top + layout.monitor.height).toBeLessThan(844);
+		expectGameOnMonitor(layout, 390, 844);
+	});
+});
+
 describe('cutscene registry', () => {
 	it('dispatches to the requested scene', () => {
 		expect(layoutCutscene('icu', 1440, 900).id).toBe('icu');
@@ -267,20 +304,23 @@ describe('cutscene registry', () => {
 		expect(layoutCutscene('ghost-tv', 1440, 900).id).toBe('ghost-tv');
 		expect(layoutCutscene('ooga-booga', 1440, 900).id).toBe('ooga-booga');
 		expect(layoutCutscene('ourlana', 1440, 900).id).toBe('ourlana');
+		expect(layoutCutscene('dubai', 1440, 900).id).toBe('dubai');
 	});
 
 	it('gives every scene its own stinger and timing', () => {
-		expect(CUTSCENE_IDS).toHaveLength(5);
+		expect(CUTSCENE_IDS).toHaveLength(6);
 		expect(CUTSCENES.icu.sound).toBe('icu-scream');
 		expect(CUTSCENES['winning-son'].sound).toBe('lose-rage');
 		expect(CUTSCENES['ghost-tv'].sound).toBe('horror-scream');
 		expect(CUTSCENES['ooga-booga'].sound).toBe('ooga-booga');
 		expect(CUTSCENES.ourlana.sound).toBe('ourlana-anthem');
+		expect(CUTSCENES.dubai.sound).toBe('habibi-come-to-dubai');
 		expect(CUTSCENES.icu.soundAt).toBe('trigger');
 		expect(CUTSCENES['winning-son'].soundAt).toBe('trigger');
 		expect(CUTSCENES['ghost-tv'].soundAt).toBe('reveal');
 		expect(CUTSCENES['ooga-booga'].soundAt).toBe('trigger');
 		expect(CUTSCENES.ourlana.soundAt).toBe('trigger');
+		expect(CUTSCENES.dubai.soundAt).toBe('reveal');
 		expect(CUTSCENES['ghost-tv'].crackMs).toBeGreaterThan(0);
 		expect(CUTSCENES['ghost-tv'].soundDelayMs).toBeGreaterThanOrEqual(CUTSCENES['ghost-tv'].zoomMs);
 		expect(CUTSCENES.icu.zoomMs).toBeGreaterThan(0);
@@ -292,6 +332,9 @@ describe('cutscene registry', () => {
 		expect(CUTSCENES.ourlana.zoomMs).toBeGreaterThan(0);
 		expect(CUTSCENES.ourlana.holdMs).toBeGreaterThan(7_000);
 		expect(CUTSCENES.ourlana.exitMs).toBeGreaterThan(CUTSCENES.ourlana.zoomMs);
+		expect(CUTSCENES.dubai.zoomMs).toBeGreaterThan(0);
+		expect(CUTSCENES.dubai.holdMs).toBeGreaterThan(7_000);
+		expect(CUTSCENES.dubai.exitMs).toBeGreaterThan(CUTSCENES.dubai.zoomMs);
 	});
 
 	it('filters disabled scenes out of the rotation', () => {
@@ -301,7 +344,8 @@ describe('cutscene registry', () => {
 				'winning-son': false,
 				'ghost-tv': true,
 				'ooga-booga': false,
-				ourlana: false
+				ourlana: false,
+				dubai: false
 			})
 		).toEqual(['icu', 'ghost-tv']);
 		expect(
@@ -310,7 +354,8 @@ describe('cutscene registry', () => {
 				'winning-son': false,
 				'ghost-tv': false,
 				'ooga-booga': false,
-				ourlana: false
+				ourlana: false,
+				dubai: false
 			})
 		).toEqual([]);
 		expect(enabledCutsceneIds({})).toEqual(CUTSCENE_IDS);
