@@ -22,6 +22,7 @@ export class SoundStore {
 	enabled = $state(true);
 	private initialized = false;
 	private unlocked = false;
+	private musicSuspended = false;
 	private music: HTMLAudioElement | null = null;
 	private oneShots: Partial<Record<SoundName, HTMLAudioElement>> = {};
 
@@ -70,15 +71,29 @@ export class SoundStore {
 		audio.currentTime = 0;
 	}
 
+	/** Silences the background track while a cutscene with its own stinger plays. */
+	suspendMusic(): void {
+		this.musicSuspended = true;
+		this.music?.pause();
+	}
+
+	/** Restarts the background track after the cutscene closes. */
+	resumeMusic(): void {
+		if (!this.musicSuspended) return;
+		this.musicSuspended = false;
+		if (this.unlocked) this.startMusic();
+	}
+
 	destroy(): void {
 		this.music?.pause();
 		this.music = null;
+		this.musicSuspended = false;
 		for (const audio of Object.values(this.oneShots)) audio.pause();
 		this.oneShots = {};
 	}
 
 	private startMusic(): void {
-		if (!browser || !this.enabled) return;
+		if (!browser || !this.enabled || this.musicSuspended) return;
 		if (!this.music) {
 			this.music = new Audio('/audio/music.ogg');
 			this.music.loop = true;

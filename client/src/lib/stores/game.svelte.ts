@@ -232,6 +232,8 @@ export class GameStore extends GameState {
 
 		const cutscene = this.maybeQueueCutscene(result.status);
 		if (cutscene) {
+			// The scene brings its own stinger, so clear the background track for it.
+			this.sound.suspendMusic();
 			// Scenes that use a reveal stinger stay quiet until the camera lands.
 			if (CUTSCENES[cutscene].soundAt === 'trigger') {
 				this.sound.play(CUTSCENES[cutscene].sound);
@@ -267,6 +269,7 @@ export class GameStore extends GameState {
 			this.cutsceneEndTimer = null;
 			this.cutscenePhase = 'hidden';
 			this.cutsceneId = null;
+			this.sound.resumeMusic();
 		}, exitMs);
 	}
 
@@ -304,7 +307,11 @@ export class GameStore extends GameState {
 
 	private beginCutscene(id: CutsceneId): void {
 		// If the player was fast enough to start another round, let them play.
-		if (this.cutscenePhase !== 'hidden' || this.active) return;
+		if (this.cutscenePhase !== 'hidden') return;
+		if (this.active) {
+			this.sound.resumeMusic();
+			return;
+		}
 		this.cutsceneId = id;
 		const spec = CUTSCENES[id];
 		if (spec.crackMs <= 0) {
@@ -352,6 +359,7 @@ export class GameStore extends GameState {
 		this.cutsceneEndTimer = null;
 		this.cutscenePhase = 'hidden';
 		this.cutsceneId = null;
+		this.sound.resumeMusic();
 	}
 
 	fail(message: string, ms = 4500): void {
