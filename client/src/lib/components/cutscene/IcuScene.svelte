@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import type { IcuLayout, IcuPhase } from '#lib/game/icu';
+	import type { CutsceneLayout, CutscenePhase } from '#lib/game/cutscene';
 
-	let { layout, phase }: { layout: IcuLayout; phase: IcuPhase } = $props();
+	let { layout, phase }: { layout: CutsceneLayout; phase: CutscenePhase } = $props();
 
 	let entered = $state(false);
 	onMount(() => {

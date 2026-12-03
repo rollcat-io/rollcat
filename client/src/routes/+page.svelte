@@ -7,8 +7,13 @@
 	import DepositModal from '#lib/components/DepositModal.svelte';
 	import ErrorToast from '#lib/components/ErrorToast.svelte';
 	import FundingModal from '#lib/components/FundingModal.svelte';
-	import IcuOverlay from '#lib/components/icu/IcuOverlay.svelte';
-	import IcuScene from '#lib/components/icu/IcuScene.svelte';
+	import IcuOverlay from '#lib/components/cutscene/IcuOverlay.svelte';
+	import IcuScene from '#lib/components/cutscene/IcuScene.svelte';
+	import GhostTvOverlay from '#lib/components/cutscene/GhostTvOverlay.svelte';
+	import GhostTvScene from '#lib/components/cutscene/GhostTvScene.svelte';
+	import ScreenCrack from '#lib/components/cutscene/ScreenCrack.svelte';
+	import WinningSonOverlay from '#lib/components/cutscene/WinningSonOverlay.svelte';
+	import WinningSonScene from '#lib/components/cutscene/WinningSonScene.svelte';
 	import Leaderboard from '#lib/components/Leaderboard.svelte';
 	import LoginModal from '#lib/components/LoginModal.svelte';
 	import PriceHud from '#lib/components/PriceHud.svelte';
@@ -17,7 +22,7 @@
 	import TopBar from '#lib/components/TopBar.svelte';
 	import WithdrawModal from '#lib/components/WithdrawModal.svelte';
 	import { setGameContext } from '#lib/game/context';
-	import { ICU_ZOOM_MS, layoutIcu, type IcuLayout } from '#lib/game/icu';
+	import { layoutCutscene, toClipPath, type CutsceneLayout } from '#lib/game/cutscene';
 	import { AuthStore } from '#lib/stores/auth.svelte';
 	import { GameStore } from '#lib/stores/game.svelte';
 	import { MarketStore } from '#lib/stores/market.svelte';
@@ -51,16 +56,17 @@
 
 	setGameContext({ auth, game, market, sound });
 
-	let icuLayout = $state<IcuLayout | null>(null);
-	let icuZoomed = $state(false);
+	let cutsceneLayout = $state<CutsceneLayout | null>(null);
+	let cutsceneZoomed = $state(false);
 
 	$effect(() => {
-		if (game.icuPhase === 'hidden') {
-			icuLayout = null;
+		if (game.cutscenePhase === 'hidden' || game.cutscenePhase === 'cracking' || !game.cutsceneId) {
+			cutsceneLayout = null;
 			return;
 		}
+		const id = game.cutsceneId;
 		const update = (): void => {
-			icuLayout = layoutIcu(window.innerWidth, window.innerHeight);
+			cutsceneLayout = layoutCutscene(id, window.innerWidth, window.innerHeight);
 		};
 		update();
 		window.addEventListener('resize', update);
@@ -68,31 +74,36 @@
 	});
 
 	$effect(() => {
-		if (game.icuPhase !== 'shown' || !icuLayout) {
-			icuZoomed = false;
+		if (game.cutscenePhase !== 'shown' || !cutsceneLayout) {
+			cutsceneZoomed = false;
 			return;
 		}
 		const frame = requestAnimationFrame(() => {
-			icuZoomed = true;
+			cutsceneZoomed = true;
 		});
 		return () => cancelAnimationFrame(frame);
 	});
 
-	const icuStageStyle = $derived.by(() => {
-		const zoom = `--icu-zoom-ms:${ICU_ZOOM_MS}ms`;
-		if (!icuLayout) return zoom;
-		const { stage, clip } = icuLayout;
+	const cutsceneStageStyle = $derived.by(() => {
+		const zoom = `--cutscene-zoom-ms:${cutsceneLayout?.zoomMs ?? 2200}ms`;
+		if (!cutsceneLayout) return zoom;
+		const { stage } = cutsceneLayout;
 		return [
 			zoom,
-			`--icu-tx:${stage.x.toFixed(2)}px`,
-			`--icu-ty:${stage.y.toFixed(2)}px`,
-			`--icu-scale:${stage.scale.toFixed(5)}`,
-			`--icu-clip-top:${clip.top.toFixed(3)}%`,
-			`--icu-clip-right:${clip.right.toFixed(3)}%`,
-			`--icu-clip-bottom:${clip.bottom.toFixed(3)}%`,
-			`--icu-clip-left:${clip.left.toFixed(3)}%`,
-			`--icu-clip-radius:${clip.radius.toFixed(2)}px`
+			`--cutscene-tx:${stage.x.toFixed(2)}px`,
+			`--cutscene-ty:${stage.y.toFixed(2)}px`,
+			`--cutscene-scale:${stage.scale.toFixed(5)}`
 		].join(';');
+	});
+
+	const cutsceneClip = $derived.by(() => {
+		if (!cutsceneLayout) return 'inset(0% 0% 0% 0% round 0px)';
+		if (!cutsceneZoomed) {
+			return cutsceneLayout.id === 'winning-son'
+				? 'polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%)'
+				: 'inset(0% 0% 0% 0% round 0px)';
+		}
+		return toClipPath(cutsceneLayout.clip);
 	});
 
 	onMount(() => {
@@ -122,15 +133,20 @@
 >
 	<h1 class="sr-only">ROLLCAT — 5 second SOL up or down prediction game</h1>
 
-	{#if icuLayout}
-		<IcuScene layout={icuLayout} phase={game.icuPhase} />
+	{#if cutsceneLayout && game.cutsceneId === 'icu'}
+		<IcuScene layout={cutsceneLayout} phase={game.cutscenePhase} />
+	{:else if cutsceneLayout && game.cutsceneId === 'winning-son'}
+		<WinningSonScene layout={cutsceneLayout} phase={game.cutscenePhase} />
+	{:else if cutsceneLayout && game.cutsceneId === 'ghost-tv'}
+		<GhostTvScene layout={cutsceneLayout} phase={game.cutscenePhase} />
 	{/if}
 
 	<div
 		class="game-screen absolute inset-0 z-50"
-		class:icu-zoomed={icuZoomed}
-		style={icuStageStyle}
-		inert={game.icuOpen}
+		class:cutscene-zoomed={cutsceneZoomed}
+		style={cutsceneStageStyle}
+		style:clip-path={cutsceneClip}
+		inert={game.cutsceneOpen}
 	>
 		<div class="pointer-events-none absolute inset-0 z-0 stage-backdrop" aria-hidden="true">
 			<div
@@ -169,10 +185,30 @@
 		{#if game.withdrawOpen && !data.demoMode}
 			<WithdrawModal />
 		{/if}
+
+		{#if game.cutsceneId === 'ghost-tv' && game.cutscenePhase !== 'hidden'}
+			<ScreenCrack />
+		{/if}
 	</div>
 
-	{#if icuLayout}
-		<IcuOverlay layout={icuLayout} phase={game.icuPhase} onDismiss={() => game.dismissIcu()} />
+	{#if cutsceneLayout && game.cutsceneId === 'icu'}
+		<IcuOverlay
+			layout={cutsceneLayout}
+			phase={game.cutscenePhase}
+			onDismiss={() => game.dismissCutscene()}
+		/>
+	{:else if cutsceneLayout && game.cutsceneId === 'winning-son'}
+		<WinningSonOverlay
+			layout={cutsceneLayout}
+			phase={game.cutscenePhase}
+			onDismiss={() => game.dismissCutscene()}
+		/>
+	{:else if cutsceneLayout && game.cutsceneId === 'ghost-tv'}
+		<GhostTvOverlay
+			layout={cutsceneLayout}
+			phase={game.cutscenePhase}
+			onDismiss={() => game.dismissCutscene()}
+		/>
 	{/if}
 </main>
 
@@ -183,18 +219,14 @@
 		z-index: 50;
 		transform: translate(0px, 0px) scale(1);
 		transform-origin: 0 0;
-		clip-path: inset(0% 0% 0% 0% round 0px);
 		transition:
-			transform var(--icu-zoom-ms, 2200ms) cubic-bezier(0.7, 0, 0.24, 1),
-			clip-path var(--icu-zoom-ms, 2200ms) cubic-bezier(0.7, 0, 0.24, 1);
+			transform var(--cutscene-zoom-ms, 2200ms) cubic-bezier(0.7, 0, 0.24, 1),
+			clip-path var(--cutscene-zoom-ms, 2200ms) cubic-bezier(0.7, 0, 0.24, 1);
 	}
 
-	.game-screen.icu-zoomed {
-		transform: translate(var(--icu-tx, 0px), var(--icu-ty, 0px)) scale(var(--icu-scale, 1));
-		clip-path: inset(
-			var(--icu-clip-top, 0%) var(--icu-clip-right, 0%) var(--icu-clip-bottom, 0%)
-				var(--icu-clip-left, 0%) round var(--icu-clip-radius, 0px)
-		);
+	.game-screen.cutscene-zoomed {
+		transform: translate(var(--cutscene-tx, 0px), var(--cutscene-ty, 0px))
+			scale(var(--cutscene-scale, 1));
 		will-change: transform, clip-path;
 	}
 

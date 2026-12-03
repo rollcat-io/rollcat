@@ -1,5 +1,10 @@
 import { browser } from '$app/env';
-import { ICU_LOSSES_REQUIRED } from '$app/env/public';
+import {
+	CUTSCENE_CHANCE,
+	CUTSCENE_GHOST_TV_ENABLED,
+	CUTSCENE_ICU_ENABLED,
+	CUTSCENE_WINNING_SON_ENABLED
+} from '$app/env/public';
 import type {
 	Direction,
 	GameMode,
@@ -13,7 +18,7 @@ import type {
 	SessionUser
 } from '#lib/game/types';
 import { requestHeartbeat, requestLeaderboard, requestSocialFeed } from '#lib/api/game';
-import { ICU_HOLD_MS, ICU_TRIGGER_DELAY_MS, ICU_EXIT_MS } from '#lib/game/icu';
+import { CUTSCENES, enabledCutsceneIds, type CutsceneId } from '#lib/game/cutscene';
 import { getVisitorId } from '#lib/game/visitor';
 import { demoStartAmount, DEMO_START_SOL, GameState } from './game-state.svelte';
 
@@ -29,9 +34,17 @@ export class GameStore extends GameState {
 	private socialLoading = false;
 	private resultTimer: ReturnType<typeof setTimeout> | null = null;
 	private errorTimer: ReturnType<typeof setTimeout> | null = null;
-	private icuStartTimer: ReturnType<typeof setTimeout> | null = null;
-	private icuHoldTimer: ReturnType<typeof setTimeout> | null = null;
-	private icuEndTimer: ReturnType<typeof setTimeout> | null = null;
+	private cutsceneStartTimer: ReturnType<typeof setTimeout> | null = null;
+	private cutsceneCrackTimer: ReturnType<typeof setTimeout> | null = null;
+	private cutsceneSoundTimer: ReturnType<typeof setTimeout> | null = null;
+	private cutsceneHoldTimer: ReturnType<typeof setTimeout> | null = null;
+	private cutsceneEndTimer: ReturnType<typeof setTimeout> | null = null;
+	private cutsceneBag: CutsceneId[] = [];
+	private readonly enabledCutscenes = enabledCutsceneIds({
+		icu: CUTSCENE_ICU_ENABLED,
+		'winning-son': CUTSCENE_WINNING_SON_ENABLED,
+		'ghost-tv': CUTSCENE_GHOST_TV_ENABLED
+	});
 
 	hydrate(input: {
 		config: PublicConfig;
@@ -62,8 +75,8 @@ export class GameStore extends GameState {
 		this.mode = input.demoMode ? 'demo' : input.session ? 'live' : null;
 		this.lastResult = null;
 		this.active = null;
-		this.lossStreak = 0;
-		this.resetIcu();
+		this.cutsceneBag = [];
+		this.resetCutscene();
 		if (
 			!input.demoMode &&
 			input.session &&
@@ -108,7 +121,7 @@ export class GameStore extends GameState {
 		if (this.errorTimer) clearTimeout(this.errorTimer);
 		this.resultTimer = null;
 		this.errorTimer = null;
-		this.resetIcu();
+		this.resetCutscene();
 	}
 
 	setMode(mode: GameMode): void {
@@ -139,8 +152,7 @@ export class GameStore extends GameState {
 		this.mode = null;
 		this.lastResult = null;
 		this.demoBalanceUnits = demoStartAmount(this.config?.decimals ?? 9);
-		this.lossStreak = 0;
-		this.resetIcu();
+		this.resetCutscene();
 	}
 
 	resetDemo(): void {
@@ -148,8 +160,7 @@ export class GameStore extends GameState {
 		this.demoBalanceUnits = demoStartAmount(this.config?.decimals ?? 9);
 		this.lastResult = null;
 		this.error = null;
-		this.lossStreak = 0;
-		this.resetIcu();
+		this.resetCutscene();
 	}
 
 	openFunding(): void {
@@ -215,10 +226,12 @@ export class GameStore extends GameState {
 			this.lastResult = null;
 		}, 3200);
 
-		const icuQueued = this.trackLossStreak(result.status);
-		if (icuQueued) {
-			// The scream takes over from the normal loss stinger for the cutscene round.
-			this.sound.play('icu-scream');
+		const cutscene = this.maybeQueueCutscene(result.status);
+		if (cutscene) {
+			// Scenes that use a reveal stinger stay quiet until the camera lands.
+			if (CUTSCENES[cutscene].soundAt === 'trigger') {
+				this.sound.play(CUTSCENES[cutscene].sound);
+			}
 		} else if (result.status === 'won') {
 			this.sound.play('win');
 		} else if (result.status === 'lost') {
@@ -226,71 +239,109 @@ export class GameStore extends GameState {
 		}
 	}
 
-	/** Starts the return trip from the ICU. Safe to call repeatedly. */
-	dismissIcu(): void {
-		if (this.icuPhase !== 'shown') return;
-		if (this.icuStartTimer) clearTimeout(this.icuStartTimer);
-		if (this.icuHoldTimer) clearTimeout(this.icuHoldTimer);
-		this.icuStartTimer = null;
-		this.icuHoldTimer = null;
-		this.icuPhase = 'closing';
-		if (this.icuEndTimer) clearTimeout(this.icuEndTimer);
-		this.icuEndTimer = setTimeout(() => {
-			this.icuEndTimer = null;
-			this.icuPhase = 'hidden';
-		}, ICU_EXIT_MS);
+	/** Starts the return trip from the active cutscene. Safe to call repeatedly. */
+	dismissCutscene(): void {
+		if (this.cutscenePhase !== 'shown') return;
+		if (this.cutsceneStartTimer) clearTimeout(this.cutsceneStartTimer);
+		if (this.cutsceneCrackTimer) clearTimeout(this.cutsceneCrackTimer);
+		if (this.cutsceneSoundTimer) clearTimeout(this.cutsceneSoundTimer);
+		if (this.cutsceneHoldTimer) clearTimeout(this.cutsceneHoldTimer);
+		this.cutsceneStartTimer = null;
+		this.cutsceneCrackTimer = null;
+		this.cutsceneSoundTimer = null;
+		this.cutsceneHoldTimer = null;
+		this.cutscenePhase = 'closing';
+		if (this.cutsceneEndTimer) clearTimeout(this.cutsceneEndTimer);
+		const exitMs = this.cutsceneId ? CUTSCENES[this.cutsceneId].exitMs : 0;
+		this.cutsceneEndTimer = setTimeout(() => {
+			this.cutsceneEndTimer = null;
+			this.cutscenePhase = 'hidden';
+			this.cutsceneId = null;
+		}, exitMs);
 	}
 
-	private trackLossStreak(status: GameStatus): boolean {
-		if (ICU_LOSSES_REQUIRED <= 0) return false;
-		if (status === 'won') {
-			this.lossStreak = 0;
-			if (this.icuStartTimer) clearTimeout(this.icuStartTimer);
-			this.icuStartTimer = null;
-			return false;
+	/**
+	 * Rolls for a cutscene on a loss. The rotation bag hands out every scene once
+	 * before any scene can come back around.
+	 */
+	private maybeQueueCutscene(status: GameStatus): CutsceneId | null {
+		if (status !== 'lost') return null;
+		if (CUTSCENE_CHANCE <= 0) return null;
+		if (!browser) return null;
+		if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
+		if (this.cutsceneStartTimer || this.cutscenePhase !== 'hidden') return null;
+		if (this.enabledCutscenes.length === 0) return null;
+		if (Math.random() * 100 >= CUTSCENE_CHANCE) return null;
+
+		const id = this.nextCutscene();
+		this.cutsceneStartTimer = setTimeout(() => {
+			this.cutsceneStartTimer = null;
+			this.beginCutscene(id);
+		}, CUTSCENES[id].triggerDelayMs);
+		return id;
+	}
+
+	private nextCutscene(): CutsceneId {
+		if (this.cutsceneBag.length === 0) {
+			this.cutsceneBag = [...this.enabledCutscenes];
+			for (let i = this.cutsceneBag.length - 1; i > 0; i -= 1) {
+				const j = Math.floor(Math.random() * (i + 1));
+				[this.cutsceneBag[i], this.cutsceneBag[j]] = [this.cutsceneBag[j], this.cutsceneBag[i]];
+			}
 		}
-		if (status !== 'lost') return false;
-
-		this.lossStreak += 1;
-		if (this.lossStreak < ICU_LOSSES_REQUIRED) return false;
-
-		// Start a fresh count so a long losing streak can send the player back
-		// every N losses instead of on every subsequent one.
-		this.lossStreak = 0;
-		return this.queueIcu();
+		return this.cutsceneBag.pop() ?? this.enabledCutscenes[0];
 	}
 
-	private queueIcu(): boolean {
-		if (!browser) return false;
-		if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
-		if (this.icuStartTimer) clearTimeout(this.icuStartTimer);
-		this.icuStartTimer = setTimeout(() => {
-			this.icuStartTimer = null;
-			this.openIcu();
-		}, ICU_TRIGGER_DELAY_MS);
-		return true;
-	}
-
-	private openIcu(): void {
+	private beginCutscene(id: CutsceneId): void {
 		// If the player was fast enough to start another round, let them play.
-		if (this.icuPhase !== 'hidden' || this.active) return;
-		if (this.icuEndTimer) clearTimeout(this.icuEndTimer);
-		this.icuEndTimer = null;
-		this.icuPhase = 'shown';
-		this.icuHoldTimer = setTimeout(() => {
-			this.icuHoldTimer = null;
-			this.dismissIcu();
-		}, ICU_HOLD_MS);
+		if (this.cutscenePhase !== 'hidden' || this.active) return;
+		this.cutsceneId = id;
+		const spec = CUTSCENES[id];
+		if (spec.crackMs <= 0) {
+			this.revealCutscene(id);
+			return;
+		}
+
+		this.cutscenePhase = 'cracking';
+		this.cutsceneCrackTimer = setTimeout(() => {
+			this.cutsceneCrackTimer = null;
+			this.revealCutscene(id);
+		}, spec.crackMs);
 	}
 
-	private resetIcu(): void {
-		if (this.icuStartTimer) clearTimeout(this.icuStartTimer);
-		if (this.icuHoldTimer) clearTimeout(this.icuHoldTimer);
-		if (this.icuEndTimer) clearTimeout(this.icuEndTimer);
-		this.icuStartTimer = null;
-		this.icuHoldTimer = null;
-		this.icuEndTimer = null;
-		this.icuPhase = 'hidden';
+	private revealCutscene(id: CutsceneId): void {
+		if (this.cutsceneId !== id) return;
+		const spec = CUTSCENES[id];
+		this.cutscenePhase = 'shown';
+		if (spec.soundAt === 'reveal') {
+			this.cutsceneSoundTimer = setTimeout(() => {
+				this.cutsceneSoundTimer = null;
+				if (this.cutscenePhase === 'shown' && this.cutsceneId === id) {
+					this.sound.play(spec.sound);
+				}
+			}, spec.soundDelayMs);
+		}
+		if (this.cutsceneEndTimer) clearTimeout(this.cutsceneEndTimer);
+		this.cutsceneEndTimer = null;
+		this.cutsceneHoldTimer = setTimeout(() => {
+			this.cutsceneHoldTimer = null;
+			this.dismissCutscene();
+		}, spec.holdMs);
+	}
+
+	private resetCutscene(): void {
+		if (this.cutsceneStartTimer) clearTimeout(this.cutsceneStartTimer);
+		if (this.cutsceneCrackTimer) clearTimeout(this.cutsceneCrackTimer);
+		if (this.cutsceneSoundTimer) clearTimeout(this.cutsceneSoundTimer);
+		if (this.cutsceneHoldTimer) clearTimeout(this.cutsceneHoldTimer);
+		if (this.cutsceneEndTimer) clearTimeout(this.cutsceneEndTimer);
+		this.cutsceneStartTimer = null;
+		this.cutsceneCrackTimer = null;
+		this.cutsceneSoundTimer = null;
+		this.cutsceneHoldTimer = null;
+		this.cutsceneEndTimer = null;
+		this.cutscenePhase = 'hidden';
+		this.cutsceneId = null;
 	}
 
 	fail(message: string, ms = 4500): void {

@@ -4,7 +4,13 @@ export default defineConfig({
 	webServer: {
 		command: 'npm run build && npm run preview',
 		port: 3000,
-		env: { GRAPHQL_URL: 'http://127.0.0.1:8080/graphql', ICU_LOSSES_REQUIRED: '3' }
+		env: {
+			GRAPHQL_URL: 'http://127.0.0.1:8080/graphql',
+			CUTSCENE_CHANCE: '30',
+			CUTSCENE_ICU_ENABLED: 'true',
+			CUTSCENE_WINNING_SON_ENABLED: 'true',
+			CUTSCENE_GHOST_TV_ENABLED: 'true'
+		}
 	},
 	testMatch: '**/*.e2e.{ts,js}'
 });

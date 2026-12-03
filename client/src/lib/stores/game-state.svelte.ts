@@ -8,7 +8,7 @@ import type {
 } from '#lib/game/types';
 import { unitsPerToken } from '#lib/game/economics';
 import type { ActiveBet } from '#lib/game/bet';
-import type { IcuPhase } from '#lib/game/icu';
+import type { CutsceneId, CutscenePhase } from '#lib/game/cutscene';
 import {
 	betDeltaPercent,
 	betIsTied,
@@ -41,8 +41,8 @@ export class GameState {
 	housePnlUnits = $state(0);
 	winningsAvailableUnits = $state<number | null>(null);
 	demoBalanceUnits = $state(0);
-	lossStreak = $state(0);
-	icuPhase = $state<IcuPhase>('hidden');
+	cutsceneId = $state<CutsceneId | null>(null);
+	cutscenePhase = $state<CutscenePhase>('hidden');
 	placing = $state(false);
 	error = $state<string | null>(null);
 	now = $state(Date.now());
@@ -103,7 +103,7 @@ export class GameState {
 		return this.config ? liveDisabledText(this.config) : 'Live play is unavailable';
 	}
 
-	get icuOpen(): boolean {
-		return this.icuPhase !== 'hidden';
+	get cutsceneOpen(): boolean {
+		return this.cutscenePhase !== 'hidden';
 	}
 }

@@ -171,7 +171,13 @@ const sounds = [
 	{ out: 'win.ogg', src: 'oohhhhhh-get-roasted.mp3', bitrate: '64k', channels: 1 },
 	{ out: 'lose.ogg', src: 'sad-violin.mp3', bitrate: '48k', channels: 1 },
 	{ out: 'lose-rage.ogg', src: 'fahhhhhhhhhhhhhh.mp3', bitrate: '48k', channels: 1 },
-	{ out: 'icu-scream.ogg', src: 'ahhhhhhh-scream.mp3', bitrate: '48k', channels: 1 }
+	{ out: 'icu-scream.ogg', src: 'ahhhhhhh-scream.mp3', bitrate: '48k', channels: 1 },
+	{
+		out: 'horror-scream.ogg',
+		src: 'horror-scream-high-quality.mp3',
+		bitrate: '64k',
+		channels: 1
+	}
 ];
 
 const fileToDataUri = (file, mime) =>

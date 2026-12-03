@@ -9,6 +9,11 @@ function flag(value: string | undefined): boolean {
 	return normalized === '1' || normalized === 'true' || normalized === 'yes' || normalized === 'on';
 }
 
+function enabledFlag(value: string | undefined): boolean {
+	if (value === undefined || value.trim() === '') return true;
+	return flag(value);
+}
+
 function overlaySeconds(value: string | undefined): number {
 	const raw = value?.trim();
 	if (!raw) return 8;
@@ -17,12 +22,12 @@ function overlaySeconds(value: string | undefined): number {
 	return Math.min(120, Math.max(0, Math.round(parsed)));
 }
 
-function icuLosses(value: string | undefined): number {
+function cutsceneChance(value: string | undefined): number {
 	const raw = value?.trim();
-	if (!raw) return 3;
+	if (!raw) return 30;
 	const parsed = Number(raw);
-	if (!Number.isInteger(parsed)) return 3;
-	return Math.min(100, Math.max(0, parsed));
+	if (!Number.isFinite(parsed)) return 30;
+	return Math.min(100, Math.max(0, Math.round(parsed)));
 }
 
 export const variables = defineEnvVars({
@@ -42,10 +47,25 @@ export const variables = defineEnvVars({
 		description:
 			'Seconds a newly settled game stays in the breaking-news overlay. Zero disables the overlay.'
 	},
-	ICU_LOSSES_REQUIRED: {
+	CUTSCENE_CHANCE: {
 		public: true,
-		schema: icuLosses,
+		schema: cutsceneChance,
 		description:
-			'Consecutive losses required to trigger the ICU zoom-out. Zero disables the cutscene.'
+			'Percent chance that a losing roll opens a cutscene instead of the normal loss. Zero disables cutscenes.'
+	},
+	CUTSCENE_ICU_ENABLED: {
+		public: true,
+		schema: enabledFlag,
+		description: 'Include the ICU cutscene in the rotation. Enabled by default.'
+	},
+	CUTSCENE_WINNING_SON_ENABLED: {
+		public: true,
+		schema: enabledFlag,
+		description: 'Include the winning-son cutscene in the rotation. Enabled by default.'
+	},
+	CUTSCENE_GHOST_TV_ENABLED: {
+		public: true,
+		schema: enabledFlag,
+		description: 'Include the ghost-TV cutscene in the rotation. Enabled by default.'
 	}
 });

@@ -74,7 +74,7 @@ the latest up/down/side badges, and the settled-round split.
   - If bet goes in desired direction: happy wojak, pepe etc
   - If goes in opposite direction: show sad wojak, bogdanoff etc.
   - Speech bubble carries the reaction; winning faces bob, losing faces shiver.
-- A consecutive-loss streak (`ICU_LOSSES_REQUIRED`, default 3; `0` disables) zooms the game into the bedside monitor of a hospital Wojak. The live chart keeps running inside the monitor as his heartbeat; the scene auto-dismisses or taps away. Portrait screens stack the hospital photo above a larger monitor panel. The triggering loss plays the ICU scream instead of the normal loss sound.
+- A loss has a `CUTSCENE_CHANCE` percent chance (default 30; `0` disables) of cutting away instead of showing the normal loss. Three losing cutscenes rotate through a shuffled bag, so none repeats until every other scene has played. The ICU scene zooms the game into the bedside monitor of a hospital Wojak, where the live chart keeps running as his heartbeat. The winning-son scene zooms into the blank monitor from the "are ya winning, son?" meme while dad waits in the doorway; on portrait screens the art stacks above a larger monitor panel. The ghost scene cracks the live screen first, pulls the camera back to a laptop, then lets the ghost girl climb out of the display as the horror scream lands. All scenes auto-dismiss or tap away, and the triggering loss plays that scene's stinger instead of the normal loss sound. Each scene can be kept out of the rotation with `CUTSCENE_ICU_ENABLED`, `CUTSCENE_WINNING_SON_ENABLED`, or `CUTSCENE_GHOST_TV_ENABLED`.
 
 - Theme: retro futuristic neon.
 

@@ -1,10 +1,12 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { ICU_LOSSES_REQUIRED } from '$app/env/public';
-	import type { IcuLayout, IcuPhase } from '#lib/game/icu';
+	import type { CutsceneLayout, CutscenePhase } from '#lib/game/cutscene';
 
-	let { layout, phase, onDismiss }: { layout: IcuLayout; phase: IcuPhase; onDismiss: () => void } =
-		$props();
+	let {
+		layout,
+		phase,
+		onDismiss
+	}: { layout: CutsceneLayout; phase: CutscenePhase; onDismiss: () => void } = $props();
 
 	let entered = $state(false);
 	onMount(() => {
@@ -15,7 +17,6 @@
 	});
 
 	const open = $derived(entered && phase !== 'closing');
-	const lossWord = ICU_LOSSES_REQUIRED === 1 ? 'LOSS' : 'LOSSES';
 
 	function onKeydown(event: KeyboardEvent): void {
 		if (event.key === 'Escape') onDismiss();
@@ -35,7 +36,7 @@
 	<button
 		type="button"
 		class="pointer-events-auto absolute inset-0 size-full cursor-pointer border-0 bg-transparent"
-		aria-label="Dismiss the ICU scene"
+		aria-label="Dismiss the cutscene"
 		onclick={onDismiss}
 	></button>
 
@@ -126,17 +127,17 @@
 					>
 					<span
 						class="rounded-[3px] border border-hot/50 bg-hot/10 px-2 py-1 font-display text-[clamp(10px,1.4vw,15px)] font-bold tracking-[0.2em] text-hot"
-						>×{ICU_LOSSES_REQUIRED} {lossWord}</span
+						>CRITICAL</span
 					>
 				</div>
 				<div
 					class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[9px] tracking-[0.22em] text-[#a4a9c7] sm:text-[10px]"
 				>
-					<span>{ICU_LOSSES_REQUIRED} IN A ROW</span>
-					<span class="text-hot/50">/</span>
 					<span>VITALS: LIVE CHART</span>
 					<span class="text-hot/50">/</span>
 					<span>PROGNOSIS: NGMI</span>
+					<span class="text-hot/50">/</span>
+					<span>BED: 03</span>
 				</div>
 			</div>
 			<div

@@ -12,6 +12,10 @@ async function dragCat(page: Page, direction: 'up' | 'down'): Promise<void> {
 }
 
 test.beforeEach(async ({ page }) => {
+	// Keep random cutscene rolls out of tests that are not about cutscenes.
+	await page.addInitScript(() => {
+		Math.random = () => 0.99;
+	});
 	await page.addInitScript(() => {
 		class FakeWebSocket {
 			onopen: (() => void) | null = null;
@@ -86,34 +90,69 @@ test('demo mode runs a complete non-blocking round', async ({ page }) => {
 	await expect(page.locator('.cat-pad')).toBeEnabled();
 });
 
-test('three straight losses zoom the game into the ICU monitor', async ({ page }) => {
-	test.setTimeout(75_000);
+test('loss cutscenes rotate without repeating', async ({ page }) => {
+	test.setTimeout(120_000);
+	// Force every loss to roll a cutscene, and make the shuffle deterministic.
+	await page.addInitScript(() => {
+		Math.random = () => 0;
+	});
 	await page.goto('/');
-
-	const scream = page.waitForRequest('**/audio/icu-scream.ogg', { timeout: 20_000 });
 
 	// Demo-only deployments start on the cat pad; full deployments need DEMO.
 	const demoButton = page.getByRole('button', { name: /DEMO/ });
 	if (await demoButton.count()) await demoButton.click();
 	const pad = page.locator('.cat-pad');
+	const hud = page.locator('.icu-hud, .winning-son-hud, .ghost-tv-hud');
+	const seen = new Set<string>();
 
-	for (let round = 0; round < 3; round += 1) {
+	async function loseRound(): Promise<void> {
 		await expect(pad).toBeEnabled({ timeout: 12_000 });
 		await dragCat(page, 'up');
 		await expect(page.locator('.direction')).toHaveCount(1, { timeout: 3_000 });
 		await expect(page.locator('.direction')).toHaveCount(0, { timeout: 15_000 });
 	}
 
-	await scream;
-	await expect(page.locator('.game-screen.icu-zoomed')).toHaveCount(1, { timeout: 6_000 });
-	await expect(page.locator('.icu-hud')).toBeVisible();
-	await expect(page.getByText('DOWN BAD')).toBeVisible();
-	await expect(page.locator('.icu-hud .icu-ecg-trace')).toBeVisible();
+	async function loseIntoCutscene(): Promise<string> {
+		await loseRound();
+		await expect(page.locator('.game-screen.cutscene-zoomed')).toHaveCount(1, { timeout: 6_000 });
+		await expect(hud).toBeVisible();
 
-	await page.getByRole('button', { name: 'Dismiss the ICU scene' }).click();
-	await expect(page.locator('.icu-hud')).toHaveCount(0, { timeout: 5_000 });
-	await expect(page.locator('.game-screen')).not.toHaveClass(/icu-zoomed/);
-	await expect(page.locator('.game-screen')).not.toHaveAttribute('inert');
+		const classes = (await hud.first().getAttribute('class')) ?? '';
+		const id = classes.includes('icu-hud')
+			? 'icu'
+			: classes.includes('winning-son-hud')
+				? 'winning-son'
+				: 'ghost-tv';
+		expect(seen.has(id)).toBe(false);
+		seen.add(id);
+		return id;
+	}
+
+	async function dismiss(): Promise<void> {
+		await page.getByRole('button', { name: 'Dismiss the cutscene' }).click();
+		await expect(hud).toHaveCount(0, { timeout: 6_000 });
+		await expect(page.locator('.game-screen')).not.toHaveClass(/cutscene-zoomed/);
+		await expect(page.locator('.game-screen')).not.toHaveAttribute('inert');
+	}
+
+	const first = await loseIntoCutscene();
+	expect(['icu', 'winning-son', 'ghost-tv']).toContain(first);
+
+	if (first === 'icu') {
+		await expect(page.getByText('DOWN BAD')).toBeVisible();
+		await expect(page.locator('.icu-hud .icu-ecg-trace')).toBeVisible();
+	} else if (first === 'winning-son') {
+		await expect(page.getByText('NOT WINNING')).toBeVisible();
+	} else {
+		await expect(page.getByText('SEVEN DAYS')).toBeVisible();
+	}
+
+	await dismiss();
+	await loseIntoCutscene();
+	await dismiss();
+	await loseIntoCutscene();
+
+	expect(seen.size).toBe(3);
 });
 
 test('a flat price shows FLATLINED on a yellow circle', async ({ page }) => {
