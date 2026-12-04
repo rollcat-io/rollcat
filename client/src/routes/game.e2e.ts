@@ -18,40 +18,65 @@ test.beforeEach(async ({ page }) => {
 	});
 	await page.addInitScript(() => {
 		class FakeWebSocket {
+			static readonly OPEN = 1;
+			readyState = 0;
 			onopen: (() => void) | null = null;
 			onmessage: ((event: { data: string }) => void) | null = null;
 			onerror: (() => void) | null = null;
 			onclose: (() => void) | null = null;
 			private timer: ReturnType<typeof setInterval> | null = null;
+			private step = 0;
 
 			constructor() {
 				setTimeout(() => {
+					this.readyState = FakeWebSocket.OPEN;
 					this.onopen?.();
-					let step = 0;
-					const send = () => {
-						const flat = (window as unknown as { __flatFeed?: boolean }).__flatFeed === true;
-						const close = flat ? 100.6 : 100.6 - step * 0.01;
-						step += 1;
-						this.onmessage?.({
-							data: JSON.stringify({
-								e: 'kline',
-								k: {
-									t: Date.now(),
-									o: '100.50',
-									h: '100.90',
-									l: '100.10',
-									c: close.toFixed(2),
-									v: '3.2'
-								}
-							})
-						});
-					};
-					send();
-					this.timer = setInterval(send, 300);
 				}, 10);
 			}
 
+			send(raw: string) {
+				const message = JSON.parse(raw) as { type?: string };
+				if (message.type === 'connection_init') {
+					setTimeout(() => this.emit({ type: 'connection_ack' }), 0);
+				} else if (message.type === 'subscribe') {
+					this.startFeed();
+				}
+			}
+
+			private startFeed() {
+				if (this.timer) return;
+				this.emitCandle();
+				this.timer = setInterval(() => this.emitCandle(), 300);
+			}
+
+			private emitCandle() {
+				const flat = (window as unknown as { __flatFeed?: boolean }).__flatFeed === true;
+				const close = flat ? 100.6 : 100.6 - this.step * 0.01;
+				this.step += 1;
+				this.emit({
+					id: 'market-candles',
+					type: 'next',
+					payload: {
+						data: {
+							candles: {
+								time: Math.floor(Date.now() / 1000),
+								open: 100.5,
+								high: 100.9,
+								low: 100.1,
+								close: Number(close.toFixed(2)),
+								volume: 3.2
+							}
+						}
+					}
+				});
+			}
+
+			private emit(message: unknown) {
+				this.onmessage?.({ data: JSON.stringify(message) });
+			}
+
 			close() {
+				this.readyState = 3;
 				if (this.timer) clearInterval(this.timer);
 				this.timer = null;
 				this.onclose?.();

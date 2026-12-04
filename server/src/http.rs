@@ -1,12 +1,12 @@
 use std::sync::Arc;
 
-use async_graphql::http::GraphiQLSource;
-use async_graphql_axum::{GraphQLRequest, GraphQLResponse};
+use async_graphql::{Data, http::ALL_WEBSOCKET_PROTOCOLS, http::GraphiQLSource};
+use async_graphql_axum::{GraphQLProtocol, GraphQLRequest, GraphQLResponse, GraphQLWebSocket};
 use axum::{
     Json, Router,
-    extract::State,
+    extract::{State, WebSocketUpgrade},
     http::{HeaderMap, HeaderValue},
-    response::Html,
+    response::{Html, IntoResponse, Response},
     routing::get,
 };
 use serde_json::{Value, json};
@@ -41,6 +41,7 @@ pub fn router(api: Arc<Api>) -> Router {
         .route("/healthz", get(health))
         .route("/schema.graphql", get(schema_sdl))
         .route("/graphql", get(graphiql).post(graphql))
+        .route("/graphql/ws", get(graphql_ws))
         .layer(cors)
         .layer(TraceLayer::new_for_http())
         .with_state(api)
@@ -80,6 +81,33 @@ async fn graphql(
         });
 
     api.schema.execute(request).await.into()
+}
+
+/// GraphQL subscription transport. The server already owns the single upstream
+/// Binance websocket; this only fans its finalized candles out to clients.
+async fn graphql_ws(
+    State(api): State<Arc<Api>>,
+    headers: HeaderMap,
+    protocol: GraphQLProtocol,
+    upgrade: WebSocketUpgrade,
+) -> Response {
+    let auth = authenticate(&api.state.config, &headers);
+    let mut data = Data::default();
+    data.insert(Arc::clone(&api.state));
+    data.insert(AuthContext {
+        wallet: auth.wallet,
+    });
+    let schema = api.schema.clone();
+
+    upgrade
+        .protocols(ALL_WEBSOCKET_PROTOCOLS)
+        .on_upgrade(move |stream| async move {
+            GraphQLWebSocket::new(stream, schema, protocol)
+                .with_data(data)
+                .serve()
+                .await;
+        })
+        .into_response()
 }
 
 fn cors_layer(origins: &[String]) -> CorsLayer {

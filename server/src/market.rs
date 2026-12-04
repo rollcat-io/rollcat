@@ -5,7 +5,7 @@ use bigdecimal::{BigDecimal, RoundingMode};
 use futures_util::StreamExt;
 use num_traits::FromPrimitive;
 use reqwest::Client;
-use tokio::sync::{Notify, RwLock};
+use tokio::sync::{Notify, RwLock, broadcast};
 use tokio_tungstenite::{connect_async, tungstenite::Message};
 
 const ENDPOINTS: [&str; 2] = [
@@ -25,6 +25,9 @@ const BOOK_RETENTION_SECONDS: i64 = 3_600;
 const REST_RETRY_MS: u64 = 300;
 const REST_LOOKUP_TIMEOUT: Duration = Duration::from_secs(2);
 const HISTORY_LIMIT: &str = "500";
+/// Backpressure buffer for the client-facing candle subscription. A slow
+/// subscriber only misses candles; the `market` query still returns history.
+const EVENT_CHANNEL_CAPACITY: usize = 256;
 /// Matches `games.start_price` / `games.end_price` in the schema.
 const PRICE_SCALE: i64 = 8;
 
@@ -71,6 +74,7 @@ pub struct PriceFeed {
     market: RwLock<Option<MarketCache>>,
     book: RwLock<CandleBook>,
     notify: Notify,
+    events: broadcast::Sender<Candle>,
 }
 
 #[derive(serde::Deserialize)]
@@ -80,8 +84,17 @@ struct KlineFrame {
 
 #[derive(serde::Deserialize)]
 struct KlinePayload {
+    /// Candle open time in milliseconds.
     t: i64,
+    /// Candle close time in milliseconds.
+    #[serde(rename = "T", default)]
+    close_time: i64,
+    o: String,
+    h: String,
+    l: String,
     c: String,
+    v: String,
+    /// Whether the candle is closed. Forming candles are ignored.
     x: bool,
 }
 
@@ -92,12 +105,25 @@ impl PriceFeed {
             .user_agent("rollcat-server/0.1")
             .build()
             .context("failed to build the price feed HTTP client")?;
+        let (events, _) = broadcast::channel(EVENT_CHANNEL_CAPACITY);
         Ok(Arc::new(Self {
             http,
             market: RwLock::new(None),
             book: RwLock::new(CandleBook::default()),
             notify: Notify::new(),
+            events,
         }))
+    }
+
+    /// Subscribes to every finalized candle produced by the single upstream
+    /// Binance websocket. This is the only live price source clients use.
+    pub fn subscribe(&self) -> broadcast::Receiver<Candle> {
+        self.events.subscribe()
+    }
+
+    fn publish(&self, candle: Candle) {
+        // No subscribers is the normal case; dropping the event is harmless.
+        let _ = self.events.send(candle);
     }
 
     /// Starts the always-on Binance 1s kline ingester.
@@ -329,6 +355,9 @@ impl PriceFeed {
 
                 tracing::trace!(candle_time, close = %price, "binance candle finalized");
                 self.remember(&PricePoint { candle_time, price }).await;
+                if let Some(candle) = candle_from_kline(&kline) {
+                    self.publish(candle);
+                }
 
                 if let Some(gap_start) = gap_start {
                     let feed = Arc::clone(self);
@@ -408,6 +437,28 @@ impl PriceFeed {
     }
 }
 
+/// Builds a full candle from a closed websocket kline frame. The close is
+/// parsed again as an exact decimal by the caller when it sets the price.
+fn candle_from_kline(kline: &KlinePayload) -> Option<Candle> {
+    let open = kline.o.parse::<f64>().ok()?;
+    let high = kline.h.parse::<f64>().ok()?;
+    let low = kline.l.parse::<f64>().ok()?;
+    let close = kline.c.parse::<f64>().ok()?;
+    let volume = kline.v.parse::<f64>().unwrap_or(0.0);
+    if close <= 0.0 || ![open, high, low, close].into_iter().all(f64::is_finite) {
+        return None;
+    }
+    Some(Candle {
+        time: kline.t.div_euclid(1000),
+        open,
+        high,
+        low,
+        close,
+        volume: if volume.is_finite() { volume } else { 0.0 },
+        close_time: kline.close_time,
+    })
+}
+
 fn parse_kline(row: &[serde_json::Value]) -> Option<Candle> {
     let number = |index: usize| {
         let value = row.get(index)?;
@@ -468,6 +519,44 @@ mod tests {
     use crate::game::resolve_outcome;
 
     use super::*;
+
+    #[tokio::test]
+    async fn finalized_candles_reach_subscribers() {
+        let feed = PriceFeed::new(Duration::from_secs(1)).unwrap();
+        let mut receiver = feed.subscribe();
+
+        feed.publish(Candle {
+            time: 1,
+            open: 1.0,
+            high: 2.0,
+            low: 0.5,
+            close: 1.5,
+            volume: 3.0,
+            close_time: 1_999,
+        });
+
+        let received = receiver.recv().await.unwrap();
+        assert_eq!(received.time, 1);
+        assert_eq!(received.close, 1.5);
+    }
+
+    #[test]
+    fn closed_kline_becomes_a_candle() {
+        let kline = KlinePayload {
+            t: 1_700_000_000_000,
+            close_time: 1_700_000_000_999,
+            o: "100.50".to_string(),
+            h: "100.90".to_string(),
+            l: "100.10".to_string(),
+            c: "100.60".to_string(),
+            v: "3.2".to_string(),
+            x: true,
+        };
+        let candle = candle_from_kline(&kline).unwrap();
+        assert_eq!(candle.time, 1_700_000_000);
+        assert_eq!(candle.close, 100.6);
+        assert_eq!(candle.close_time, 1_700_000_000_999);
+    }
 
     #[test]
     fn prices_are_quantized_before_comparison() {

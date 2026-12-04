@@ -2,30 +2,28 @@ import { browser } from '$app/env';
 import { requestMarket } from '#lib/api/game';
 import type { Candle } from '#lib/game/types';
 import { MAX_CANDLES, mergeCandles, upsertCandle } from '#lib/game/candles';
-import { BinanceSocket } from '#lib/game/binance-socket';
-import { fetchBinanceCandles } from '#lib/game/binance-rest';
+import { MarketSocket } from '#lib/game/market-socket';
 
 const POLL_INTERVAL_MS = 1600;
 
 export class MarketStore {
 	candles = $state<Candle[]>([]);
 	price = $state<number | null>(null);
-	source = $state<'idle' | 'connecting' | 'ws' | 'poll' | 'offline'>('idle');
+	source = $state<'idle' | 'connecting' | 'live' | 'poll' | 'offline'>('idle');
 	lastUpdate = $state(0);
 
 	private started = false;
 	private pollTimer: ReturnType<typeof setTimeout> | null = null;
 	private polling = false;
-	private directFeed = false;
 
-	private socket = new BinanceSocket({
+	private socket = new MarketSocket({
 		onOpen: () => {
-			this.source = 'ws';
+			this.source = 'live';
 			void this.refreshHistory();
 		},
 		onCandle: (candle) => {
 			this.applyCandle(candle);
-			this.source = 'ws';
+			this.source = 'live';
 		},
 		onDown: () => {
 			this.source = 'offline';
@@ -37,11 +35,6 @@ export class MarketStore {
 		if (!candles.length) return;
 		this.candles = candles.slice(-MAX_CANDLES);
 		this.price = this.candles[this.candles.length - 1].close;
-	}
-
-	/** Demo-only deployments read history from Binance instead of the API. */
-	setDirectFeed(enabled: boolean): void {
-		this.directFeed = enabled;
 	}
 
 	start(): void {
@@ -67,23 +60,23 @@ export class MarketStore {
 		this.polling = true;
 		const loop = async () => {
 			if (!this.polling || !this.started) return;
-			if (this.source !== 'ws') await this.refreshHistory(220);
+			// The subscription is the primary source; polling only backfills
+			// history while it is down.
+			if (this.source !== 'live') await this.refreshHistory(220);
 			this.pollTimer = setTimeout(loop, POLL_INTERVAL_MS);
 		};
 		void loop();
 	}
 
 	private async refreshHistory(limit = 260): Promise<void> {
-		const candles = this.directFeed
-			? await fetchBinanceCandles(limit)
-			: ((await requestMarket(limit))?.candles ?? null);
+		const candles = (await requestMarket(limit))?.candles ?? null;
 		if (!candles) {
-			if (this.source !== 'ws') this.source = 'offline';
+			if (this.source !== 'live') this.source = 'offline';
 			return;
 		}
 		if (!candles.length) return;
 		this.mergeHistory(candles);
-		if (this.source !== 'ws') this.source = 'poll';
+		if (this.source !== 'live') this.source = 'poll';
 	}
 
 	private mergeHistory(incoming: Candle[]): void {

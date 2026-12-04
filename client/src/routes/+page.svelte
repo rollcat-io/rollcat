@@ -44,7 +44,6 @@
 	untrack(() => {
 		auth.hydrate(data.session, data.isAdmin, data.config.network);
 		market.seed(data.initialCandles);
-		market.setDirectFeed(data.demoMode);
 		game.hydrate({
 			config: data.config,
 			session: data.session,

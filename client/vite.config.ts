@@ -25,7 +25,15 @@ export default defineConfig({
 	],
 	server: {
 		// Allow any Cloudflare quick tunnel, e.g. https://foo-bar.trycloudflare.com
-		allowedHosts: ['.trycloudflare.com']
+		allowedHosts: ['.trycloudflare.com'],
+		// Keep the browser on the same origin in dev. Production deployments
+		// either reverse-proxy /graphql/ws or set GRAPHQL_WS_URL.
+		proxy: {
+			'/graphql/ws': {
+				target: 'ws://127.0.0.1:8080',
+				ws: true
+			}
+		}
 	},
 	test: {
 		expect: { requireAssertions: true },

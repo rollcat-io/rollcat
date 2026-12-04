@@ -2,38 +2,6 @@ import type { Candle } from './types';
 
 export const MAX_CANDLES = 360;
 
-export interface BinanceKlineMessage {
-	e?: string;
-	k?: {
-		t: number;
-		o: string;
-		h: string;
-		l: string;
-		c: string;
-		v: string;
-	};
-}
-
-/** Converts a Binance 1s kline frame into a candle, or null when malformed. */
-export function candleFromKline(message: BinanceKlineMessage): Candle | null {
-	const k = message.k;
-	if (!k) return null;
-	const open = Number(k.o);
-	const high = Number(k.h);
-	const low = Number(k.l);
-	const close = Number(k.c);
-	const volume = Number(k.v);
-	if (!Number.isFinite(close) || close <= 0) return null;
-	return {
-		time: Math.floor(k.t / 1000),
-		open,
-		high,
-		low,
-		close,
-		volume: Number.isFinite(volume) ? volume : 0
-	};
-}
-
 /** Merges history by timestamp, keeping the newest candle per slot. */
 export function mergeCandles(current: Candle[], incoming: Candle[], max = MAX_CANDLES): Candle[] {
 	if (!incoming.length) return current;

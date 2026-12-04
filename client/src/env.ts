@@ -36,6 +36,12 @@ export const variables = defineEnvVars({
 		description:
 			'Absolute URL of the ROLLCAT GraphQL API, for example http://127.0.0.1:8080/graphql.'
 	},
+	GRAPHQL_WS_URL: {
+		public: true,
+		schema: optionalString,
+		description:
+			'Absolute ws:// or wss:// URL of the ROLLCAT GraphQL subscription endpoint, for example ws://127.0.0.1:8080/graphql/ws. Defaults to the same origin at /graphql/ws.'
+	},
 	DEMO_MODE: {
 		schema: flag,
 		description:

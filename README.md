@@ -13,17 +13,22 @@ The app is split into two deployables that talk over GraphQL:
 flowchart LR
     Browser[SvelteKit browser app] -->|same-origin /api/graphql| BFF[SvelteKit server with HttpOnly token cookie]
     BFF -->|POST /graphql with Bearer token| API[Rust Axum API]
+    Browser -->|/graphql/ws candle subscription| API
     API -->|sqlx| PG[(PostgreSQL)]
     API -->|JSON-RPC| Solana[Solana RPC]
-    API -->|1s klines| Binance[Binance]
+    API -->|single 1s kline websocket| Binance[Binance]
     Programmatic[Programmatic clients] -->|POST /graphql| API
 ```
 
 - `client/` — SvelteKit 3 + Svelte 5 (runes), Tailwind, `lightweight-charts`, Wallet Standard.
   Its server routes are a small BFF: they keep the API token in an HttpOnly cookie and proxy
-  GraphQL. The client can be hosted on Node (same EC2 instance) or Cloudflare.
+  GraphQL queries and mutations. The chart consumes live candles from the API's GraphQL
+  subscription and never talks to Binance. The client can be hosted on Node (same EC2 instance)
+  or Cloudflare.
 - `server/` — Rust + Axum + `async-graphql` + `sqlx`. All game, wallet, deposit, withdrawal, admin,
-  and price-feed logic lives here. This is the only component that talks to Postgres and Solana.
+  and price-feed logic lives here. It owns the only Binance websocket and fans finalized candles
+  out to every connected client over GraphQL subscriptions. This is the only component that talks
+  to Postgres, Solana, and Binance.
 - PostgreSQL stores balances as exact `NUMERIC(39, 0)` lamports. On-chain `u64` values and their
   sums cannot overflow, and the GraphQL `Amount` scalar serializes them as decimal strings.
 
@@ -80,8 +85,8 @@ and the SDL at http://localhost:8080/schema.graphql.
 
 Set `DEMO_MODE=true` on the client to ship a demo-only game: the page starts in demo mode, never
 shows wallet login, deposits, withdrawals, or the mode selector, and the admin route redirects home.
-The browser reads SOL/USD history and the live feed from Binance directly, so the Rust API is
-optional in this mode.
+The Rust API is still required for the price feed: the browser reads history from its `market`
+query and live candles from its GraphQL subscription.
 
 Live play is disabled unless the treasury can cover all player balances, pending payouts, and the
 configured buffer. Fund the treasury or lower `SOLVENCY_BUFFER_AMOUNT` for local testing.
@@ -108,6 +113,9 @@ The API is deliberately usable without the bundled client.
 
 - `POST /graphql` — queries and mutations.
 - `GET /graphql` — GraphiQL explorer.
+- `GET /graphql/ws` — GraphQL subscriptions over `graphql-transport-ws` (or the legacy
+  `graphql-ws` protocol). The server pushes finalized one-second candles from its single upstream
+  Binance websocket.
 - `GET /schema.graphql` — current SDL.
 - `GET /healthz` — liveness probe.
 - Auth: `Authorization: Bearer <token>`. Obtain a token with the wallet login mutations:
@@ -153,6 +161,9 @@ GraphQL errors carry a machine-readable `extensions.code` (`UNAUTHENTICATED`, `C
 Queries: `config`, `me`, `leaderboard`, `recentGames`, `rollStats`, `onlineCount`, `housePnl`,
 `winningsAvailable`, `market`, `pendingGame`, `game(id)`, `adminOverview`, `serverInfo`, `health`.
 
+Subscription: `candles { time open high low close volume }` emits each finalized candle. This is
+the chart's only live price source.
+
 Every account receives a generated gfycat-style handle (`NobleOtter`) and a DiceBear bottts
 avatar derived from it. The client shows online presence, house PnL, available winnings, the win
 rate, recent up/down/side rolls, and the settled-round split in the top bar, a moving
@@ -193,6 +204,7 @@ defaults live in code.
 | Name                           | Default                         | Notes                                                                      |
 | ------------------------------ | ------------------------------- | -------------------------------------------------------------------------- |
 | `GRAPHQL_URL`                  | `http://127.0.0.1:8080/graphql` | Absolute URL of the Rust GraphQL API (server-side)                         |
+| `GRAPHQL_WS_URL`               | same-origin `/graphql/ws`       | Absolute `ws://`/`wss://` URL of the Rust GraphQL subscription endpoint    |
 | `DEMO_MODE`                    | `false`                         | Demo-only game: no wallet UI, starts in demo mode                          |
 | `LAST_GAME_OVERLAY_SECONDS`    | `8`                             | Seconds a newly settled roll stays pinned over the ticker; `0` disables it |
 | `CUTSCENE_CHANCE`              | `30`                            | Percent chance a losing roll opens a cutscene or easter egg; `0` disables  |
@@ -204,8 +216,9 @@ defaults live in code.
 | `CUTSCENE_DUBAI_ENABLED`       | `true`                          | Include the Burj Khalifa dubai-pump cutscene in the rotation               |
 | `CUTSCENE_STOP_IT_BRO_ENABLED` | `true`                          | Include the roaming-cat stop-it-bro easter egg in the rotation             |
 
-The browser only calls same-origin `/api/graphql` and `/api/auth/*`; the API URL and bearer token
-never reach client JavaScript.
+The browser calls same-origin `/api/graphql` and `/api/auth/*` for account operations, plus the
+public GraphQL subscription endpoint (`/graphql/ws`, or `GRAPHQL_WS_URL`) for price candles. The
+bearer token never reaches client JavaScript.
 
 ## Deposits and withdrawals
 
@@ -260,9 +273,10 @@ on the candle whose close decided the round. Because only finalized candles are 
 the settlement price always agree. Every round remains replayable from the stored timestamps and
 prices.
 
-The chart also accepts Binance's 1-second WebSocket stream in the browser. If it is blocked, it falls
-back to polling the API's `market` query, which is edge-cache friendly and internally cached for
-about one second. Game prices are decided by the server's finalized-candle feed, not by the browser.
+The browser never opens a Binance socket. It seeds the chart from the API's `market` query and then
+receives every finalized candle from the server over the `candles` GraphQL subscription. If the
+subscription is down, it falls back to polling `market` until the socket reconnects. Game prices are
+decided by the server's finalized-candle feed, so the chart and settlement price always agree.
 
 ## Deploying
 
@@ -286,7 +300,8 @@ GRAPHQL_URL=https://api.example.com/graphql node client/build
 ```
 
 The Node adapter listens on `PORT` (default 3000) and `HOST` (default 0.0.0.0). Set `ORIGIN` when
-behind a proxy.
+behind a proxy. Route `/graphql/ws` to the Rust API with WebSocket upgrade support, or point
+`GRAPHQL_WS_URL` at the API's public `wss://` endpoint.
 
 ### Client on Cloudflare
 
@@ -295,9 +310,9 @@ SVELTEKIT_ADAPTER=cloudflare npm run build -w @rollcat/client
 ```
 
 Deploy the generated `.svelte-kit/cloudflare` output with Wrangler and set `GRAPHQL_URL` as a
-Worker variable/secret. The BFF uses only `fetch` and cookies, so it runs unchanged on Workers.
-Because the browser never calls the Rust API directly, the API can keep a restrictive
-`CORS_ORIGINS` allowlist; add your app origin only if you call the API from browser JavaScript.
+Worker variable/secret. Also set the public `GRAPHQL_WS_URL` to the API's `wss://.../graphql/ws`
+endpoint, since Workers cannot proxy the WebSocket upgrade. The BFF uses only `fetch` and cookies,
+so it runs unchanged on Workers.
 
 ## Assets
 
@@ -320,6 +335,8 @@ This crops circular WebP faces, encodes Ogg Opus audio, and generates the logo, 
 - `AUTH_SECRET` must be a long random value in production. The fallback is for local development.
 - Browser sessions use signed bearer tokens stored in an HttpOnly cookie by the SvelteKit BFF.
   Programmatic clients send the token as `Authorization: Bearer …`.
+- The browser's only direct API connection is the anonymous candle subscription. It carries no
+  session token and exposes no account data.
 - Login nonces are single-use and expire in five minutes. Tokens are HMAC-SHA256 signed.
 - The API trusts its configured RPC and price feed. Use dedicated endpoints in production.
   When RPC balance checks fail, live play is disabled but demo mode continues to work.

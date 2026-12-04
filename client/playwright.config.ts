@@ -6,6 +6,7 @@ export default defineConfig({
 		port: 3000,
 		env: {
 			GRAPHQL_URL: 'http://127.0.0.1:8080/graphql',
+			GRAPHQL_WS_URL: 'ws://127.0.0.1:8080/graphql/ws',
 			CUTSCENE_CHANCE: '30',
 			CUTSCENE_ICU_ENABLED: 'true',
 			CUTSCENE_WINNING_SON_ENABLED: 'true',
