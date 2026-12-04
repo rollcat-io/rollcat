@@ -17,7 +17,10 @@
 	let withdrawnAmount = $state(0);
 	let withdrawnFee = $state(0);
 
-	const balance = $derived(auth.session?.balanceUnits ?? 0);
+	const balance = $derived(auth.session?.solBalanceUnits ?? 0);
+	const catBalance = $derived(auth.session?.catBalanceUnits ?? 0);
+	const referralSol = $derived(auth.session?.referralSolUnits ?? 0);
+	const referralCat = $derived(auth.session?.referralCatUnits ?? 0);
 	const decimals = $derived(game.config?.decimals ?? 9);
 	const minWithdrawAmount = $derived(game.config?.minWithdrawAmount ?? 0);
 	const minWithdrawFee = $derived(game.config?.withdrawFee ?? 0);
@@ -64,7 +67,9 @@
 			confirmed = Boolean(data.confirmed);
 			withdrawnAmount = data.net ?? data.amount ?? parsed;
 			withdrawnFee = data.fee ?? 0;
-			if (typeof data.balanceUnits === 'number') auth.updateBalance(data.balanceUnits);
+			if (typeof data.balanceUnits === 'number') {
+				auth.updateBalance(data.balanceUnits, data.solBalanceUnits, data.catBalanceUnits);
+			}
 			amount = '';
 		} catch (err) {
 			error = err instanceof Error ? err.message : 'Withdrawal failed';
@@ -75,7 +80,18 @@
 </script>
 
 <Modal title="WITHDRAW SOL" onclose={() => (game.withdrawOpen = false)} wide>
-	{#if signature}
+	{#if auth.needsWallet}
+		<button
+			type="button"
+			class="w-full cursor-pointer rounded-[10px] border border-neon/45 bg-neon/10 px-3 py-4 text-[12px] font-bold tracking-[0.16em] text-neon transition-[background] hover:bg-neon/15"
+			onclick={() => {
+				game.withdrawOpen = false;
+				auth.openModal();
+			}}
+		>
+			CONNECT WALLET
+		</button>
+	{:else if signature}
 		<WithdrawSuccess
 			{signature}
 			{confirmed}
@@ -87,6 +103,9 @@
 	{:else}
 		<WithdrawForm
 			{balance}
+			{catBalance}
+			{referralSol}
+			{referralCat}
 			{decimals}
 			{minWithdrawAmount}
 			{withdrawFee}

@@ -16,6 +16,8 @@ export function explorerUrl(network: PublicConfig['network'], signature: string)
 export interface WithdrawalResult {
 	signature: string;
 	balanceUnits?: number;
+	solBalanceUnits?: number;
+	catBalanceUnits?: number;
 	confirmed?: boolean;
 	amount?: number;
 	fee?: number;
@@ -37,7 +39,9 @@ export async function submitWithdrawal(
 			amount: toUnits(data.withdraw.amount),
 			fee: toUnits(data.withdraw.fee),
 			net: toUnits(data.withdraw.net),
-			balanceUnits: toUnits(data.withdraw.balance)
+			balanceUnits: toUnits(data.withdraw.balance),
+			solBalanceUnits: toUnits(data.withdraw.solBalance),
+			catBalanceUnits: toUnits(data.withdraw.catBalance)
 		};
 	} catch (error) {
 		throw new Error(error instanceof Error ? error.message : 'Withdrawal failed', {

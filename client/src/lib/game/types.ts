@@ -12,12 +12,17 @@ export interface Candle {
 }
 
 export interface SessionUser {
-	wallet: string;
+	wallet: string | null;
 	name: string;
 	avatar: string | null;
+	/** Withdrawable SOL plus catSOL chips. */
 	balanceUnits: number;
+	solBalanceUnits: number;
+	catBalanceUnits: number;
 	totalWonUnits: number;
 	totalSpentUnits: number;
+	referralSolUnits: number;
+	referralCatUnits: number;
 	gamesPlayed: number;
 }
 
@@ -30,6 +35,7 @@ export interface PublicConfig {
 	minWithdrawAmount: number;
 	withdrawFee: number;
 	withdrawFeeBps: number;
+	referralFeeBps: number;
 	network: 'mainnet' | 'testnet' | 'devnet' | 'localnet';
 	treasuryAddress: string | null;
 	publicRpcUrl: string;
@@ -55,7 +61,7 @@ export interface GameView {
 }
 
 export interface LeaderboardEntry {
-	wallet: string;
+	wallet: string | null;
 	name: string;
 	avatar: string | null;
 	netUnits: number;
@@ -93,8 +99,10 @@ export interface RollStats {
 }
 
 export interface WalletSession {
-	wallet: string;
+	wallet: string | null;
 	balanceUnits: number;
+	solBalanceUnits: number;
+	catBalanceUnits: number;
 	totalWonUnits: number;
 	totalSpentUnits: number;
 	gamesPlayed: number;
@@ -103,14 +111,42 @@ export interface WalletSession {
 export interface PlayResponse {
 	game: GameView;
 	balanceUnits: number;
+	solBalanceUnits: number;
+	catBalanceUnits: number;
 	serverNow: number;
 }
 
 export interface GameResponse {
 	game: GameView;
 	balanceUnits: number;
+	solBalanceUnits: number;
+	catBalanceUnits: number;
 	serverNow: number;
 	retryAfterMs?: number;
+}
+
+export interface GiftInvite {
+	code: string;
+	amountUnits: number;
+	claimed: boolean;
+	claimedBy: string | null;
+	createdAt: number;
+}
+
+export interface ReferralInfo {
+	code: string;
+	feeBps: number;
+	referred: number;
+	solEarnedUnits: number;
+	catEarnedUnits: number;
+	giftInvites: GiftInvite[];
+}
+
+export interface GiftInviteResult {
+	invite: GiftInvite;
+	balanceUnits: number;
+	solBalanceUnits: number;
+	catBalanceUnits: number;
 }
 
 export interface ResultFlash {
@@ -165,7 +201,7 @@ export interface AdminTotals {
 
 export interface AdminGameRow {
 	id: string;
-	wallet: string;
+	wallet: string | null;
 	direction: Direction;
 	stakeUnits: number;
 	startPrice: number | null;

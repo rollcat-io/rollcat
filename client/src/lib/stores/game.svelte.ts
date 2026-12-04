@@ -221,7 +221,7 @@ export class GameStore extends GameState {
 	openDeposit(): void {
 		if (this.demoOnly) return;
 		this.fundingOpen = false;
-		if (!this.auth.session) {
+		if (!this.auth.session || this.auth.needsWallet) {
 			this.auth.openModal();
 			return;
 		}
@@ -231,7 +231,7 @@ export class GameStore extends GameState {
 	openWithdraw(): void {
 		if (this.demoOnly) return;
 		this.fundingOpen = false;
-		if (!this.auth.session) {
+		if (!this.auth.session || this.auth.needsWallet) {
 			this.auth.openModal();
 			return;
 		}
@@ -286,7 +286,11 @@ export class GameStore extends GameState {
 		const game = mapGame(data.game);
 		if (game.id !== bet.id) return;
 
-		this.auth.updateBalance(toUnits(data.balance));
+		this.auth.updateBalance(
+			toUnits(data.balance),
+			toUnits(data.solBalance),
+			toUnits(data.catBalance)
+		);
 		this.serverOffset = data.serverNowMs - Date.now();
 		this.now = data.serverNowMs;
 		if (game.status === 'pending') return;

@@ -119,15 +119,24 @@ impl Subscription {
                 // Emit the initial pending state (for the clock and balance),
                 // then only the final result.
                 if first || !pending {
-                    let balance = users::get_by_id(&state.db, settlement.game.user_id)
+                    let current = users::get_by_id(&state.db, settlement.game.user_id)
                         .await
                         .ok()
-                        .flatten()
-                        .map(|user| user.balance)
-                        .unwrap_or(Amount::ZERO);
+                        .flatten();
+                    let (balance, sol_balance, cat_balance) = current
+                        .map(|user| {
+                            (
+                                user.balance + user.cat_balance,
+                                user.balance,
+                                user.cat_balance,
+                            )
+                        })
+                        .unwrap_or((Amount::ZERO, Amount::ZERO, Amount::ZERO));
                     let update = GameStateResult {
                         game: game_view(&state, &settlement.game),
                         balance,
+                        sol_balance,
+                        cat_balance,
                         server_now_ms: now_ms(),
                         retry_after_ms: settlement
                             .retry_after_ms

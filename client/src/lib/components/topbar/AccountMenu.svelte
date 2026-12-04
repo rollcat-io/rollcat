@@ -40,6 +40,16 @@
 		auth.openProfile();
 	}
 
+	function openInvite(): void {
+		onclose();
+		auth.openInvite();
+	}
+
+	function connectWallet(): void {
+		onclose();
+		auth.openModal();
+	}
+
 	function resetDemo(): void {
 		onclose();
 		game.resetDemo();
@@ -63,13 +73,19 @@
 					{session.name}
 				</div>
 				<div class="text-[9px] tracking-[0.12em] text-muted">
-					{shortWallet(session.wallet, 4, 4)}
+					{session.wallet ? shortWallet(session.wallet, 4, 4) : 'GUEST'}
 				</div>
 			</div>
 		</div>
+		{#if !session.wallet}
+			<button type="button" role="menuitem" class={menuItem} onclick={connectWallet}>
+				CONNECT WALLET
+			</button>
+		{/if}
 		<button type="button" role="menuitem" class={menuItem} onclick={editProfile}>
 			EDIT PROFILE
 		</button>
+		<button type="button" role="menuitem" class={menuItem} onclick={openInvite}> INVITE </button>
 		<div class="mx-1.5 my-1 h-px bg-white/7"></div>
 		{#if mode === 'live'}
 			<button type="button" role="menuitem" class={menuItem} onclick={goDemo}>DEMO MODE</button>

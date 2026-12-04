@@ -38,7 +38,9 @@
 
 	async function verify(signature: string, attempts = 1): Promise<void> {
 		const data = await verifyDepositSignature(signature, attempts);
-		if (typeof data.balanceUnits === 'number') auth.updateBalance(data.balanceUnits);
+		if (typeof data.balanceUnits === 'number') {
+			auth.updateBalance(data.balanceUnits, data.solBalanceUnits, data.catBalanceUnits);
+		}
 		success = data.alreadyCredited
 			? { text: 'ALREADY CREDITED' }
 			: { text: 'CREDITED', amount: data.amount ?? 0 };
@@ -100,7 +102,18 @@
 </script>
 
 <Modal title="DEPOSIT SOL" onclose={() => (game.depositOpen = false)} wide>
-	{#if !address}
+	{#if auth.needsWallet}
+		<button
+			type="button"
+			class="w-full cursor-pointer rounded-[10px] border border-neon/45 bg-neon/10 px-3 py-4 text-[12px] font-bold tracking-[0.16em] text-neon transition-[background] hover:bg-neon/15"
+			onclick={() => {
+				game.depositOpen = false;
+				auth.openModal();
+			}}
+		>
+			CONNECT WALLET
+		</button>
+	{:else if !address}
 		<div class="p-5 text-center text-[12px] text-muted">
 			Deposits are not configured on this deployment.
 		</div>

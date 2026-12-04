@@ -9,6 +9,7 @@
 	import DubaiScene from '#lib/components/cutscene/DubaiScene.svelte';
 	import ErrorToast from '#lib/components/ErrorToast.svelte';
 	import FundingModal from '#lib/components/FundingModal.svelte';
+	import InviteModal from '#lib/components/InviteModal.svelte';
 	import IcuOverlay from '#lib/components/cutscene/IcuOverlay.svelte';
 	import IcuScene from '#lib/components/cutscene/IcuScene.svelte';
 	import GhostTvOverlay from '#lib/components/cutscene/GhostTvOverlay.svelte';
@@ -45,7 +46,7 @@
 	const game = new GameStore(auth, market, sound, socket);
 
 	untrack(() => {
-		auth.hydrate(data.session, data.isAdmin, data.config.network);
+		auth.hydrate(data.session, data.isAdmin, data.config.network, data.referralCode);
 		market.seed(data.initialCandles);
 		game.hydrate({
 			config: data.config,
@@ -193,6 +194,9 @@
 		{/if}
 		{#if auth.profileOpen && auth.session && !data.demoMode}
 			<ProfileModal session={auth.session} />
+		{/if}
+		{#if auth.inviteOpen && auth.session && !data.demoMode}
+			<InviteModal />
 		{/if}
 		{#if game.fundingOpen && !data.demoMode}
 			<FundingModal />

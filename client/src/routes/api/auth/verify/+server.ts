@@ -8,10 +8,16 @@ import { serverGql } from '#lib/server/backend';
 import { errorMessage, errorStatus, noStore, readJson } from '#lib/server/http';
 
 export const POST: RequestHandler = async ({ request, cookies, url }) => {
-	const body = await readJson<{ wallet?: string; nonce?: string; signature?: string }>(request);
+	const body = await readJson<{
+		wallet?: string;
+		nonce?: string;
+		signature?: string;
+		referralCode?: string;
+	}>(request);
 	const wallet = body?.wallet?.trim();
 	const nonce = body?.nonce?.trim();
 	const signature = body?.signature?.trim();
+	const referralCode = body?.referralCode?.trim() || null;
 
 	if (!wallet || !nonce || !signature) {
 		return noStore({ error: 'Wallet, nonce, and signature are required' }, 400);
@@ -20,7 +26,7 @@ export const POST: RequestHandler = async ({ request, cookies, url }) => {
 	try {
 		const data = await serverGql<{ login: AuthPayloadDto }>(
 			LOGIN_MUTATION,
-			{ wallet, nonce, signature },
+			{ wallet, nonce, signature, referralCode },
 			null
 		);
 		cookies.set(TOKEN_COOKIE, data.login.token, sessionCookieOptions(url.protocol === 'https:'));

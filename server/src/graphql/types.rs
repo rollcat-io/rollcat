@@ -5,8 +5,8 @@ use crate::{
     amount::Amount,
     config::{Config, Network},
     db::{
-        AdminTotals, DepositRow, Direction, GameRow, GameStatus, LeaderboardEntry, RecentGameRow,
-        RollStats, UserRow, WithdrawalRow, WithdrawalStatus,
+        AdminTotals, DepositRow, Direction, GameRow, GameStatus, GiftInviteSummaryRow,
+        LeaderboardEntry, RecentGameRow, RollStats, UserRow, WithdrawalRow, WithdrawalStatus,
     },
     market::Candle,
     treasury::{PlayDisabledReason, TreasuryStatus},
@@ -30,12 +30,17 @@ pub struct ServerInfo {
 
 #[derive(SimpleObject)]
 pub struct SessionUser {
-    pub wallet: String,
+    pub wallet: Option<String>,
     pub name: String,
     pub avatar: Option<String>,
+    /// Withdrawable SOL plus catSOL chips.
     pub balance: Amount,
+    pub sol_balance: Amount,
+    pub cat_balance: Amount,
     pub total_won: Amount,
     pub total_spent: Amount,
+    pub referral_sol_earned: Amount,
+    pub referral_cat_earned: Amount,
     pub games_played: i32,
 }
 
@@ -55,6 +60,8 @@ pub struct PublicConfig {
     /// `WITHDRAW_FEE_BPS` and changed by admins. The charged fee is the
     /// greater of this percentage and the minimum `withdraw_fee`.
     pub withdraw_fee_bps: i32,
+    /// Live referral share of losing stakes in basis points.
+    pub referral_fee_bps: i32,
     pub network: Network,
     pub treasury_address: Option<String>,
     pub public_rpc_url: String,
@@ -85,6 +92,8 @@ pub struct Game {
 pub struct PlayResult {
     pub game: Game,
     pub balance: Amount,
+    pub sol_balance: Amount,
+    pub cat_balance: Amount,
     pub server_now_ms: f64,
 }
 
@@ -92,13 +101,15 @@ pub struct PlayResult {
 pub struct GameStateResult {
     pub game: Game,
     pub balance: Amount,
+    pub sol_balance: Amount,
+    pub cat_balance: Amount,
     pub server_now_ms: f64,
     pub retry_after_ms: Option<i32>,
 }
 
 #[derive(SimpleObject, Clone)]
 pub struct LeaderboardEntryView {
-    pub wallet: String,
+    pub wallet: Option<String>,
     pub name: String,
     pub avatar: Option<String>,
     pub net: Amount,
@@ -200,6 +211,8 @@ pub struct DepositResult {
     pub signature: String,
     pub amount: Amount,
     pub balance: Amount,
+    pub sol_balance: Amount,
+    pub cat_balance: Amount,
     pub already_credited: bool,
 }
 
@@ -214,6 +227,35 @@ pub struct WithdrawResult {
     /// Net amount actually sent on-chain.
     pub net: Amount,
     pub balance: Amount,
+    pub sol_balance: Amount,
+    pub cat_balance: Amount,
+}
+
+#[derive(SimpleObject)]
+pub struct GiftInviteView {
+    pub code: String,
+    pub amount: Amount,
+    pub claimed: bool,
+    pub claimed_by: Option<String>,
+    pub created_at: Timestamp,
+}
+
+#[derive(SimpleObject)]
+pub struct GiftInviteResult {
+    pub invite: GiftInviteView,
+    pub balance: Amount,
+    pub sol_balance: Amount,
+    pub cat_balance: Amount,
+}
+
+#[derive(SimpleObject)]
+pub struct ReferralInfoView {
+    pub code: String,
+    pub fee_bps: i32,
+    pub referred: i32,
+    pub sol_earned: Amount,
+    pub cat_earned: Amount,
+    pub gift_invites: Vec<GiftInviteView>,
 }
 
 #[derive(SimpleObject)]
@@ -236,7 +278,7 @@ pub struct AdminTotalsView {
 #[derive(SimpleObject)]
 pub struct AdminGame {
     pub id: String,
-    pub wallet: String,
+    pub wallet: Option<String>,
     pub direction: Direction,
     pub stake: Amount,
     pub start_price: Option<f64>,
@@ -282,9 +324,13 @@ impl From<&UserRow> for SessionUser {
             wallet: row.wallet.clone(),
             name: row.name.clone(),
             avatar: avatar_url(&row.avatar_id),
-            balance: row.balance,
+            balance: row.balance + row.cat_balance,
+            sol_balance: row.balance,
+            cat_balance: row.cat_balance,
             total_won: row.total_won,
             total_spent: row.total_spent,
+            referral_sol_earned: row.referral_sol_earned,
+            referral_cat_earned: row.referral_cat_earned,
             games_played: clamp_count(row.games_played),
         }
     }
@@ -445,6 +491,18 @@ impl From<&WithdrawalRow> for AdminWithdrawal {
             signature: row.signature.clone(),
             status: row.status,
             error: row.error.clone(),
+            created_at: Timestamp::from(row.created_at),
+        }
+    }
+}
+
+impl From<&GiftInviteSummaryRow> for GiftInviteView {
+    fn from(row: &GiftInviteSummaryRow) -> Self {
+        Self {
+            code: row.code.clone(),
+            amount: row.amount,
+            claimed: row.claimed_by.is_some(),
+            claimed_by: row.claimed_by_name.clone(),
             created_at: Timestamp::from(row.created_at),
         }
     }

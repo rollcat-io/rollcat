@@ -3,14 +3,14 @@ use async_graphql::{Context, Object};
 use crate::{
     amount::Amount,
     auth::{
-        self, require_admin, require_user,
+        self, require_admin, require_user, require_wallet,
         token::create_session_token,
         wallet::{is_valid_wallet, verify_signature},
     },
     db::{
         self,
         deposits::{self, DepositOutcome},
-        fees, nonces, presence,
+        fees, gifts, nonces, presence, referrals,
         withdrawals::{self},
     },
     error::{AppError, GqlResult, gql_err},
@@ -18,8 +18,8 @@ use crate::{
     graphql::{
         query::{app_state, auth_context, game_view, now_ms},
         types::{
-            AuthPayload, DepositResult, LoginChallenge, PlayResult, SessionUser,
-            TreasuryStatusView, WithdrawResult,
+            AuthPayload, DepositResult, GiftInviteResult, GiftInviteView, LoginChallenge,
+            PlayResult, SessionUser, TreasuryStatusView, WithdrawResult,
         },
     },
 };
@@ -58,6 +58,7 @@ impl Mutation {
         wallet: String,
         nonce: String,
         signature: String,
+        referral_code: Option<String>,
     ) -> GqlResult<AuthPayload> {
         let state = app_state(ctx)?;
         if !is_valid_wallet(&wallet) {
@@ -76,18 +77,59 @@ impl Mutation {
             ));
         }
 
-        let user = db::users::get_or_create(&state.db, &wallet).await?;
-        let token = create_session_token(
-            &wallet,
-            &state.config.auth_secret,
-            state.config.session_ttl_seconds,
-            chrono::Utc::now().timestamp(),
-        );
-        Ok(AuthPayload {
-            token,
-            user: (&user).into(),
-            is_admin: auth::is_admin(&state.config, &wallet),
-        })
+        let existing = db::users::get_by_wallet(&state.db, &wallet).await?;
+        let referral = match referral_code.as_deref() {
+            Some(code) if existing.is_none() => referrals::resolve(&state.db, code).await?,
+            _ => None,
+        };
+        let user = referrals::login_wallet(&state.db, &wallet, referral).await?;
+        Ok(auth_payload(state, user))
+    }
+
+    /// Creates a walletless account so new players can try the game with
+    /// catSOL from a gift invite.
+    async fn guest(
+        &self,
+        ctx: &Context<'_>,
+        referral_code: Option<String>,
+    ) -> GqlResult<AuthPayload> {
+        let state = app_state(ctx)?;
+        let referral = match referral_code.as_deref() {
+            Some(code) => referrals::resolve(&state.db, code).await?,
+            None => None,
+        };
+        let user = referrals::create_guest(&state.db, referral).await?;
+        Ok(auth_payload(state, user))
+    }
+
+    /// Links a wallet to the current guest account. The wallet cannot already
+    /// belong to another player.
+    async fn link_wallet(
+        &self,
+        ctx: &Context<'_>,
+        wallet: String,
+        nonce: String,
+        signature: String,
+    ) -> GqlResult<AuthPayload> {
+        let state = app_state(ctx)?;
+        if !is_valid_wallet(&wallet) {
+            return gql_err(AppError::bad_request("Invalid Solana wallet address"));
+        }
+
+        let message = nonces::consume(&state.db, &nonce, &wallet)
+            .await?
+            .ok_or_else(|| {
+                AppError::Unauthenticated("Login challenge expired. Try again.".to_string())
+            })?;
+        if !verify_signature(&wallet, &message, &signature) {
+            return gql_err(AppError::Unauthenticated(
+                "Wallet signature verification failed".to_string(),
+            ));
+        }
+
+        let user = require_user(state, auth_context(ctx)?).await?;
+        let linked = referrals::link_wallet(&state.db, user.id, &wallet).await?;
+        Ok(auth_payload(state, linked))
     }
 
     async fn update_profile(
@@ -99,6 +141,9 @@ impl Mutation {
         let state = app_state(ctx)?;
         let user = require_user(state, auth_context(ctx)?).await?;
         let name = crate::profile::normalize_name(&name).map_err(AppError::bad_request)?;
+        if db::gifts::name_taken(&state.db, &name).await? {
+            return gql_err(AppError::bad_request("That username is already taken"));
+        }
         let change = crate::profile::parse_avatar_change(avatar.as_deref())
             .map_err(AppError::bad_request)?;
         let avatar_id = match change {
@@ -141,6 +186,8 @@ impl Mutation {
         Ok(PlayResult {
             game: game_view(state, &created.game),
             balance: created.balance,
+            sol_balance: created.sol_balance,
+            cat_balance: created.cat_balance,
             server_now_ms: now_ms(),
         })
     }
@@ -152,19 +199,19 @@ impl Mutation {
     ) -> GqlResult<DepositResult> {
         let state = app_state(ctx)?;
         let user = require_user(state, auth_context(ctx)?).await?;
+        let wallet = require_wallet(&user, "deposit")?.to_string();
         let signature = signature.trim();
         if signature.is_empty() {
             return gql_err(AppError::bad_request("Transaction signature is required"));
         }
 
         let verified =
-            crate::solana::verify_deposit(&state.config, &state.solana, signature, &user.wallet)
-                .await?;
+            crate::solana::verify_deposit(&state.config, &state.solana, signature, &wallet).await?;
 
         let outcome = deposits::record(
             &state.db,
             user.id,
-            &user.wallet,
+            &wallet,
             signature,
             verified.amount,
             verified.block_time,
@@ -173,17 +220,25 @@ impl Mutation {
 
         state.solana.invalidate_balances(None).await;
 
+        let current = db::users::get_by_id(&state.db, user.id)
+            .await?
+            .unwrap_or(user);
+
         Ok(match outcome {
             DepositOutcome::Credited { amount, balance } => DepositResult {
                 signature: signature.to_string(),
                 amount,
-                balance,
+                balance: balance + current.cat_balance,
+                sol_balance: balance,
+                cat_balance: current.cat_balance,
                 already_credited: false,
             },
             DepositOutcome::AlreadyCredited { amount, balance } => DepositResult {
                 signature: signature.to_string(),
                 amount,
-                balance,
+                balance: balance + current.cat_balance,
+                sol_balance: balance,
+                cat_balance: current.cat_balance,
                 already_credited: true,
             },
         })
@@ -197,6 +252,7 @@ impl Mutation {
     ) -> GqlResult<WithdrawResult> {
         let state = app_state(ctx)?;
         let user = require_user(state, auth_context(ctx)?).await?;
+        let wallet = require_wallet(&user, "withdraw")?.to_string();
 
         let minimum = state.config.min_withdraw_amount;
         if amount < minimum {
@@ -226,7 +282,7 @@ impl Mutation {
             .as_deref()
             .map(str::trim)
             .filter(|destination| !destination.is_empty())
-            .unwrap_or(&user.wallet)
+            .unwrap_or(&wallet)
             .to_string();
 
         // The player pays their own on-chain costs: the fee is withheld from
@@ -278,13 +334,42 @@ impl Mutation {
         )
         .await?;
 
+        let current = db::users::get_by_id(&state.db, user.id)
+            .await?
+            .unwrap_or(user);
+
         Ok(WithdrawResult {
             signature: broadcast.signature,
             confirmed: broadcast.confirmed,
             amount,
             fee,
             net,
-            balance: reserved.balance,
+            balance: reserved.balance + current.cat_balance,
+            sol_balance: reserved.balance,
+            cat_balance: current.cat_balance,
+        })
+    }
+
+    async fn create_gift_invite(
+        &self,
+        ctx: &Context<'_>,
+        code: String,
+        amount: Amount,
+    ) -> GqlResult<GiftInviteResult> {
+        let state = app_state(ctx)?;
+        let user = require_user(state, auth_context(ctx)?).await?;
+        let (updated, invite) = gifts::create(&state.db, &user, &code, amount).await?;
+        Ok(GiftInviteResult {
+            invite: GiftInviteView {
+                code: invite.code.clone(),
+                amount: invite.amount,
+                claimed: invite.claimed_by.is_some(),
+                claimed_by: None,
+                created_at: invite.created_at.into(),
+            },
+            balance: updated.balance + updated.cat_balance,
+            sol_balance: updated.balance,
+            cat_balance: updated.cat_balance,
         })
     }
 
@@ -312,6 +397,19 @@ impl Mutation {
         Ok(bps)
     }
 
+    async fn set_referral_fee_bps(&self, ctx: &Context<'_>, bps: i32) -> GqlResult<i32> {
+        let state = app_state(ctx)?;
+        require_admin(state, auth_context(ctx)?).await?;
+        if bps < 0 || i128::from(bps) > crate::config::MAX_BPS {
+            return gql_err(AppError::bad_request(format!(
+                "The referral fee must be between 0 and {} basis points",
+                crate::config::MAX_BPS
+            )));
+        }
+        fees::set_referral_fee_bps(&state.db, bps).await?;
+        Ok(bps)
+    }
+
     async fn heartbeat(&self, ctx: &Context<'_>, visitor_id: String) -> GqlResult<bool> {
         let state = app_state(ctx)?;
         if !is_valid_visitor_id(&visitor_id) {
@@ -319,6 +417,21 @@ impl Mutation {
         }
         presence::touch(&state.db, &visitor_id).await?;
         Ok(true)
+    }
+}
+
+fn auth_payload(state: &crate::state::AppState, user: db::UserRow) -> AuthPayload {
+    let is_admin = auth::is_admin(&state.config, &user);
+    let token = create_session_token(
+        user.id,
+        &state.config.auth_secret,
+        state.config.session_ttl_seconds,
+        chrono::Utc::now().timestamp(),
+    );
+    AuthPayload {
+        token,
+        user: (&user).into(),
+        is_admin,
     }
 }
 

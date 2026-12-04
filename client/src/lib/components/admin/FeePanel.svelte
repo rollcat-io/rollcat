@@ -4,15 +4,21 @@
 	import { CARD, PRIMARY } from './admin-styles';
 
 	let {
+		title = 'WITHDRAWAL FEE',
+		note = '',
+		buttonLabel = 'UPDATE FEE',
 		feeBps,
-		minWithdrawFee,
+		minWithdrawFee = null,
 		decimals,
 		saving,
 		error,
 		onsave
 	}: {
+		title?: string;
+		note?: string;
+		buttonLabel?: string;
 		feeBps: number;
-		minWithdrawFee: number;
+		minWithdrawFee?: number | null;
 		decimals: number;
 		saving: boolean;
 		error: string | null;
@@ -23,7 +29,9 @@
 	let localError = $state<string | null>(null);
 
 	const percent = $derived(formatPercent(feeBps));
-	const minFee = $derived(formatTokenAmount(minWithdrawFee, decimals));
+	const minFee = $derived(
+		minWithdrawFee === null ? '' : formatTokenAmount(minWithdrawFee, decimals)
+	);
 
 	function formatPercent(bps: number): string {
 		const value = bps / 100;
@@ -51,14 +59,19 @@
 <section class="{CARD} border-white/7 p-5.5">
 	<div class="flex flex-wrap items-end justify-between gap-4">
 		<div>
-			<div class="text-[12px] font-semibold tracking-[0.1em] text-muted-strong">WITHDRAWAL FEE</div>
+			<div class="text-[12px] font-semibold tracking-[0.1em] text-muted-strong">{title}</div>
 			<div
 				class="mt-1 font-display text-[clamp(24px,3.4vw,34px)] font-bold text-[#f3f8ff] tabular-nums"
 			>
 				{percent}
 			</div>
 			<div class="mt-1 text-[12px] text-muted-strong">
-				{feeBps.toLocaleString()} bps · minimum {minFee} SOL per withdrawal
+				{#if minWithdrawFee !== null}
+					{feeBps.toLocaleString()} bps · minimum {minFee} SOL per withdrawal
+				{:else}
+					{feeBps.toLocaleString()} bps{#if note}
+						· {note}{/if}
+				{/if}
 			</div>
 		</div>
 
@@ -86,7 +99,7 @@
 				class="{PRIMARY} disabled:cursor-wait disabled:opacity-55"
 				disabled={saving}
 			>
-				{saving ? 'SAVING…' : 'UPDATE FEE'}
+				{saving ? 'SAVING…' : buttonLabel}
 			</button>
 		</form>
 	</div>

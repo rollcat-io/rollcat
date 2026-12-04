@@ -14,12 +14,16 @@ import { mapGame, mapMarket, toUnits } from './mappers';
 export interface PlayResponse {
 	game: GameView;
 	balanceUnits: number;
+	solBalanceUnits: number;
+	catBalanceUnits: number;
 	serverNow: number;
 }
 
 export interface GameResponse {
 	game: GameView;
 	balanceUnits: number;
+	solBalanceUnits: number;
+	catBalanceUnits: number;
 	serverNow: number;
 	retryAfterMs?: number;
 }
@@ -29,6 +33,8 @@ export async function requestPlaceBet(direction: Direction): Promise<PlayRespons
 	return {
 		game: mapGame(data.play.game),
 		balanceUnits: toUnits(data.play.balance),
+		solBalanceUnits: toUnits(data.play.solBalance),
+		catBalanceUnits: toUnits(data.play.catBalance),
 		serverNow: data.play.serverNowMs
 	};
 }
@@ -43,6 +49,8 @@ export async function requestGameState(id: string): Promise<GameResponse> {
 	return {
 		game: mapGame(data.game.game),
 		balanceUnits: toUnits(data.game.balance),
+		solBalanceUnits: toUnits(data.game.solBalance),
+		catBalanceUnits: toUnits(data.game.catBalance),
 		serverNow: data.game.serverNowMs,
 		retryAfterMs: data.game.retryAfterMs ?? undefined
 	};

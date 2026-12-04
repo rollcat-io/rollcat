@@ -17,8 +17,10 @@ export class AuthStore {
 	isAdmin = $state(false);
 	modalOpen = $state(false);
 	profileOpen = $state(false);
+	inviteOpen = $state(false);
 	connecting = $state(false);
 	error = $state<string | null>(null);
+	referralCode = $state('');
 	wallets = $state.raw<WalletInfo[]>([]);
 	walletsReady = $state(false);
 
@@ -27,10 +29,20 @@ export class AuthStore {
 	private loadingPromise: Promise<void> | null = null;
 	private network: PublicConfig['network'] = 'mainnet';
 
-	hydrate(session: SessionUser | null, isAdmin: boolean, network: PublicConfig['network']): void {
+	hydrate(
+		session: SessionUser | null,
+		isAdmin: boolean,
+		network: PublicConfig['network'],
+		referralCode = ''
+	): void {
 		this.session = session;
 		this.isAdmin = isAdmin;
 		this.network = network;
+		if (referralCode) this.referralCode = referralCode;
+	}
+
+	get needsWallet(): boolean {
+		return Boolean(this.session && !this.session.wallet);
 	}
 
 	async initWallets(): Promise<void> {
@@ -79,9 +91,50 @@ export class AuthStore {
 		this.profileOpen = false;
 	}
 
+	openInvite(): void {
+		if (!this.session) return;
+		this.inviteOpen = true;
+		this.profileOpen = false;
+	}
+
+	closeInvite(): void {
+		this.inviteOpen = false;
+	}
+
 	applyProfile(user: SessionUser): void {
 		this.session = user;
 		this.profileOpen = false;
+	}
+
+	/** Creates a walletless account so a gift invite can be tested immediately. */
+	async continueAsGuest(): Promise<boolean> {
+		if (this.connecting) return false;
+		this.connecting = true;
+		this.error = null;
+		try {
+			const response = await fetch('/api/auth/guest', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ referralCode: this.referralCode.trim() || null })
+			});
+			const payload = (await response.json()) as {
+				user?: SessionUser;
+				isAdmin?: boolean;
+				error?: string;
+			};
+			if (!response.ok || !payload.user) {
+				throw new Error(payload.error ?? 'Could not start a guest session');
+			}
+			this.session = payload.user;
+			this.isAdmin = Boolean(payload.isAdmin);
+			this.modalOpen = false;
+			return true;
+		} catch (error) {
+			this.error = error instanceof Error ? error.message : 'Could not start a guest session';
+			return false;
+		} finally {
+			this.connecting = false;
+		}
 	}
 
 	/**
@@ -99,7 +152,10 @@ export class AuthStore {
 		this.connecting = true;
 		this.error = null;
 		try {
-			const result = await loginWithWallet(client, wallet);
+			const result = await loginWithWallet(client, wallet, {
+				link: this.needsWallet,
+				referralCode: this.referralCode.trim() || undefined
+			});
 			this.session = result.user;
 			this.isAdmin = result.isAdmin;
 			this.modalOpen = false;
@@ -113,9 +169,14 @@ export class AuthStore {
 		}
 	}
 
-	updateBalance(balanceUnits: number): void {
+	updateBalance(balanceUnits: number, solBalanceUnits?: number, catBalanceUnits?: number): void {
 		if (!this.session) return;
-		this.session = { ...this.session, balanceUnits };
+		this.session = {
+			...this.session,
+			balanceUnits,
+			solBalanceUnits: solBalanceUnits ?? this.session.solBalanceUnits,
+			catBalanceUnits: catBalanceUnits ?? this.session.catBalanceUnits
+		};
 	}
 
 	/** The connected wallet's signer, when it matches the authenticated session. */

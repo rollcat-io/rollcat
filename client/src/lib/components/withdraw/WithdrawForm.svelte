@@ -4,6 +4,9 @@
 
 	let {
 		balance,
+		catBalance,
+		referralSol,
+		referralCat,
 		decimals,
 		minWithdrawAmount,
 		withdrawFee,
@@ -15,6 +18,9 @@
 		onsubmit
 	}: {
 		balance: number;
+		catBalance: number;
+		referralSol: number;
+		referralCat: number;
 		decimals: number;
 		minWithdrawAmount: number;
 		withdrawFee: number;
@@ -30,14 +36,33 @@
 	const receiveUnits = $derived(Math.max(0, (parsed ?? 0) - withdrawFee));
 	const showFee = $derived(withdrawFee > 0);
 	const belowFee = $derived(parsed !== null && withdrawFee > 0 && parsed <= withdrawFee);
+	const hasCatReferral = $derived(referralCat > 0);
 </script>
 
-<div class="mb-4 flex items-baseline justify-between text-[9.5px] tracking-[0.18em] text-muted">
-	<span>AVAILABLE</span>
-	<span class="font-display text-[16px] font-bold tracking-[0.04em] text-[#f1f5ff]">
-		{formatTokenAmount(balance, decimals)}
-		<SolanaMark size={14} />
-	</span>
+<div class="mb-4 flex flex-col gap-2 rounded-lg border border-white/8 bg-white/2 px-3 py-2.5">
+	<div class="flex items-center justify-between text-[9.5px] tracking-[0.16em] text-muted">
+		<span>AVAILABLE SOL</span>
+		<span class="font-display text-[15px] font-bold tracking-[0.04em] text-[#f1f5ff]">
+			{formatTokenAmount(balance, decimals)}
+			<SolanaMark size={13} />
+		</span>
+	</div>
+	<div class="flex items-center justify-between text-[9.5px] tracking-[0.16em] text-muted">
+		<span>CATSOL</span>
+		<span class="font-display text-[12px] tracking-[0.04em] text-[#d9c8ff]">
+			{formatTokenAmount(catBalance, decimals)}
+		</span>
+	</div>
+	<div class="flex items-center justify-between text-[9.5px] tracking-[0.16em] text-muted">
+		<span>REFERRAL EARNED</span>
+		<span class="font-display text-[12px] tracking-[0.04em] text-neon">
+			{formatTokenAmount(referralSol, decimals)}
+			<SolanaMark size={11} />
+			{#if hasCatReferral}
+				<span class="text-[9px] text-muted">+ {formatTokenAmount(referralCat, decimals)} CAT</span>
+			{/if}
+		</span>
+	</div>
 </div>
 
 <label

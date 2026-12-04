@@ -184,8 +184,10 @@ and chart. The client shows online presence, house PnL, available winnings, the 
 up/down/side rolls, and the settled-round split in the top bar, a moving breaking-news ticker along
 the bottom, and other players' bets on the chart while rounds are open.
 
-Mutations: `loginChallenge`, `login`, `updateProfile`, `play`, `verifyDeposit`, `withdraw`,
-`setGameEnabled`, `setWithdrawFeeBps`, `heartbeat`.
+Mutations: `loginChallenge`, `login`, `guest`, `linkWallet`, `updateProfile`, `play`,
+`verifyDeposit`, `withdraw`, `createGiftInvite`, `setGameEnabled`, `setWithdrawFeeBps`,
+`setReferralFeeBps`, `heartbeat`. Queries include `referralInfo` for the player's invite code,
+referral earnings, and gift invites.
 
 ## Server environment
 
@@ -207,6 +209,7 @@ defaults live in code.
 | `MIN_WITHDRAW_AMOUNT`     | 1 SOL           | Smallest withdrawal. `0.1` is SOL; a bare integer is lamports        |
 | `WITHDRAW_FEE_BPS`        | `500`           | Initial fee seeded on first boot; admins change the live value. Clamped 0–10000 |
 | `WITHDRAW_FEE_AMOUNT`     | 0.01 SOL        | Minimum fee deducted from each withdrawal. `0.01` is SOL; `0` removes it |
+| `REFERRAL_FEE_BPS`        | `200`           | Initial referrer share of losing stakes, seeded on first boot; admins change the live value |
 | `TREASURY_ADDRESS`        | —               | Deposit address; derived from the key if omitted                     |
 | `TREASURY_PRIVATE_KEY`    | —               | Base58 secret key or JSON byte array. Required for withdrawals       |
 | `ADMIN_WALLET`            | —               | Wallet address allowed into the admin API                            |
@@ -264,16 +267,33 @@ fee means the player covers their own on-chain cost instead of the treasury: wit
 sends `0.95` SOL at 500 bps. A broadcast failure is refunded. A confirmation timeout is **not**
 refunded, because the transaction may still land; the admin can reconcile it.
 
+## Guest accounts, referrals, and catSOL
+
+`guest(referralCode)` creates a walletless session. Guests can play with catSOL but cannot deposit
+or withdraw until they link a wallet with `linkWallet`; a wallet that already belongs to another
+player is rejected. Linking keeps the guest's name, catSOL, and game history.
+
+Every player's username is their referral code. The referrer earns the configured share (default
+`REFERRAL_FEE_BPS=200`, or 2%) of a referred player's losing stake, paid in the same currency that
+was lost. Accounts without a referrer fall back to the `ADMIN_WALLET` account. Admins change the
+live share from `/admin`.
+
+Gift invites are named codes created with `createGiftInvite(code, amount)`. The creator pays SOL and
+the first account that signs up with the code receives the same amount in catSOL. Each code is
+single-use. catSOL is a non-withdrawable, non-giftable chip: wagers debit catSOL before SOL, and a
+winning round pays the full 2x stake as withdrawable SOL. The balance bubble shows the combined
+total; the withdraw modal breaks out SOL, catSOL, and referral earnings.
+
 ## Admin
 
 `/admin` is gated by a signed message from `ADMIN_WALLET`. It shows live/disabled status, pause and
-resume, the live withdrawal fee and its editor, treasury SOL balance, player liabilities, pending
-payout exposure, buffer, surplus, signing key presence, players, rounds, wagers, payouts, house net,
-deposits, and withdrawals.
+resume, the live withdrawal and referral fees and their editors, treasury SOL balance, player
+liabilities, pending payout exposure, buffer, surplus, signing key presence, players, rounds,
+wagers, payouts, house net, deposits, and withdrawals.
 
-The corresponding API operations are the `adminOverview` query and the `setGameEnabled` and
-`setWithdrawFeeBps` mutations. `setWithdrawFeeBps` accepts 0–10000 basis points and takes effect on
-the next withdrawal without a restart.
+The corresponding API operations are the `adminOverview` query and the `setGameEnabled`,
+`setWithdrawFeeBps`, and `setReferralFeeBps` mutations. Both fee mutations accept 0–10000 basis
+points and take effect without a restart.
 
 When the treasury cannot cover liabilities, live play is disabled for everyone. Demo mode remains
 available.

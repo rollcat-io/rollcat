@@ -11,7 +11,7 @@
 
 	const { game } = useGameContext();
 
-	const label = $derived(live ? 'SOL balance' : 'Demo SOL balance');
+	const label = $derived(live ? 'Total balance' : 'Demo SOL balance');
 </script>
 
 {#snippet orb()}

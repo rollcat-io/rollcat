@@ -56,17 +56,26 @@ pub enum LedgerKind {
     Win,
     Loss,
     VoidRefund,
+    Referral,
+    GiftFund,
+    GiftClaim,
 }
 
 #[derive(Debug, Clone, sqlx::FromRow)]
 pub struct UserRow {
     pub id: i64,
-    pub wallet: String,
+    pub wallet: Option<String>,
     pub name: String,
     pub avatar_id: Option<String>,
+    /// Withdrawable SOL balance.
     pub balance: Amount,
+    /// Non-withdrawable catSOL chips.
+    pub cat_balance: Amount,
     pub total_won: Amount,
     pub total_spent: Amount,
+    pub referrer_id: Option<i64>,
+    pub referral_sol_earned: Amount,
+    pub referral_cat_earned: Amount,
     pub games_played: i64,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
@@ -76,9 +85,11 @@ pub struct UserRow {
 pub struct GameRow {
     pub id: Uuid,
     pub user_id: i64,
-    pub wallet: String,
+    pub wallet: Option<String>,
     pub direction: Direction,
     pub stake: Amount,
+    pub cat_stake: Amount,
+    pub sol_stake: Amount,
     pub start_ts: i64,
     pub end_ts: i64,
     pub start_price: bigdecimal::BigDecimal,
@@ -142,7 +153,7 @@ pub struct AdminSnapshot {
 
 #[derive(Debug, Clone, sqlx::FromRow)]
 pub struct LeaderboardEntry {
-    pub wallet: String,
+    pub wallet: Option<String>,
     pub name: String,
     pub avatar_id: Option<String>,
     pub net: Amount,
@@ -180,4 +191,24 @@ pub struct RollStats {
 pub struct SolvencyNumbers {
     pub liabilities: Amount,
     pub pending_potential: Amount,
+}
+
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct GiftInviteRow {
+    pub code: String,
+    pub creator_id: i64,
+    pub amount: Amount,
+    pub claimed_by: Option<i64>,
+    pub claimed_at: Option<DateTime<Utc>>,
+    pub created_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct GiftInviteSummaryRow {
+    pub code: String,
+    pub amount: Amount,
+    pub claimed_by: Option<i64>,
+    pub claimed_by_name: Option<String>,
+    pub claimed_at: Option<DateTime<Utc>>,
+    pub created_at: DateTime<Utc>,
 }

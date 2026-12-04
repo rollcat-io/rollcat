@@ -7,12 +7,13 @@ use crate::{
     amount::Amount,
     auth::{self, AuthContext, require_admin, require_user},
     config::SOL_DECIMALS,
-    db::{self, admin, fees, games, leaderboard, presence, social},
+    db::{self, admin, fees, games, leaderboard, presence, referrals, social},
     error::{AppError, AppResult, GqlResult},
     game,
     graphql::types::{
         AdminOverview, AdminTotalsView, Game, GameStateResult, Health, Leaderboard, Market,
-        PublicConfig, RecentGame, RollStatsView, ServerInfo, Session, TreasuryStatusView,
+        PublicConfig, RecentGame, ReferralInfoView, RollStatsView, ServerInfo, Session,
+        TreasuryStatusView,
     },
     state::AppState,
 };
@@ -38,12 +39,15 @@ impl Query {
         let status = crate::treasury::status(state, Amount::ZERO).await?;
         let withdraw_fee_bps =
             fees::withdraw_fee_bps(&state.db, state.config.initial_withdraw_fee_bps as i32).await?;
+        let referral_fee_bps =
+            fees::referral_fee_bps(&state.db, state.config.initial_referral_fee_bps as i32).await?;
         Ok(PublicConfig {
             duration_seconds: state.config.game_duration_seconds as i32,
             stake_amount: state.config.stake_amount,
             min_withdraw_amount: state.config.min_withdraw_amount,
             withdraw_fee: state.config.withdraw_fee,
             withdraw_fee_bps,
+            referral_fee_bps,
             network: state.config.network,
             treasury_address: status.address.clone(),
             public_rpc_url: state.config.public_rpc_url.clone(),
@@ -56,14 +60,30 @@ impl Query {
     async fn me(&self, ctx: &Context<'_>) -> GqlResult<Option<Session>> {
         let state = app_state(ctx)?;
         let auth = auth_context(ctx)?;
-        if auth.wallet.is_none() {
+        if auth.user_id.is_none() {
             return Ok(None);
         }
         let user = require_user(state, auth).await?;
         Ok(Some(Session {
             user: (&user).into(),
-            is_admin: auth::is_admin(&state.config, &user.wallet),
+            is_admin: auth::is_admin(&state.config, &user),
         }))
+    }
+
+    async fn referral_info(&self, ctx: &Context<'_>) -> GqlResult<ReferralInfoView> {
+        let state = app_state(ctx)?;
+        let user = require_user(state, auth_context(ctx)?).await?;
+        let fee_bps =
+            fees::referral_fee_bps(&state.db, state.config.initial_referral_fee_bps as i32).await?;
+        let info = referrals::info(&state.db, &user).await?;
+        Ok(ReferralInfoView {
+            code: info.code,
+            fee_bps,
+            referred: info.referred.min(i64::from(i32::MAX)) as i32,
+            sol_earned: info.sol_earned,
+            cat_earned: info.cat_earned,
+            gift_invites: info.gift_invites.iter().map(Into::into).collect(),
+        })
     }
 
     async fn leaderboard(&self, ctx: &Context<'_>) -> GqlResult<Leaderboard> {
@@ -141,7 +161,7 @@ impl Query {
         let auth = auth_context(ctx)?;
         // `pendingGame` is nullable and part of the anonymous bootstrap query, so
         // a logged-out visitor has no pending game rather than an error.
-        if auth.wallet.is_none() {
+        if auth.user_id.is_none() {
             return Ok(None);
         }
         let user = require_user(state, auth).await?;
@@ -160,14 +180,15 @@ impl Query {
             .ok_or_else(|| AppError::not_found("Game not found"))?;
 
         let settlement = game::settle_if_due(state, game).await?;
-        let balance = db::users::get_by_id(&state.db, user.id)
+        let current = db::users::get_by_id(&state.db, user.id)
             .await?
-            .map(|user| user.balance)
-            .unwrap_or(user.balance);
+            .unwrap_or(user);
 
         Ok(GameStateResult {
             game: game_view(state, &settlement.game),
-            balance,
+            balance: current.balance + current.cat_balance,
+            sol_balance: current.balance,
+            cat_balance: current.cat_balance,
             server_now_ms: now_ms(),
             retry_after_ms: settlement
                 .retry_after_ms

@@ -3,12 +3,14 @@ use std::time::Duration;
 use bigdecimal::BigDecimal;
 use uuid::Uuid;
 
+use sqlx::PgConnection;
+
 use crate::{
     amount::Amount,
     db::{
-        GameRow, GameStatus, LedgerKind,
+        GameRow, GameStatus, LedgerKind, fees,
         games::{self},
-        users,
+        referrals, users,
     },
     error::{AppError, AppResult},
     state::AppState,
@@ -23,6 +25,11 @@ pub struct Settlement {
     pub game: GameRow,
     pub settled: bool,
     pub retry_after_ms: Option<i64>,
+}
+
+struct ReferralTerms {
+    bps: i32,
+    referrer_id: Option<i64>,
 }
 
 /// Settles a round once its end price is available. Safe to call concurrently:
@@ -69,6 +76,26 @@ pub async fn settle_if_due(state: &AppState, game: GameRow) -> AppResult<Settlem
 
     let status = resolve_outcome(game.direction, &game.start_price, &end_price.price);
     let payout = payout_for(game.stake, status == GameStatus::Won);
+    let referral = if status == GameStatus::Lost {
+        let bps =
+            fees::referral_fee_bps(&state.db, state.config.initial_referral_fee_bps as i32).await?;
+        let referrer_id =
+            sqlx::query_scalar::<_, Option<i64>>("SELECT referrer_id FROM users WHERE id = $1")
+                .bind(game.user_id)
+                .fetch_optional(&state.db)
+                .await?
+                .flatten();
+        let referrer_id = match referrer_id {
+            Some(referrer_id) => Some(referrer_id),
+            None => referrals::default_referrer_id(state).await?,
+        };
+        ReferralTerms { bps, referrer_id }
+    } else {
+        ReferralTerms {
+            bps: 0,
+            referrer_id: None,
+        }
+    };
     let settled_game = settle_game(
         state,
         game.id,
@@ -76,6 +103,7 @@ pub async fn settle_if_due(state: &AppState, game: GameRow) -> AppResult<Settlem
         &end_price.price,
         end_price.candle_time,
         payout,
+        referral,
     )
     .await?;
 
@@ -93,6 +121,7 @@ async fn settle_game(
     end_price: &BigDecimal,
     end_price_ts: i64,
     payout: Amount,
+    referral: ReferralTerms,
 ) -> AppResult<GameRow> {
     let mut tx = state.db.begin().await?;
     let Some(game) = games::lock(&mut tx, id).await? else {
@@ -134,11 +163,79 @@ async fn settle_game(
             users::credit_win(&mut tx, game.user_id, payout).await?;
         } else {
             users::record_loss(&mut tx, game.user_id).await?;
+            pay_referral(&mut tx, &game, referral.bps, referral.referrer_id).await?;
         }
     }
 
     tx.commit().await?;
     Ok(updated)
+}
+
+/// Credits the referrer's share of a losing stake. Accounts without a referrer
+/// fall back to the admin account. Chips are shared in chips and SOL in SOL.
+async fn pay_referral(
+    conn: &mut PgConnection,
+    game: &GameRow,
+    bps: i32,
+    referrer_id: Option<i64>,
+) -> Result<(), sqlx::Error> {
+    if bps <= 0 {
+        return Ok(());
+    }
+
+    let Some(referrer_id) = referrer_id else {
+        return Ok(());
+    };
+    if referrer_id == game.user_id {
+        return Ok(());
+    }
+
+    let sol_fee = referrals::fee(game.sol_stake, bps);
+    let cat_fee = referrals::fee(game.cat_stake, bps);
+
+    if sol_fee > Amount::ZERO {
+        let inserted = sqlx::query_scalar::<_, String>(
+            r#"
+            INSERT INTO ledger_entries (ref, user_id, kind, amount, game_id, currency)
+            VALUES ($1, $2, $3, $4, $5, 'sol')
+            ON CONFLICT (ref) DO NOTHING
+            RETURNING ref
+            "#,
+        )
+        .bind(format!("referral:{}:sol", game.id))
+        .bind(referrer_id)
+        .bind(LedgerKind::Referral)
+        .bind(sol_fee)
+        .bind(game.id)
+        .fetch_optional(&mut *conn)
+        .await?;
+        if inserted.is_some() {
+            users::credit_referral(conn, referrer_id, sol_fee, Amount::ZERO).await?;
+        }
+    }
+
+    if cat_fee > Amount::ZERO {
+        let inserted = sqlx::query_scalar::<_, String>(
+            r#"
+            INSERT INTO ledger_entries (ref, user_id, kind, amount, game_id, currency)
+            VALUES ($1, $2, $3, $4, $5, 'cat')
+            ON CONFLICT (ref) DO NOTHING
+            RETURNING ref
+            "#,
+        )
+        .bind(format!("referral:{}:cat", game.id))
+        .bind(referrer_id)
+        .bind(LedgerKind::Referral)
+        .bind(cat_fee)
+        .bind(game.id)
+        .fetch_optional(&mut *conn)
+        .await?;
+        if inserted.is_some() {
+            users::credit_referral(conn, referrer_id, Amount::ZERO, cat_fee).await?;
+        }
+    }
+
+    Ok(())
 }
 
 async fn void_game(state: &AppState, id: Uuid) -> AppResult<GameRow> {
@@ -156,25 +253,41 @@ async fn void_game(state: &AppState, id: Uuid) -> AppResult<GameRow> {
         ));
     };
 
-    let credited = sqlx::query_scalar::<_, String>(
-        r#"
-        INSERT INTO ledger_entries (ref, user_id, kind, amount, game_id)
-        VALUES ($1, $2, $3, $4, $5)
-        ON CONFLICT (ref) DO NOTHING
-        RETURNING ref
-        "#,
-    )
-    .bind(format!("void:{id}"))
-    .bind(game.user_id)
-    .bind(LedgerKind::VoidRefund)
-    .bind(game.stake)
-    .bind(id)
-    .fetch_optional(&mut *tx)
-    .await?;
-
-    if credited.is_some() {
-        users::refund_stake(&mut tx, game.user_id, game.stake).await?;
+    if game.sol_stake > Amount::ZERO {
+        sqlx::query(
+            r#"
+            INSERT INTO ledger_entries (ref, user_id, kind, amount, game_id, currency)
+            VALUES ($1, $2, $3, $4, $5, 'sol')
+            ON CONFLICT (ref) DO NOTHING
+            "#,
+        )
+        .bind(format!("void:{id}:sol"))
+        .bind(game.user_id)
+        .bind(LedgerKind::VoidRefund)
+        .bind(game.sol_stake)
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
     }
+
+    if game.cat_stake > Amount::ZERO {
+        sqlx::query(
+            r#"
+            INSERT INTO ledger_entries (ref, user_id, kind, amount, game_id, currency)
+            VALUES ($1, $2, $3, $4, $5, 'cat')
+            ON CONFLICT (ref) DO NOTHING
+            "#,
+        )
+        .bind(format!("void:{id}:cat"))
+        .bind(game.user_id)
+        .bind(LedgerKind::VoidRefund)
+        .bind(game.cat_stake)
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+    }
+
+    users::refund_stake_split(&mut tx, game.user_id, game.sol_stake, game.cat_stake).await?;
 
     tx.commit().await?;
     Ok(updated)

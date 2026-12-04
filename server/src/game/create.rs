@@ -16,6 +16,8 @@ use crate::{
 pub struct CreatedGame {
     pub game: GameRow,
     pub balance: Amount,
+    pub sol_balance: Amount,
+    pub cat_balance: Amount,
 }
 
 /// A round starts on the next whole-second candle boundary that is at least
@@ -62,7 +64,7 @@ pub async fn create_game(
     let id = Uuid::new_v4();
 
     let mut tx = state.db.begin().await?;
-    let Some(balance) = users::debit_stake(&mut tx, user.id, stake).await? else {
+    let Some(debit) = users::debit_stake_split(&mut tx, user.id, stake).await? else {
         return Err(AppError::bad_request("Not enough balance for that round"));
     };
 
@@ -71,9 +73,11 @@ pub async fn create_game(
         NewGame {
             id,
             user_id: user.id,
-            wallet: &user.wallet,
+            wallet: user.wallet.as_deref(),
             direction,
             stake,
+            cat_stake: debit.cat_stake,
+            sol_stake: debit.sol_stake,
             start_ts,
             end_ts,
             start_price: &start.price,
@@ -96,7 +100,12 @@ pub async fn create_game(
     };
 
     tx.commit().await?;
-    Ok(CreatedGame { game, balance })
+    Ok(CreatedGame {
+        game,
+        balance: debit.balance + debit.cat_balance,
+        sol_balance: debit.balance,
+        cat_balance: debit.cat_balance,
+    })
 }
 
 fn is_unique_violation(error: &sqlx::Error) -> bool {

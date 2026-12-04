@@ -17,7 +17,9 @@ import { DEMO_CONFIG, EMPTY_LEADERBOARD, EMPTY_ROLL_STATS } from '#lib/game/demo
 import { TOKEN_COOKIE } from '#lib/server/auth';
 import { serverGql } from '#lib/server/backend';
 
-export const load: PageServerLoad = async ({ cookies }) => {
+export const load: PageServerLoad = async ({ cookies, url }) => {
+	const referralCode = url.searchParams.get('ref')?.trim().slice(0, 64) ?? '';
+
 	if (DEMO_MODE) {
 		// Demo-only deployments do not need accounts or wallets. The API is still
 		// used for the configured round length and price history when reachable.
@@ -30,6 +32,7 @@ export const load: PageServerLoad = async ({ cookies }) => {
 
 		return {
 			demoMode: true,
+			referralCode,
 			config: data ? mapConfig(data.config) : DEMO_CONFIG,
 			session: null,
 			isAdmin: false,
@@ -50,6 +53,7 @@ export const load: PageServerLoad = async ({ cookies }) => {
 
 	return {
 		demoMode: false,
+		referralCode,
 		config: mapConfig(data.config),
 		session: data.me ? mapSessionUser(data.me.user) : null,
 		isAdmin: Boolean(data.me?.isAdmin),

@@ -51,6 +51,7 @@ export function mapConfig(dto: ConfigDto): PublicConfig {
 		minWithdrawAmount: toUnits(dto.minWithdrawAmount),
 		withdrawFee: toUnits(dto.withdrawFee),
 		withdrawFeeBps: dto.withdrawFeeBps,
+		referralFeeBps: dto.referralFeeBps,
 		network: dto.network,
 		treasuryAddress: dto.treasuryAddress,
 		publicRpcUrl: dto.publicRpcUrl,
@@ -66,8 +67,12 @@ export function mapSessionUser(dto: SessionUserDto): SessionUser {
 		name: dto.name,
 		avatar: dto.avatar,
 		balanceUnits: toUnits(dto.balance),
+		solBalanceUnits: toUnits(dto.solBalance),
+		catBalanceUnits: toUnits(dto.catBalance),
 		totalWonUnits: toUnits(dto.totalWon),
 		totalSpentUnits: toUnits(dto.totalSpent),
+		referralSolUnits: toUnits(dto.referralSolEarned),
+		referralCatUnits: toUnits(dto.referralCatEarned),
 		gamesPlayed: dto.gamesPlayed
 	};
 }

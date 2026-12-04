@@ -25,7 +25,7 @@
 		<div>
 			<div class="mb-1 text-[8px] font-bold tracking-[0.2em] text-neon/70">WINNERS</div>
 			{#if winners.length}
-				{#each winners as entry, index (entry.wallet)}
+				{#each winners as entry, index (entry.name)}
 					<div
 						class="grid grid-cols-[10px_1fr_auto] items-center gap-1.25 text-[9px] leading-[1.7] text-[#c8cbe4] max-[760px]:text-[8px]"
 					>
@@ -52,7 +52,7 @@
 		<div class="mt-2.5 pt-0.75">
 			<div class="mb-1 text-[8px] font-bold tracking-[0.2em] text-hot/70">LOSERS</div>
 			{#if losers.length}
-				{#each losers as entry, index (entry.wallet)}
+				{#each losers as entry, index (entry.name)}
 					<div
 						class="grid grid-cols-[10px_1fr_auto] items-center gap-1.25 text-[9px] leading-[1.7] text-[#c8cbe4] max-[760px]:text-[8px]"
 					>

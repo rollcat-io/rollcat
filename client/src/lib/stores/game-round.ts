@@ -113,7 +113,7 @@ async function placeLive(store: GameStore, direction: Direction): Promise<void> 
 		const data = await requestPlaceBet(direction);
 		store.serverOffset = data.serverNow - Date.now();
 		store.now = data.serverNow;
-		store.auth.updateBalance(data.balanceUnits);
+		store.auth.updateBalance(data.balanceUnits, data.solBalanceUnits, data.catBalanceUnits);
 		attachLiveGame(store, data.game);
 	} catch (error) {
 		if (error instanceof GqlError && error.code === 'CONFLICT') {

@@ -12,6 +12,7 @@ export interface ConfigDto {
 	minWithdrawAmount: AmountValue;
 	withdrawFee: AmountValue;
 	withdrawFeeBps: number;
+	referralFeeBps: number;
 	network: NetworkValue;
 	treasuryAddress: string | null;
 	publicRpcUrl: string;
@@ -21,12 +22,16 @@ export interface ConfigDto {
 }
 
 export interface SessionUserDto {
-	wallet: string;
+	wallet: string | null;
 	name: string;
 	avatar: string | null;
 	balance: AmountValue;
+	solBalance: AmountValue;
+	catBalance: AmountValue;
 	totalWon: AmountValue;
 	totalSpent: AmountValue;
+	referralSolEarned: AmountValue;
+	referralCatEarned: AmountValue;
 	gamesPlayed: number;
 }
 
@@ -52,7 +57,7 @@ export interface GameDto {
 }
 
 export interface LeaderboardEntryDto {
-	wallet: string;
+	wallet: string | null;
 	name: string;
 	avatar: string | null;
 	net: AmountValue;
@@ -116,12 +121,16 @@ export interface MarketDto {
 export interface PlayResultDto {
 	game: GameDto;
 	balance: AmountValue;
+	solBalance: AmountValue;
+	catBalance: AmountValue;
 	serverNowMs: number;
 }
 
 export interface GameStateDto {
 	game: GameDto;
 	balance: AmountValue;
+	solBalance: AmountValue;
+	catBalance: AmountValue;
 	serverNowMs: number;
 	retryAfterMs: number | null;
 }
@@ -142,6 +151,8 @@ export interface DepositResultDto {
 	signature: string;
 	amount: AmountValue;
 	balance: AmountValue;
+	solBalance: AmountValue;
+	catBalance: AmountValue;
 	alreadyCredited: boolean;
 }
 
@@ -152,6 +163,32 @@ export interface WithdrawResultDto {
 	fee: AmountValue;
 	net: AmountValue;
 	balance: AmountValue;
+	solBalance: AmountValue;
+	catBalance: AmountValue;
+}
+
+export interface GiftInviteDto {
+	code: string;
+	amount: AmountValue;
+	claimed: boolean;
+	claimedBy: string | null;
+	createdAt: number;
+}
+
+export interface GiftInviteResultDto {
+	invite: GiftInviteDto;
+	balance: AmountValue;
+	solBalance: AmountValue;
+	catBalance: AmountValue;
+}
+
+export interface ReferralInfoDto {
+	code: string;
+	feeBps: number;
+	referred: number;
+	solEarned: AmountValue;
+	catEarned: AmountValue;
+	giftInvites: GiftInviteDto[];
 }
 
 export interface TreasuryStatusDto {
@@ -194,7 +231,7 @@ export interface AdminTotalsDto {
 
 export interface AdminGameDto {
 	id: string;
-	wallet: string;
+	wallet: string | null;
 	direction: DirectionValue;
 	stake: AmountValue;
 	startPrice: number | null;

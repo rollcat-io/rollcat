@@ -26,5 +26,9 @@ mod tests {
         assert!(sdl.contains("socialFeed: SocialFeed!"));
         assert!(sdl.contains("game(id: ID!, token: String!)"));
         assert!(sdl.contains("updateProfile(name: String!, avatar: String)"));
+        assert!(sdl.contains("guest(referralCode: String): AuthPayload!"));
+        assert!(sdl.contains("linkWallet(wallet: String!, nonce: String!, signature: String!)"));
+        assert!(sdl.contains("referralInfo: ReferralInfoView!"));
+        assert!(sdl.contains("setReferralFeeBps(bps: Int!)"));
     }
 }

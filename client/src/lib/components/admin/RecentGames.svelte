@@ -44,7 +44,7 @@
 				{#each games as row (row.id)}
 					<tr>
 						<td class="{CELL} {MONO}">{formatUtcTime(row.createdAt)}</td>
-						<td class="{CELL} {MONO}">{shortWallet(row.wallet)}</td>
+						<td class="{CELL} {MONO}">{row.wallet ? shortWallet(row.wallet) : 'GUEST'}</td>
 						<td class="{CELL} font-semibold {row.direction === 'up' ? 'text-neon' : 'text-hot'}">
 							{row.direction.toUpperCase()}
 						</td>

@@ -41,13 +41,13 @@
 			<button
 				type="button"
 				class="flex flex-1 cursor-pointer flex-col items-center gap-1.25 rounded-[14px] border border-neon/32 bg-[#080514]/70 px-4.5 py-3.75 shadow-[inset_0_0_30px_rgba(61,255,192,0.05)] transition-[transform,border-color,box-shadow] hover:-translate-y-0.5 hover:border-neon/65 hover:shadow-[0_0_30px_rgba(61,255,192,0.12)] max-sm:px-2.5 max-sm:py-3"
-				onclick={() => auth.openModal()}
+				onclick={() => (auth.session ? game.setMode('live') : auth.openModal())}
 			>
 				<span
 					class="font-display text-[19px] font-extrabold tracking-[0.2em] text-[#f2f5ff] max-sm:text-base"
-					>CONNECT</span
+					>PLAY</span
 				>
-				<span class="text-[8px] tracking-[0.22em] text-muted">PLAY FOR SOL</span>
+				<span class="text-[8px] tracking-[0.22em] text-muted">GUEST OR WALLET</span>
 			</button>
 		</div>
 	{:else}

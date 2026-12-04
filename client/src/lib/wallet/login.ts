@@ -7,10 +7,17 @@ export interface WalletLoginResult {
 	isAdmin: boolean;
 }
 
+export interface WalletLoginOptions {
+	/** Attach the wallet to the current guest account instead of logging in. */
+	link?: boolean;
+	referralCode?: string;
+}
+
 /** Connects a wallet and authenticates it with a server-issued message. */
 export async function loginWithWallet(
 	client: WalletClient,
-	wallet: WalletInfo
+	wallet: WalletInfo,
+	options: WalletLoginOptions = {}
 ): Promise<WalletLoginResult> {
 	await client.wallet.connect(wallet);
 	const address = client.wallet.getState().connected?.account.address;
@@ -33,13 +40,14 @@ export async function loginWithWallet(
 	const signatureBytes = await client.wallet.signMessage(
 		new TextEncoder().encode(challenge.message)
 	);
-	const verifyResponse = await fetch('/api/auth/verify', {
+	const verifyResponse = await fetch(options.link ? '/api/auth/link' : '/api/auth/verify', {
 		method: 'POST',
 		headers: { 'content-type': 'application/json' },
 		body: JSON.stringify({
 			wallet: address,
 			nonce: challenge.nonce,
-			signature: bytesToBase64(signatureBytes)
+			signature: bytesToBase64(signatureBytes),
+			referralCode: options.link ? undefined : options.referralCode
 		})
 	});
 	const verified = (await verifyResponse.json()) as {

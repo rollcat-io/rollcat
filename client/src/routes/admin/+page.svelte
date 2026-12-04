@@ -1,6 +1,10 @@
 <script lang="ts">
 	import { invalidateAll } from '$app/navigation';
-	import { SET_GAME_ENABLED_MUTATION, SET_WITHDRAW_FEE_BPS_MUTATION } from '#lib/api/documents';
+	import {
+		SET_GAME_ENABLED_MUTATION,
+		SET_REFERRAL_FEE_BPS_MUTATION,
+		SET_WITHDRAW_FEE_BPS_MUTATION
+	} from '#lib/api/documents';
 	import { gql } from '#lib/api/graphql';
 	import { untrack } from 'svelte';
 	import type { PageData } from './$types';
@@ -26,6 +30,8 @@
 	let toggleError = $state<string | null>(null);
 	let savingFee = $state(false);
 	let feeError = $state<string | null>(null);
+	let savingReferral = $state(false);
+	let referralError = $state<string | null>(null);
 
 	const totals = $derived(data.snapshot?.totals ?? null);
 	const treasury = $derived(data.treasury);
@@ -67,6 +73,19 @@
 			savingFee = false;
 		}
 	}
+
+	async function saveReferralFee(bps: number): Promise<void> {
+		savingReferral = true;
+		referralError = null;
+		try {
+			await gql(SET_REFERRAL_FEE_BPS_MUTATION, { bps });
+			await invalidateAll();
+		} catch (error) {
+			referralError = error instanceof Error ? error.message : 'Could not update the referral fee';
+		} finally {
+			savingReferral = false;
+		}
+	}
 </script>
 
 <main
@@ -104,6 +123,18 @@
 					onsave={saveFee}
 				/>
 			{/key}
+			{#key data.referralFeeBps}
+				<FeePanel
+					title="REFERRAL FEE"
+					note="share of losing stakes"
+					buttonLabel="UPDATE FEE"
+					feeBps={data.referralFeeBps}
+					decimals={data.decimals}
+					saving={savingReferral}
+					error={referralError}
+					onsave={saveReferralFee}
+				/>
+			{/key}
 			{#if data.configWarnings.length}
 				<ConfigWarnings warnings={data.configWarnings} />
 			{/if}
@@ -123,6 +154,6 @@
 	</div>
 
 	{#if auth.modalOpen}
-		<LoginModal {auth} onAuthenticated={refresh} />
+		<LoginModal {auth} onAuthenticated={refresh} walletOnly />
 	{/if}
 </main>

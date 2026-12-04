@@ -40,8 +40,12 @@ export const SESSION_FIELDS = `
 			name
 			avatar
 			balance
+			solBalance
+			catBalance
 			totalWon
 			totalSpent
+			referralSolEarned
+			referralCatEarned
 			gamesPlayed
 		}
 		isAdmin
@@ -55,6 +59,7 @@ export const CONFIG_FIELDS = `
 		minWithdrawAmount
 		withdrawFee
 		withdrawFeeBps
+		referralFeeBps
 		network
 		treasuryAddress
 		publicRpcUrl
@@ -114,6 +119,8 @@ export const PLAY_MUTATION = `
 		play(direction: $direction) {
 			game { ...GameFields }
 			balance
+			solBalance
+			catBalance
 			serverNowMs
 		}
 	}
@@ -132,6 +139,8 @@ export const GAME_QUERY = `
 		game(id: $id) {
 			game { ...GameFields }
 			balance
+			solBalance
+			catBalance
 			serverNowMs
 			retryAfterMs
 		}
@@ -183,6 +192,8 @@ export const GAME_SUBSCRIPTION = `
 		game(id: $id, token: $token) {
 			game { ...GameFields }
 			balance
+			solBalance
+			catBalance
 			serverNowMs
 			retryAfterMs
 		}
@@ -201,16 +212,64 @@ export const LOGIN_CHALLENGE_MUTATION = `
 `;
 
 export const LOGIN_MUTATION = `
-	mutation Login($wallet: String!, $nonce: String!, $signature: String!) {
-		login(wallet: $wallet, nonce: $nonce, signature: $signature) {
+	mutation Login($wallet: String!, $nonce: String!, $signature: String!, $referralCode: String) {
+		login(wallet: $wallet, nonce: $nonce, signature: $signature, referralCode: $referralCode) {
 			token
 			user {
 				wallet
 				name
 				avatar
 				balance
+				solBalance
+				catBalance
 				totalWon
 				totalSpent
+				referralSolEarned
+				referralCatEarned
+				gamesPlayed
+			}
+			isAdmin
+		}
+	}
+`;
+
+export const GUEST_MUTATION = `
+	mutation Guest($referralCode: String) {
+		guest(referralCode: $referralCode) {
+			token
+			user {
+				wallet
+				name
+				avatar
+				balance
+				solBalance
+				catBalance
+				totalWon
+				totalSpent
+				referralSolEarned
+				referralCatEarned
+				gamesPlayed
+			}
+			isAdmin
+		}
+	}
+`;
+
+export const LINK_WALLET_MUTATION = `
+	mutation LinkWallet($wallet: String!, $nonce: String!, $signature: String!) {
+		linkWallet(wallet: $wallet, nonce: $nonce, signature: $signature) {
+			token
+			user {
+				wallet
+				name
+				avatar
+				balance
+				solBalance
+				catBalance
+				totalWon
+				totalSpent
+				referralSolEarned
+				referralCatEarned
 				gamesPlayed
 			}
 			isAdmin
@@ -225,8 +284,12 @@ export const UPDATE_PROFILE_MUTATION = `
 			name
 			avatar
 			balance
+			solBalance
+			catBalance
 			totalWon
 			totalSpent
+			referralSolEarned
+			referralCatEarned
 			gamesPlayed
 		}
 	}
@@ -238,6 +301,8 @@ export const VERIFY_DEPOSIT_MUTATION = `
 			signature
 			amount
 			balance
+			solBalance
+			catBalance
 			alreadyCredited
 		}
 	}
@@ -252,6 +317,8 @@ export const WITHDRAW_MUTATION = `
 			fee
 			net
 			balance
+			solBalance
+			catBalance
 		}
 	}
 `;
@@ -319,5 +386,47 @@ export const SET_GAME_ENABLED_MUTATION = `
 export const SET_WITHDRAW_FEE_BPS_MUTATION = `
 	mutation SetWithdrawFeeBps($bps: Int!) {
 		setWithdrawFeeBps(bps: $bps)
+	}
+`;
+
+export const SET_REFERRAL_FEE_BPS_MUTATION = `
+	mutation SetReferralFeeBps($bps: Int!) {
+		setReferralFeeBps(bps: $bps)
+	}
+`;
+
+export const REFERRAL_INFO_QUERY = `
+	query ReferralInfo {
+		referralInfo {
+			code
+			feeBps
+			referred
+			solEarned
+			catEarned
+			giftInvites {
+				code
+				amount
+				claimed
+				claimedBy
+				createdAt
+			}
+		}
+	}
+`;
+
+export const CREATE_GIFT_INVITE_MUTATION = `
+	mutation CreateGiftInvite($code: String!, $amount: Amount!) {
+		createGiftInvite(code: $code, amount: $amount) {
+			invite {
+				code
+				amount
+				claimed
+				claimedBy
+				createdAt
+			}
+			balance
+			solBalance
+			catBalance
+		}
 	}
 `;

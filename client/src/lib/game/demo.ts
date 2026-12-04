@@ -11,6 +11,7 @@ export const DEMO_CONFIG: PublicConfig = {
 	minWithdrawAmount: unitsPerToken(9),
 	withdrawFee: 0,
 	withdrawFeeBps: 0,
+	referralFeeBps: 0,
 	network: 'mainnet',
 	treasuryAddress: null,
 	publicRpcUrl: 'https://api.mainnet-beta.solana.com',

@@ -50,9 +50,11 @@ pub async fn lock(conn: &mut PgConnection, id: Uuid) -> Result<Option<GameRow>, 
 pub struct NewGame<'a> {
     pub id: Uuid,
     pub user_id: i64,
-    pub wallet: &'a str,
+    pub wallet: Option<&'a str>,
     pub direction: Direction,
     pub stake: Amount,
+    pub cat_stake: Amount,
+    pub sol_stake: Amount,
     pub start_ts: i64,
     pub end_ts: i64,
     pub start_price: &'a BigDecimal,
@@ -64,10 +66,10 @@ pub async fn insert(conn: &mut PgConnection, game: NewGame<'_>) -> Result<GameRo
     sqlx::query_as::<_, GameRow>(
         r#"
         INSERT INTO games (
-            id, user_id, wallet, direction, stake,
+            id, user_id, wallet, direction, stake, cat_stake, sol_stake,
             start_ts, end_ts, start_price, start_price_ts, price_source
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
         RETURNING *
         "#,
     )
@@ -76,6 +78,8 @@ pub async fn insert(conn: &mut PgConnection, game: NewGame<'_>) -> Result<GameRo
     .bind(game.wallet)
     .bind(game.direction)
     .bind(game.stake)
+    .bind(game.cat_stake)
+    .bind(game.sol_stake)
     .bind(game.start_ts)
     .bind(game.end_ts)
     .bind(game.start_price)

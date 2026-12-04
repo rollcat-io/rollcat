@@ -30,6 +30,9 @@ impl AppState {
         crate::db::fees::seed_withdraw_fee_bps(&db, config.initial_withdraw_fee_bps as i32)
             .await
             .context("failed to seed the withdrawal fee")?;
+        crate::db::fees::seed_referral_fee_bps(&db, config.initial_referral_fee_bps as i32)
+            .await
+            .context("failed to seed the referral fee")?;
 
         let market = PriceFeed::new(config.request_timeout)?;
         market.spawn_ingester();

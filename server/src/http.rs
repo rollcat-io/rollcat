@@ -117,7 +117,7 @@ async fn graphql(
         .into_inner()
         .data(Arc::clone(&api.state))
         .data(AuthContext {
-            wallet: auth.wallet,
+            user_id: auth.user_id,
         });
 
     api.schema.execute(request).await.into()
@@ -135,7 +135,7 @@ async fn graphql_ws(
     let mut data = Data::default();
     data.insert(Arc::clone(&api.state));
     data.insert(AuthContext {
-        wallet: auth.wallet,
+        user_id: auth.user_id,
     });
     let schema = api.schema.clone();
 

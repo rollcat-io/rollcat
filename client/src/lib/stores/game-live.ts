@@ -11,7 +11,7 @@ export async function pollLive(store: GameStore, bet: ActiveBet): Promise<void> 
 	try {
 		const data = await requestGameState(bet.id);
 		if (store.active?.id !== bet.id) return;
-		store.auth.updateBalance(data.balanceUnits);
+		store.auth.updateBalance(data.balanceUnits, data.solBalanceUnits, data.catBalanceUnits);
 		store.serverOffset = data.serverNow - Date.now();
 		store.now = data.serverNow;
 		if (data.game.status === 'pending') {

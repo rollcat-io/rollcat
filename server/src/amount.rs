@@ -44,6 +44,10 @@ impl Amount {
         Self(self.0.max(other.0))
     }
 
+    pub fn min(self, other: Self) -> Self {
+        Self(self.0.min(other.0))
+    }
+
     pub fn one_token(decimals: u8) -> Self {
         Self(10i128.saturating_pow(u32::from(decimals.min(18))))
     }

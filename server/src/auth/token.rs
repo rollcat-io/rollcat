@@ -3,24 +3,22 @@ use hmac::{Hmac, Mac};
 use serde::{Deserialize, Serialize};
 use sha2::Sha256;
 
-use super::wallet::is_valid_wallet;
-
 type HmacSha256 = Hmac<Sha256>;
 
 #[derive(Debug, Serialize, Deserialize)]
 struct SessionPayload {
-    w: String,
+    u: i64,
     e: i64,
 }
 
 pub fn create_session_token(
-    wallet: &str,
+    user_id: i64,
     secret: &str,
     ttl_seconds: i64,
     now_seconds: i64,
 ) -> String {
     let payload = SessionPayload {
-        w: wallet.to_string(),
+        u: user_id,
         e: now_seconds + ttl_seconds,
     };
     let encoded =
@@ -29,7 +27,7 @@ pub fn create_session_token(
     format!("{encoded}.{}", URL_SAFE_NO_PAD.encode(signature))
 }
 
-pub fn verify_session_token(token: &str, secret: &str, now_seconds: i64) -> Option<String> {
+pub fn verify_session_token(token: &str, secret: &str, now_seconds: i64) -> Option<i64> {
     let (encoded, signature) = token.split_once('.')?;
     let signature = URL_SAFE_NO_PAD.decode(signature).ok()?;
 
@@ -39,10 +37,10 @@ pub fn verify_session_token(token: &str, secret: &str, now_seconds: i64) -> Opti
 
     let payload: SessionPayload =
         serde_json::from_slice(&URL_SAFE_NO_PAD.decode(encoded).ok()?).ok()?;
-    if !is_valid_wallet(&payload.w) || payload.e <= now_seconds {
+    if payload.u <= 0 || payload.e <= now_seconds {
         return None;
     }
-    Some(payload.w)
+    Some(payload.u)
 }
 
 /// Capability token for a single game subscription. The game id is already
@@ -77,20 +75,15 @@ fn sign(secret: &str, message: &[u8]) -> Vec<u8> {
 mod tests {
     use super::*;
 
-    const WALLET: &str = "11111111111111111111111111111111";
-
     #[test]
     fn round_trips_a_session_token() {
-        let token = create_session_token(WALLET, "secret", 60, 1_000);
-        assert_eq!(
-            verify_session_token(&token, "secret", 1_010),
-            Some(WALLET.into())
-        );
+        let token = create_session_token(42, "secret", 60, 1_000);
+        assert_eq!(verify_session_token(&token, "secret", 1_010), Some(42));
     }
 
     #[test]
     fn rejects_expired_tokens() {
-        let token = create_session_token(WALLET, "secret", 60, 1_000);
+        let token = create_session_token(42, "secret", 60, 1_000);
         assert_eq!(verify_session_token(&token, "secret", 1_061), None);
     }
 
@@ -108,7 +101,7 @@ mod tests {
 
     #[test]
     fn rejects_tampered_tokens() {
-        let token = create_session_token(WALLET, "secret", 60, 1_000);
+        let token = create_session_token(42, "secret", 60, 1_000);
         let (payload, signature) = token.split_once('.').unwrap();
         let tampered = format!("x{payload}.{signature}");
         assert_eq!(verify_session_token(&tampered, "secret", 1_010), None);

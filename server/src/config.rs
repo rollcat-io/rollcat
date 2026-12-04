@@ -13,6 +13,8 @@ const DEFAULT_DURATION_SECONDS: i64 = 5;
 const DEFAULT_WITHDRAW_FEE_LAMPORTS: i128 = 10_000_000;
 /// Initial percentage withdrawal fee, in basis points (5%).
 const DEFAULT_WITHDRAW_FEE_BPS: i128 = 500;
+/// Initial referral share of losing stakes, in basis points (2%).
+const DEFAULT_REFERRAL_FEE_BPS: i128 = 200;
 pub const MAX_BPS: i128 = 10_000;
 
 /// Native SOL precision. All amounts are lamports.
@@ -69,6 +71,8 @@ pub struct Config {
     /// only used to seed the database on first boot; admins change the live
     /// value from the admin page.
     pub initial_withdraw_fee_bps: i128,
+    /// Initial referral share of losing stakes in basis points, seeded once.
+    pub initial_referral_fee_bps: i128,
     pub solvency_buffer: Amount,
     pub network: Network,
     pub rpc_url: String,
@@ -137,6 +141,11 @@ impl Config {
                 "WITHDRAW_FEE_BPS",
                 DEFAULT_WITHDRAW_FEE_BPS,
             )?,
+            initial_referral_fee_bps: parse_bps(
+                &env_string("REFERRAL_FEE_BPS"),
+                "REFERRAL_FEE_BPS",
+                DEFAULT_REFERRAL_FEE_BPS,
+            )?,
             solvency_buffer: Amount(parse_clamped(
                 &env_string("SOLVENCY_BUFFER_AMOUNT"),
                 0,
@@ -198,6 +207,7 @@ impl std::fmt::Debug for Config {
             .field("min_withdraw_amount", &self.min_withdraw_amount)
             .field("withdraw_fee", &self.withdraw_fee)
             .field("initial_withdraw_fee_bps", &self.initial_withdraw_fee_bps)
+            .field("initial_referral_fee_bps", &self.initial_referral_fee_bps)
             .field("solvency_buffer", &self.solvency_buffer)
             .field("network", &self.network)
             .field("rpc_url", &self.rpc_url)
@@ -432,6 +442,7 @@ mod tests {
             min_withdraw_amount: Amount::ZERO,
             withdraw_fee: Amount(DEFAULT_WITHDRAW_FEE_LAMPORTS),
             initial_withdraw_fee_bps: DEFAULT_WITHDRAW_FEE_BPS,
+            initial_referral_fee_bps: DEFAULT_REFERRAL_FEE_BPS,
             solvency_buffer: Amount::ZERO,
             network: Network::Mainnet,
             rpc_url: String::new(),

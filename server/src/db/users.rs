@@ -17,7 +17,7 @@ pub async fn get_or_create(pool: &PgPool, wallet: &str) -> Result<UserRow, sqlx:
             r#"
             INSERT INTO users (wallet, name)
             VALUES ($1, $2)
-            ON CONFLICT (wallet) DO NOTHING
+            ON CONFLICT DO NOTHING
             RETURNING *
             "#,
         )
@@ -90,26 +90,60 @@ pub async fn balance_in_tx(
         .await
 }
 
-/// Debits a stake, returning the new balance. `None` means the balance was too low.
-pub async fn debit_stake(
+pub struct StakeDebit {
+    pub balance: Amount,
+    pub cat_balance: Amount,
+    pub sol_stake: Amount,
+    pub cat_stake: Amount,
+}
+
+/// Debits a stake from catSOL first, then withdrawable SOL. `None` means the
+/// combined balance could not cover the stake. Only the SOL part counts toward
+/// `total_spent`, so chips do not distort real-money leaderboard stats.
+pub async fn debit_stake_split(
     conn: &mut PgConnection,
     user_id: i64,
-    amount: Amount,
-) -> Result<Option<Amount>, sqlx::Error> {
-    sqlx::query_scalar::<_, Amount>(
+    stake: Amount,
+) -> Result<Option<StakeDebit>, sqlx::Error> {
+    let Some((balance, cat_balance)) = sqlx::query_as::<_, (Amount, Amount)>(
+        "SELECT balance, cat_balance FROM users WHERE id = $1 FOR UPDATE",
+    )
+    .bind(user_id)
+    .fetch_optional(&mut *conn)
+    .await?
+    else {
+        return Ok(None);
+    };
+
+    let cat_stake = cat_balance.min(stake).max(Amount::ZERO);
+    let sol_stake = stake - cat_stake;
+    if balance < sol_stake {
+        return Ok(None);
+    }
+
+    let (balance, cat_balance) = sqlx::query_as::<_, (Amount, Amount)>(
         r#"
         UPDATE users
-        SET balance = balance - $1,
-            total_spent = total_spent + $1,
+        SET balance = balance - $2,
+            cat_balance = cat_balance - $3,
+            total_spent = total_spent + $2,
             updated_at = now()
-        WHERE id = $2 AND balance >= $1
-        RETURNING balance
+        WHERE id = $1
+        RETURNING balance, cat_balance
         "#,
     )
-    .bind(amount)
     .bind(user_id)
-    .fetch_optional(conn)
-    .await
+    .bind(sol_stake)
+    .bind(cat_stake)
+    .fetch_one(&mut *conn)
+    .await?;
+
+    Ok(Some(StakeDebit {
+        balance,
+        cat_balance,
+        sol_stake,
+        cat_stake,
+    }))
 }
 
 /// Credits a settled win and records one more played game.
@@ -180,26 +214,54 @@ pub async fn credit_balance(
     .await
 }
 
-/// Reverses a stake debit for a voided round.
-pub async fn refund_stake(
+/// Reverses a stake debit for a voided round, returning each part to its pot.
+pub async fn refund_stake_split(
     conn: &mut PgConnection,
     user_id: i64,
-    amount: Amount,
-) -> Result<Amount, sqlx::Error> {
-    sqlx::query_scalar::<_, Amount>(
+    sol_stake: Amount,
+    cat_stake: Amount,
+) -> Result<(Amount, Amount), sqlx::Error> {
+    sqlx::query_as::<_, (Amount, Amount)>(
         r#"
         UPDATE users
-        SET balance = balance + $1,
-            total_spent = GREATEST(total_spent - $1, 0),
+        SET balance = balance + $2,
+            cat_balance = cat_balance + $3,
+            total_spent = GREATEST(total_spent - $2, 0),
             updated_at = now()
-        WHERE id = $2
-        RETURNING balance
+        WHERE id = $1
+        RETURNING balance, cat_balance
         "#,
     )
-    .bind(amount)
     .bind(user_id)
+    .bind(sol_stake)
+    .bind(cat_stake)
     .fetch_one(conn)
     .await
+}
+
+pub async fn credit_referral(
+    conn: &mut PgConnection,
+    user_id: i64,
+    sol_amount: Amount,
+    cat_amount: Amount,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        r#"
+        UPDATE users
+        SET balance = balance + $2,
+            cat_balance = cat_balance + $3,
+            referral_sol_earned = referral_sol_earned + $2,
+            referral_cat_earned = referral_cat_earned + $3,
+            updated_at = now()
+        WHERE id = $1
+        "#,
+    )
+    .bind(user_id)
+    .bind(sol_amount)
+    .bind(cat_amount)
+    .execute(conn)
+    .await?;
+    Ok(())
 }
 
 pub(crate) fn is_unique_violation(error: &sqlx::Error) -> bool {

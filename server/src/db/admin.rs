@@ -19,7 +19,7 @@ SELECT
     (SELECT COALESCE(SUM(amount), 0) FROM deposits) AS deposits_units,
     (SELECT COUNT(*) FROM withdrawals) AS withdrawals_count,
     (SELECT COUNT(*) FROM withdrawals WHERE status IN ('pending', 'sent')) AS pending_withdrawals,
-    (SELECT COALESCE(SUM(balance), 0) FROM users) AS user_liability,
+    (SELECT COALESCE(SUM(balance + cat_balance), 0) FROM users) AS user_liability,
     (SELECT COALESCE(SUM(stake * 2), 0) FROM games WHERE status = 'pending') AS pending_potential
 "#;
 
@@ -90,7 +90,7 @@ pub async fn solvency(pool: &PgPool) -> Result<SolvencyNumbers, sqlx::Error> {
     let row = sqlx::query_as::<_, SolvencyRow>(
         r#"
         SELECT
-            (SELECT COALESCE(SUM(balance), 0) FROM users) AS liabilities,
+            (SELECT COALESCE(SUM(balance + cat_balance), 0) FROM users) AS liabilities,
             (SELECT COALESCE(SUM(stake * 2), 0) FROM games WHERE status = 'pending') AS pending_potential
         "#,
     )

@@ -10,6 +10,8 @@ import { formatTokenAmount } from '#lib/game/economics';
 export interface DepositCheck {
 	amount: number;
 	balanceUnits?: number;
+	solBalanceUnits?: number;
+	catBalanceUnits?: number;
 	alreadyCredited?: boolean;
 }
 
@@ -45,6 +47,8 @@ export async function verifyDepositSignature(
 			return {
 				amount: toUnits(data.verifyDeposit.amount),
 				balanceUnits: toUnits(data.verifyDeposit.balance),
+				solBalanceUnits: toUnits(data.verifyDeposit.solBalance),
+				catBalanceUnits: toUnits(data.verifyDeposit.catBalance),
 				alreadyCredited: data.verifyDeposit.alreadyCredited
 			};
 		} catch (error) {
