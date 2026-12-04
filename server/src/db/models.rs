@@ -63,6 +63,7 @@ pub struct UserRow {
     pub id: i64,
     pub wallet: String,
     pub name: String,
+    pub avatar_id: Option<String>,
     pub balance: Amount,
     pub total_won: Amount,
     pub total_spent: Amount,
@@ -143,6 +144,7 @@ pub struct AdminSnapshot {
 pub struct LeaderboardEntry {
     pub wallet: String,
     pub name: String,
+    pub avatar_id: Option<String>,
     pub net: Amount,
     pub games: i64,
 }
@@ -151,6 +153,7 @@ pub struct LeaderboardEntry {
 pub struct RecentGameRow {
     pub id: Uuid,
     pub name: String,
+    pub avatar_id: Option<String>,
     pub direction: Direction,
     pub stake: Amount,
     pub payout: Amount,

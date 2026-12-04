@@ -123,7 +123,12 @@
 													: 'text-[#c40000]'}"
 												aria-hidden="true">{roll.status === 'won' ? '▲' : '▼'}</span
 											>
-											<Avatar seed={roll.name} size={24} class="ring-1 ring-black/15" />
+											<Avatar
+												seed={roll.name}
+												avatar={roll.avatar}
+												size={24}
+												class="ring-1 ring-black/15"
+											/>
 											<span class="font-black">{roll.name}</span>
 											<span>rolled {formatTokenAmount(roll.stakeUnits, decimals)} and</span>
 											<span class={outcomeClass(roll)}>{outcome(roll)}</span>
@@ -175,7 +180,12 @@
 										: 'text-[#c40000]'}"
 									aria-hidden="true">{overlay.status === 'won' ? '▲' : '▼'}</span
 								>
-								<Avatar seed={overlay.name} size={32} class="ring-2 ring-black/10" />
+								<Avatar
+									seed={overlay.name}
+									avatar={overlay.avatar}
+									size={32}
+									class="ring-2 ring-black/10"
+								/>
 								<div
 									class="flex min-w-0 flex-col justify-center leading-none sm:flex-row sm:items-baseline sm:gap-1.5"
 								>

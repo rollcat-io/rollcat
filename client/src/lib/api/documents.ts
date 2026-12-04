@@ -38,6 +38,7 @@ export const SESSION_FIELDS = `
 		user {
 			wallet
 			name
+			avatar
 			balance
 			totalWon
 			totalSpent
@@ -67,6 +68,7 @@ export const SOCIAL_FIELDS = `
 	fragment SocialFields on RecentGame {
 		id
 		name
+		avatar
 		direction
 		stake
 		payout
@@ -86,8 +88,8 @@ export const BOOTSTRAP_QUERY = `
 		config { ...ConfigFields }
 		me { ...SessionFields }
 		leaderboard {
-			winners { wallet name net games }
-			losers { wallet name net games }
+			winners { wallet name avatar net games }
+			losers { wallet name avatar net games }
 		}
 		rollStats { wins losses up down side }
 		recentGames(limit: 40) { ...SocialFields }
@@ -143,8 +145,8 @@ export const SOCIAL_FEED_SUBSCRIPTION = `
 			rollStats { wins losses up down side }
 			recentGames { ...SocialFields }
 			leaderboard {
-				winners { wallet name net games }
-				losers { wallet name net games }
+				winners { wallet name avatar net games }
+				losers { wallet name avatar net games }
 			}
 			onlineCount
 			housePnl
@@ -205,12 +207,27 @@ export const LOGIN_MUTATION = `
 			user {
 				wallet
 				name
+				avatar
 				balance
 				totalWon
 				totalSpent
 				gamesPlayed
 			}
 			isAdmin
+		}
+	}
+`;
+
+export const UPDATE_PROFILE_MUTATION = `
+	mutation UpdateProfile($name: String!, $avatar: String) {
+		updateProfile(name: $name, avatar: $avatar) {
+			wallet
+			name
+			avatar
+			balance
+			totalWon
+			totalSpent
+			gamesPlayed
 		}
 	}
 `;

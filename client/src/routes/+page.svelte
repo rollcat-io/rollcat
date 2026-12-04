@@ -23,6 +23,7 @@
 	import Leaderboard from '#lib/components/Leaderboard.svelte';
 	import LoginModal from '#lib/components/LoginModal.svelte';
 	import PriceHud from '#lib/components/PriceHud.svelte';
+	import ProfileModal from '#lib/components/ProfileModal.svelte';
 	import Reactor from '#lib/components/Reactor.svelte';
 	import ResultFlash from '#lib/components/ResultFlash.svelte';
 	import TopBar from '#lib/components/TopBar.svelte';
@@ -189,6 +190,9 @@
 
 		{#if auth.modalOpen && !data.demoMode}
 			<LoginModal {auth} onAuthenticated={() => game.onAuthenticated()} />
+		{/if}
+		{#if auth.profileOpen && auth.session && !data.demoMode}
+			<ProfileModal session={auth.session} />
 		{/if}
 		{#if game.fundingOpen && !data.demoMode}
 			<FundingModal />

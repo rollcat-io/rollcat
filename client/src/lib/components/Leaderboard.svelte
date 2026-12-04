@@ -31,7 +31,12 @@
 					>
 						<span class="text-white/40 tabular-nums">{index + 1}</span>
 						<span class="flex min-w-0 items-center gap-1.25">
-							<Avatar seed={entry.name} size={15} class="ring-1 ring-white/10" />
+							<Avatar
+								seed={entry.name}
+								avatar={entry.avatar}
+								size={15}
+								class="ring-1 ring-white/10"
+							/>
 							<span class="truncate font-display tracking-[0.02em]">{entry.name}</span>
 						</span>
 						<span class="text-[8.5px] text-neon tabular-nums max-[760px]:text-[7.5px]"
@@ -53,7 +58,12 @@
 					>
 						<span class="text-white/40 tabular-nums">{index + 1}</span>
 						<span class="flex min-w-0 items-center gap-1.25">
-							<Avatar seed={entry.name} size={15} class="ring-1 ring-white/10" />
+							<Avatar
+								seed={entry.name}
+								avatar={entry.avatar}
+								size={15}
+								class="ring-1 ring-white/10"
+							/>
 							<span class="truncate font-display tracking-[0.02em]">{entry.name}</span>
 						</span>
 						<span class="text-[8.5px] text-hot tabular-nums max-[760px]:text-[7.5px]"

@@ -16,6 +16,7 @@
 	interface BetMarker {
 		id: string;
 		name: string;
+		avatar: string | null;
 		direction: 'up' | 'down';
 		status: 'pending' | 'won' | 'lost';
 		startX: number;
@@ -77,6 +78,7 @@
 			next.push({
 				id: roll.id,
 				name: roll.name,
+				avatar: roll.avatar,
 				direction: roll.direction,
 				status: settled ? (roll.status === 'won' ? 'won' : 'lost') : 'pending',
 				startX: Number(startX),
@@ -240,7 +242,7 @@
 								? 'ring-neon/45'
 								: 'ring-hot/45'}"
 					>
-						<Avatar seed={marker.name} size={32} />
+						<Avatar seed={marker.name} avatar={marker.avatar} size={32} />
 						{#if marker.pending}
 							<span
 								class="absolute inset-0 animate-ping rounded-full border border-ice/40 motion-reduce:hidden"

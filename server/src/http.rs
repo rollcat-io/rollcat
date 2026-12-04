@@ -4,8 +4,9 @@ use async_graphql::{Data, http::ALL_WEBSOCKET_PROTOCOLS, http::GraphiQLSource};
 use async_graphql_axum::{GraphQLProtocol, GraphQLRequest, GraphQLResponse, GraphQLWebSocket};
 use axum::{
     Json, Router,
-    extract::{State, WebSocketUpgrade},
-    http::{HeaderMap, HeaderValue},
+    body::Body,
+    extract::{DefaultBodyLimit, Path, State, WebSocketUpgrade},
+    http::{HeaderMap, HeaderValue, StatusCode, header},
     response::{Html, IntoResponse, Response},
     routing::get,
 };
@@ -40,9 +41,11 @@ pub fn router(api: Arc<Api>) -> Router {
     Router::new()
         .route("/healthz", get(health))
         .route("/schema.graphql", get(schema_sdl))
+        .route("/avatars/{id}", get(avatar))
         .route("/graphql", get(graphiql).post(graphql))
         .route("/graphql/ws", get(graphql_ws))
         .layer(cors)
+        .layer(DefaultBodyLimit::max(1024 * 1024))
         .layer(TraceLayer::new_for_http())
         .with_state(api)
 }
@@ -56,6 +59,43 @@ async fn health() -> Json<Value> {
 
 async fn schema_sdl(State(api): State<Arc<Api>>) -> String {
     api.schema.sdl()
+}
+
+/// Content-addressed profile pictures. The id is the SHA-256 of the stored
+/// JPEG, so the response can be cached forever.
+async fn avatar(State(api): State<Arc<Api>>, Path(id): Path<String>) -> Response {
+    if !is_avatar_id(&id) {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+
+    match crate::db::avatars::get(&api.state.db, &id).await {
+        Ok(Some(avatar)) => {
+            let Ok(content_type) = HeaderValue::from_str(&avatar.content_type) else {
+                return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+            };
+            let mut response = Response::new(Body::from(avatar.bytes));
+            response
+                .headers_mut()
+                .insert(header::CONTENT_TYPE, content_type);
+            response.headers_mut().insert(
+                header::CACHE_CONTROL,
+                HeaderValue::from_static("public, max-age=31536000, immutable"),
+            );
+            response
+        }
+        Ok(None) => StatusCode::NOT_FOUND.into_response(),
+        Err(error) => {
+            tracing::warn!(%error, %id, "avatar lookup failed");
+            StatusCode::INTERNAL_SERVER_ERROR.into_response()
+        }
+    }
+}
+
+fn is_avatar_id(value: &str) -> bool {
+    value.len() == 64
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
 }
 
 async fn graphiql() -> Html<String> {

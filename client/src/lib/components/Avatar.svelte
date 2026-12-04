@@ -3,15 +3,17 @@
 
 	let {
 		seed,
+		avatar = null,
 		size = 22,
 		class: className = ''
 	}: {
 		seed: string;
+		avatar?: string | null;
 		size?: number;
 		class?: string;
 	} = $props();
 
-	const source = $derived(avatarDataUri(seed, size));
+	const source = $derived(avatar ?? avatarDataUri(seed, size));
 </script>
 
 <img

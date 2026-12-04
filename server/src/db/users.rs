@@ -57,6 +57,29 @@ pub async fn get_by_id(pool: &PgPool, id: i64) -> Result<Option<UserRow>, sqlx::
         .await
 }
 
+pub async fn update_profile(
+    pool: &PgPool,
+    user_id: i64,
+    name: &str,
+    avatar_id: Option<String>,
+) -> Result<UserRow, sqlx::Error> {
+    sqlx::query_as::<_, UserRow>(
+        r#"
+        UPDATE users
+        SET name = $1,
+            avatar_id = $2,
+            updated_at = now()
+        WHERE id = $3
+        RETURNING *
+        "#,
+    )
+    .bind(name)
+    .bind(avatar_id)
+    .bind(user_id)
+    .fetch_one(pool)
+    .await
+}
+
 pub async fn balance_in_tx(
     conn: &mut PgConnection,
     user_id: i64,
@@ -179,7 +202,7 @@ pub async fn refund_stake(
     .await
 }
 
-fn is_unique_violation(error: &sqlx::Error) -> bool {
+pub(crate) fn is_unique_violation(error: &sqlx::Error) -> bool {
     error
         .as_database_error()
         .and_then(|error| error.code())

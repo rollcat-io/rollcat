@@ -117,6 +117,7 @@ The API is deliberately usable without the bundled client.
   `graphql-ws` protocol). The server pushes finalized one-second candles from its single upstream
   Binance websocket.
 - `GET /schema.graphql` — current SDL.
+- `GET /avatars/{id}` — content-addressed player avatars, served with immutable caching.
 - `GET /healthz` — liveness probe.
 - Auth: `Authorization: Bearer <token>`. Obtain a token with the wallet login mutations:
 
@@ -172,13 +173,19 @@ Subscriptions:
   final `GameStateResult`. The per-game `subscriptionToken` is returned by the authenticated
   `play`, `pendingGame`, and `game` responses, so the websocket itself needs no session token.
 
-Every account receives a generated gfycat-style handle (`NobleOtter`) and a DiceBear bottts
-avatar derived from it. The client shows online presence, house PnL, available winnings, the win
-rate, recent up/down/side rolls, and the settled-round split in the top bar, a moving
-breaking-news ticker along the bottom, and other players' bets on the chart while rounds are open.
+Every account starts with a generated gfycat-style handle (`NobleOtter`) and a DiceBear bottts
+avatar. Players can rename themselves and upload a custom profile picture from the account menu.
+Uploads are converted in the browser to a square image no larger than 256px and 128 KiB, encoded
+as whichever of WEBP, JPEG, or PNG is smallest. The API validates the final format, dimensions, and
+size before storing it. Avatars are served from `GET /avatars/{id}`.
+`updateProfile(name, avatar)` takes a data URI to replace the picture, an empty string to clear it,
+or `null` to keep the current one. Both the handle and picture appear on the leaderboard, ticker,
+and chart. The client shows online presence, house PnL, available winnings, the win rate, recent
+up/down/side rolls, and the settled-round split in the top bar, a moving breaking-news ticker along
+the bottom, and other players' bets on the chart while rounds are open.
 
-Mutations: `loginChallenge`, `login`, `play`, `verifyDeposit`, `withdraw`, `setGameEnabled`,
-`setWithdrawFeeBps`, `heartbeat`.
+Mutations: `loginChallenge`, `login`, `updateProfile`, `play`, `verifyDeposit`, `withdraw`,
+`setGameEnabled`, `setWithdrawFeeBps`, `heartbeat`.
 
 ## Server environment
 

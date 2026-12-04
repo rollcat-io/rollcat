@@ -71,7 +71,12 @@
 					>
 						{#if session}
 							<span class="size-1.5 rounded-full bg-neon shadow-[0_0_8px_var(--color-neon)]"></span>
-							<Avatar seed={session.name} size={17} class="ring-1 ring-violet/45" />
+							<Avatar
+								seed={session.name}
+								avatar={session.avatar}
+								size={17}
+								class="ring-1 ring-violet/45"
+							/>
 							<span class="max-w-28 truncate font-display text-[11px] tracking-[0.08em]"
 								>{session.name}</span
 							>

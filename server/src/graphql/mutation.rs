@@ -18,8 +18,8 @@ use crate::{
     graphql::{
         query::{app_state, auth_context, game_view, now_ms},
         types::{
-            AuthPayload, DepositResult, LoginChallenge, PlayResult, TreasuryStatusView,
-            WithdrawResult,
+            AuthPayload, DepositResult, LoginChallenge, PlayResult, SessionUser,
+            TreasuryStatusView, WithdrawResult,
         },
     },
 };
@@ -88,6 +88,39 @@ impl Mutation {
             user: (&user).into(),
             is_admin: auth::is_admin(&state.config, &wallet),
         })
+    }
+
+    async fn update_profile(
+        &self,
+        ctx: &Context<'_>,
+        name: String,
+        avatar: Option<String>,
+    ) -> GqlResult<SessionUser> {
+        let state = app_state(ctx)?;
+        let user = require_user(state, auth_context(ctx)?).await?;
+        let name = crate::profile::normalize_name(&name).map_err(AppError::bad_request)?;
+        let change = crate::profile::parse_avatar_change(avatar.as_deref())
+            .map_err(AppError::bad_request)?;
+        let avatar_id = match change {
+            crate::profile::AvatarChange::Keep => user.avatar_id.clone(),
+            crate::profile::AvatarChange::Clear => None,
+            crate::profile::AvatarChange::Replace(image) => {
+                let id = crate::profile::avatar_id(&image.bytes);
+                db::avatars::store(&state.db, &id, image.content_type, &image.bytes).await?;
+                Some(id)
+            }
+        };
+
+        let updated = db::users::update_profile(&state.db, user.id, &name, avatar_id)
+            .await
+            .map_err(|error| {
+                if db::users::is_unique_violation(&error) {
+                    AppError::bad_request("That username is already taken")
+                } else {
+                    error.into()
+                }
+            })?;
+        Ok((&updated).into())
     }
 
     async fn play(&self, ctx: &Context<'_>, direction: db::Direction) -> GqlResult<PlayResult> {

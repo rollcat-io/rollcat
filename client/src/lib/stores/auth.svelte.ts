@@ -16,6 +16,7 @@ export class AuthStore {
 	session = $state<SessionUser | null>(null);
 	isAdmin = $state(false);
 	modalOpen = $state(false);
+	profileOpen = $state(false);
 	connecting = $state(false);
 	error = $state<string | null>(null);
 	wallets = $state.raw<WalletInfo[]>([]);
@@ -67,6 +68,20 @@ export class AuthStore {
 	closeModal(): void {
 		this.modalOpen = false;
 		this.error = null;
+	}
+
+	openProfile(): void {
+		if (!this.session) return;
+		this.profileOpen = true;
+	}
+
+	closeProfile(): void {
+		this.profileOpen = false;
+	}
+
+	applyProfile(user: SessionUser): void {
+		this.session = user;
+		this.profileOpen = false;
 	}
 
 	/**

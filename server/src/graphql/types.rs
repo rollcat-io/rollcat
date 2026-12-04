@@ -32,6 +32,7 @@ pub struct ServerInfo {
 pub struct SessionUser {
     pub wallet: String,
     pub name: String,
+    pub avatar: Option<String>,
     pub balance: Amount,
     pub total_won: Amount,
     pub total_spent: Amount,
@@ -99,6 +100,7 @@ pub struct GameStateResult {
 pub struct LeaderboardEntryView {
     pub wallet: String,
     pub name: String,
+    pub avatar: Option<String>,
     pub net: Amount,
     pub games: i32,
 }
@@ -107,6 +109,7 @@ pub struct LeaderboardEntryView {
 pub struct RecentGame {
     pub id: String,
     pub name: String,
+    pub avatar: Option<String>,
     pub direction: Direction,
     pub stake: Amount,
     pub payout: Amount,
@@ -278,6 +281,7 @@ impl From<&UserRow> for SessionUser {
         Self {
             wallet: row.wallet.clone(),
             name: row.name.clone(),
+            avatar: avatar_url(&row.avatar_id),
             balance: row.balance,
             total_won: row.total_won,
             total_spent: row.total_spent,
@@ -311,6 +315,7 @@ impl From<&LeaderboardEntry> for LeaderboardEntryView {
         Self {
             wallet: row.wallet.clone(),
             name: row.name.clone(),
+            avatar: avatar_url(&row.avatar_id),
             net: row.net,
             games: clamp_count(row.games),
         }
@@ -322,6 +327,7 @@ impl From<&RecentGameRow> for RecentGame {
         Self {
             id: row.id.to_string(),
             name: row.name.clone(),
+            avatar: avatar_url(&row.avatar_id),
             direction: row.direction,
             stake: row.stake,
             payout: row.payout,
@@ -475,4 +481,8 @@ fn config_warnings(config: &Config) -> Vec<String> {
 
 fn clamp_count(value: i64) -> i32 {
     value.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32
+}
+
+fn avatar_url(id: &Option<String>) -> Option<String> {
+    id.as_ref().map(|id| format!("/avatars/{id}"))
 }

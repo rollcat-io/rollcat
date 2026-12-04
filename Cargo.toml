@@ -22,6 +22,7 @@ dotenvy = "0.15"
 ed25519-dalek = { version = "2", default-features = false, features = ["std"] }
 futures-util = "0.3"
 hmac = "0.12"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 num-traits = "0.2"
 petname = { version = "3", default-features = false, features = ["default-rng", "default-words"] }
 rand = "0.9"

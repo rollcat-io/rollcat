@@ -8,6 +8,11 @@ export function graphqlEndpoint(): string {
 	return (GRAPHQL_URL || DEFAULT_ENDPOINT).trim();
 }
 
+/** API origin used for non-GraphQL routes such as avatars. */
+export function backendBase(): string {
+	return graphqlEndpoint().replace(/\/graphql\/?$/, '');
+}
+
 export function serverGql<T>(
 	query: string,
 	variables: Record<string, unknown> | undefined,

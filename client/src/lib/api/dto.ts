@@ -23,6 +23,7 @@ export interface ConfigDto {
 export interface SessionUserDto {
 	wallet: string;
 	name: string;
+	avatar: string | null;
 	balance: AmountValue;
 	totalWon: AmountValue;
 	totalSpent: AmountValue;
@@ -53,6 +54,7 @@ export interface GameDto {
 export interface LeaderboardEntryDto {
 	wallet: string;
 	name: string;
+	avatar: string | null;
 	net: AmountValue;
 	games: number;
 }
@@ -65,6 +67,7 @@ export interface LeaderboardDto {
 export interface RecentGameDto {
 	id: string;
 	name: string;
+	avatar: string | null;
 	direction: DirectionValue;
 	stake: AmountValue;
 	payout: AmountValue;

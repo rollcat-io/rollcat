@@ -25,5 +25,6 @@ mod tests {
         assert!(sdl.contains("candles: CandleView!"));
         assert!(sdl.contains("socialFeed: SocialFeed!"));
         assert!(sdl.contains("game(id: ID!, token: String!)"));
+        assert!(sdl.contains("updateProfile(name: String!, avatar: String)"));
     }
 }

@@ -64,6 +64,7 @@ export function mapSessionUser(dto: SessionUserDto): SessionUser {
 	return {
 		wallet: dto.wallet,
 		name: dto.name,
+		avatar: dto.avatar,
 		balanceUnits: toUnits(dto.balance),
 		totalWonUnits: toUnits(dto.totalWon),
 		totalSpentUnits: toUnits(dto.totalSpent),
@@ -93,6 +94,7 @@ export function mapLeaderboard(dto: LeaderboardDto): Leaderboard {
 	const entry = (item: LeaderboardDto['winners'][number]) => ({
 		wallet: item.wallet,
 		name: item.name,
+		avatar: item.avatar,
 		netUnits: toUnits(item.net),
 		games: item.games
 	});
@@ -106,6 +108,7 @@ export function mapRecentRoll(dto: RecentGameDto): RecentRoll {
 	return {
 		id: dto.id,
 		name: dto.name,
+		avatar: dto.avatar,
 		direction: dto.direction,
 		stakeUnits: toUnits(dto.stake),
 		payoutUnits: toUnits(dto.payout),

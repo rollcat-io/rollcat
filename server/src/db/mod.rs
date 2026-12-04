@@ -1,4 +1,5 @@
 pub mod admin;
+pub mod avatars;
 pub mod deposits;
 pub mod fees;
 pub mod games;
