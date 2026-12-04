@@ -1,11 +1,56 @@
 <script lang="ts">
 	import { LAST_GAME_OVERLAY_SECONDS } from '$app/env/public';
+	import arbitrumIcon from '#lib/assets/arbitrum-icon.png';
+	import coingeckoIcon from '#lib/assets/coingecko-icon.png';
+	import openseaIcon from '#lib/assets/opensea-icon.png';
+	import solanaIcon from '#lib/assets/solana-icon.svg';
+	import superteamIcon from '#lib/assets/superteam-icon.png';
+	import xIcon from '#lib/assets/x-icon.svg';
 	import { formatTokenAmount, isFlatline } from '#lib/game/economics';
 	import { useGameContext } from '#lib/game/context';
 	import type { RecentRoll } from '#lib/game/types';
 	import Avatar from './Avatar.svelte';
 
 	const { game } = useGameContext();
+
+	interface NewsItem {
+		id: string;
+		text: string;
+		icon: string;
+	}
+
+	const NEWS: NewsItem[] = [
+		{
+			id: 'coingecko',
+			text: 'COINGECKO API HACKATHON: 5000 PROJECTS, 900 ARE "AI TRADING BOT"',
+			icon: coingeckoIcon
+		},
+		{
+			id: 'post-quantum',
+			text: 'POST-QUANTUM UPGRADE LIVE; USER STILL LOST SEED PHRASE TO A GOOGLE DOC',
+			icon: solanaIcon
+		},
+		{
+			id: 'superteam',
+			text: 'SUPERTEAM MEMBER ADDS "HACKATHON WINNER" TO BIO, REMOVES "UNEMPLOYED"',
+			icon: superteamIcon
+		},
+		{
+			id: 'nft-lambo',
+			text: "DEV'S NFT WAS WORTH A LAMBO; NOW IT'S WORTH A MOTORCYCLE",
+			icon: openseaIcon
+		},
+		{
+			id: 'arbitrum',
+			text: 'ARBITRUM DOWN 90%; CEO LAUNCHES ONE MORE CHAIN',
+			icon: arbitrumIcon
+		},
+		{
+			id: 'bogdanoff',
+			text: 'RUMOR: BOGDANOFF BEHIND MARKET CRASH',
+			icon: xIcon
+		}
+	];
 
 	const decimals = $derived(game.config?.decimals ?? 9);
 	const nowSeconds = $derived(Math.floor(game.now / 1000));
@@ -49,6 +94,54 @@
 		overlayUntil = game.now + LAST_GAME_OVERLAY_SECONDS * 1000;
 	});
 
+	// Fake headlines do not live in the scrolling loop. Instead, one randomly
+	// chosen story occasionally slams into the overlay, then goes away.
+	const NEWS_FLASH_MS = 7000;
+	const NEWS_MIN_GAP_MS = 15_000;
+	const NEWS_MAX_GAP_MS = 35_000;
+
+	let newsItem = $state<NewsItem | null>(null);
+	let newsUntil = $state(0);
+	let lastNewsIndex = -1;
+
+	const newsOverlay = $derived(newsItem && game.now < newsUntil ? newsItem : null);
+
+	$effect(() => {
+		if (game.demoOnly || LAST_GAME_OVERLAY_SECONDS <= 0) return;
+
+		let disposed = false;
+		let gapTimer: ReturnType<typeof setTimeout> | undefined;
+		let flashTimer: ReturnType<typeof setTimeout> | undefined;
+
+		function flashNews(): void {
+			let index = Math.floor(Math.random() * NEWS.length);
+			if (index === lastNewsIndex) index = (index + 1) % NEWS.length;
+			lastNewsIndex = index;
+			newsItem = NEWS[index];
+			newsUntil = game.now + NEWS_FLASH_MS;
+			flashTimer = setTimeout(() => {
+				if (!disposed) newsItem = null;
+			}, NEWS_FLASH_MS);
+		}
+
+		function scheduleNews(): void {
+			const gap = NEWS_MIN_GAP_MS + Math.random() * (NEWS_MAX_GAP_MS - NEWS_MIN_GAP_MS);
+			gapTimer = setTimeout(() => {
+				if (disposed) return;
+				flashNews();
+				scheduleNews();
+			}, gap);
+		}
+
+		scheduleNews();
+
+		return () => {
+			disposed = true;
+			if (gapTimer) clearTimeout(gapTimer);
+			if (flashTimer) clearTimeout(flashTimer);
+		};
+	});
+
 	function outcome(roll: RecentRoll): string {
 		if (roll.status === 'won') return 'doubled';
 		if (isFlatline(roll.status, roll.startPrice, roll.endPrice)) return 'flatlined';
@@ -77,7 +170,7 @@
 	<div
 		class="pointer-events-none absolute inset-x-0 bottom-0 z-30 border-t-2 border-[#0b3d91] bg-white pb-[env(safe-area-inset-bottom,0px)] shadow-[inset_0_-3px_0_#0b3d91,0_-16px_36px_rgba(0,0,0,0.5)]"
 		role="region"
-		aria-label="Breaking news: recent rolls"
+		aria-label="Breaking news: recent rolls and headlines"
 	>
 		<div class="flex h-10 items-stretch">
 			<div
@@ -150,7 +243,53 @@
 					{/if}
 				</div>
 
-				{#if overlay}
+				{#if newsOverlay}
+					{#key newsOverlay.id}
+						<div
+							class="absolute inset-0 z-10 flex animate-news-slam items-center overflow-hidden border-r-2 border-[#0b3d91] bg-[linear-gradient(100deg,#ffeded_0%,#ffffff_42%)] shadow-[inset_0_-3px_0_#e00000] motion-reduce:animate-none sm:right-auto sm:shadow-[inset_0_-3px_0_#e00000,6px_0_16px_rgba(0,0,0,0.25)]"
+							aria-live="polite"
+						>
+							<span
+								class="pointer-events-none absolute inset-0 animate-news-flash bg-[#e00000] opacity-0 motion-reduce:animate-none"
+								aria-hidden="true"
+							></span>
+							<span
+								class="pointer-events-none absolute inset-y-0 left-0 w-1 bg-[#e00000]"
+								aria-hidden="true"
+							></span>
+							<span
+								class="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-[3px] animate-news-stripes bg-[repeating-linear-gradient(135deg,#e00000_0_5px,#ffffff_5px_10px)] motion-reduce:animate-none"
+								aria-hidden="true"
+							></span>
+							<div
+								class="relative flex h-full min-w-0 flex-1 items-center gap-2 pr-2.5 pl-2.5 sm:pl-0"
+							>
+								<span
+									class="hidden h-full shrink-0 items-center bg-[#e00000] px-2 font-sans text-[8px] font-black tracking-[0.16em] whitespace-nowrap text-white uppercase sm:flex"
+									>JUST IN</span
+								>
+								<img
+									src={newsOverlay.icon}
+									alt=""
+									width={32}
+									height={32}
+									class="block size-8 shrink-0 rounded-full object-cover ring-2 ring-black/10"
+									draggable="false"
+								/>
+								<div class="flex min-w-0 flex-1 items-center gap-2">
+									<span
+										class="shrink-0 rounded-[2px] bg-[#e00000] px-1 py-0.5 text-[8px] leading-none font-black tracking-[0.08em] text-white"
+										>NEWS</span
+									>
+									<span
+										class="line-clamp-2 min-w-0 flex-1 text-[10px] leading-[1.15] font-black text-[#0a0a0c] uppercase sm:text-[11px]"
+										>{newsOverlay.text}</span
+									>
+								</div>
+							</div>
+						</div>
+					{/key}
+				{:else if overlay}
 					{#key overlay.id}
 						<div
 							class="absolute inset-0 z-10 flex animate-news-slam items-center overflow-hidden border-r-2 border-[#0b3d91] bg-[linear-gradient(100deg,#ffeded_0%,#ffffff_42%)] shadow-[inset_0_-3px_0_#e00000] motion-reduce:animate-none sm:right-auto sm:shadow-[inset_0_-3px_0_#e00000,6px_0_16px_rgba(0,0,0,0.25)]"
