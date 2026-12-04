@@ -50,6 +50,9 @@ pub struct PublicConfig {
     pub stake_amount: Amount,
     pub min_withdraw_amount: Amount,
     pub withdraw_fee: Amount,
+    /// Withdrawal fee in basis points (100 = 1%). The charged fee is the
+    /// greater of this percentage and the minimum `withdraw_fee`.
+    pub withdraw_fee_bps: i32,
     pub network: Network,
     pub treasury_address: Option<String>,
     pub public_rpc_url: String,

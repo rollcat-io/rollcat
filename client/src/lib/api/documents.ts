@@ -53,6 +53,7 @@ export const CONFIG_FIELDS = `
 		stakeAmount
 		minWithdrawAmount
 		withdrawFee
+		withdrawFeeBps
 		network
 		treasuryAddress
 		publicRpcUrl

@@ -9,8 +9,11 @@ use crate::amount::Amount;
 const DEV_AUTH_SECRET: &str = "rollcat-development-secret-do-not-use-in-production";
 const DEFAULT_SESSION_TTL_SECONDS: i64 = 60 * 60 * 24 * 30;
 const DEFAULT_DURATION_SECONDS: i64 = 5;
-/// Fixed withdrawal fee, in lamports (0.01 SOL).
+/// Minimum withdrawal fee, in lamports (0.01 SOL).
 const DEFAULT_WITHDRAW_FEE_LAMPORTS: i128 = 10_000_000;
+/// Percentage withdrawal fee, in basis points (5%).
+const DEFAULT_WITHDRAW_FEE_BPS: i128 = 500;
+const MAX_BPS: i128 = 10_000;
 
 /// Native SOL precision. All amounts are lamports.
 pub const SOL_DECIMALS: u8 = 9;
@@ -59,9 +62,11 @@ pub struct Config {
     pub game_duration_seconds: i64,
     pub stake_amount: Amount,
     pub min_withdraw_amount: Amount,
-    /// Fixed withdrawal fee in lamports, deducted from the amount the player
+    /// Minimum withdrawal fee in lamports, deducted from the amount the player
     /// receives so they cover their own on-chain costs.
     pub withdraw_fee: Amount,
+    /// Percentage withdrawal fee in basis points (100 = 1%).
+    pub withdraw_fee_bps: i128,
     pub solvency_buffer: Amount,
     pub network: Network,
     pub rpc_url: String,
@@ -125,6 +130,11 @@ impl Config {
                 "WITHDRAW_FEE_AMOUNT",
                 DEFAULT_WITHDRAW_FEE_LAMPORTS,
             )?),
+            withdraw_fee_bps: parse_bps(
+                &env_string("WITHDRAW_FEE_BPS"),
+                "WITHDRAW_FEE_BPS",
+                DEFAULT_WITHDRAW_FEE_BPS,
+            )?,
             solvency_buffer: Amount(parse_clamped(
                 &env_string("SOLVENCY_BUFFER_AMOUNT"),
                 0,
@@ -162,10 +172,13 @@ impl Config {
         self.auth_secret == DEV_AUTH_SECRET
     }
 
-    /// The fixed fee withheld from a withdrawal, in lamports. Capped at the
-    /// withdrawal amount so the fee can never exceed what the player asked for.
+    /// The fee withheld from a withdrawal, in lamports: the greater of the
+    /// minimum fee and a percentage of the amount. Capped at the withdrawal
+    /// amount so the fee can never exceed what the player asked for.
     pub fn withdrawal_fee(&self, amount: Amount) -> Amount {
-        Amount(self.withdraw_fee.get().min(amount.get()).max(0))
+        let amount = amount.get().max(0);
+        let proportional = amount.saturating_mul(self.withdraw_fee_bps) / MAX_BPS;
+        Amount(proportional.max(self.withdraw_fee.get()).min(amount))
     }
 }
 
@@ -182,6 +195,7 @@ impl std::fmt::Debug for Config {
             .field("stake_amount", &self.stake_amount)
             .field("min_withdraw_amount", &self.min_withdraw_amount)
             .field("withdraw_fee", &self.withdraw_fee)
+            .field("withdraw_fee_bps", &self.withdraw_fee_bps)
             .field("solvency_buffer", &self.solvency_buffer)
             .field("network", &self.network)
             .field("rpc_url", &self.rpc_url)
@@ -270,6 +284,21 @@ fn parse_fee_amount(raw: &str, key: &str, fallback: i128) -> Result<i128> {
         anyhow::bail!("{key} must not be negative");
     }
     Ok(lamports.min(MAX_STAKE_UNITS))
+}
+
+/// Reads a fee in basis points (100 = 1%), clamped to 0–10_000.
+fn parse_bps(raw: &str, key: &str, fallback: i128) -> Result<i128> {
+    let value = raw.trim();
+    if value.is_empty() {
+        return Ok(fallback);
+    }
+    let bps = value
+        .parse::<i128>()
+        .with_context(|| format!("{key} `{value}` is not a valid basis-point amount"))?;
+    if bps < 0 {
+        anyhow::bail!("{key} must not be negative");
+    }
+    Ok(bps.min(MAX_BPS))
 }
 
 /// Renders lamports as a decimal SOL string, trimming trailing zeros
@@ -366,25 +395,30 @@ mod tests {
     }
 
     #[test]
-    fn withdraw_fee_is_a_fixed_amount() {
+    fn withdraw_fee_bps_parses() {
         assert_eq!(
-            parse_fee_amount("", "WITHDRAW_FEE_AMOUNT", DEFAULT_WITHDRAW_FEE_LAMPORTS).unwrap(),
-            DEFAULT_WITHDRAW_FEE_LAMPORTS
+            parse_bps("", "WITHDRAW_FEE_BPS", DEFAULT_WITHDRAW_FEE_BPS).unwrap(),
+            DEFAULT_WITHDRAW_FEE_BPS
         );
         assert_eq!(
-            parse_fee_amount("0.01", "WITHDRAW_FEE_AMOUNT", DEFAULT_WITHDRAW_FEE_LAMPORTS).unwrap(),
-            10_000_000
+            parse_bps("500", "WITHDRAW_FEE_BPS", DEFAULT_WITHDRAW_FEE_BPS).unwrap(),
+            500
         );
-        // Zero is allowed so the fee can be disabled.
+        // Zero is allowed so the percentage can be disabled.
         assert_eq!(
-            parse_fee_amount("0", "WITHDRAW_FEE_AMOUNT", DEFAULT_WITHDRAW_FEE_LAMPORTS).unwrap(),
+            parse_bps("0", "WITHDRAW_FEE_BPS", DEFAULT_WITHDRAW_FEE_BPS).unwrap(),
             0
         );
-        assert!(parse_fee_amount("-1", "WITHDRAW_FEE_AMOUNT", 0).is_err());
+        assert_eq!(
+            parse_bps("20000", "WITHDRAW_FEE_BPS", DEFAULT_WITHDRAW_FEE_BPS).unwrap(),
+            MAX_BPS
+        );
+        assert!(parse_bps("-1", "WITHDRAW_FEE_BPS", 0).is_err());
+        assert!(parse_bps("abc", "WITHDRAW_FEE_BPS", 0).is_err());
     }
 
     #[test]
-    fn withdraw_fee_is_the_same_for_every_amount() {
+    fn withdraw_fee_is_the_greater_of_percentage_and_minimum() {
         let config = Config {
             database_url: String::new(),
             bind_addr: "0.0.0.0:0".parse().unwrap(),
@@ -395,6 +429,7 @@ mod tests {
             stake_amount: Amount::ZERO,
             min_withdraw_amount: Amount::ZERO,
             withdraw_fee: Amount(DEFAULT_WITHDRAW_FEE_LAMPORTS),
+            withdraw_fee_bps: DEFAULT_WITHDRAW_FEE_BPS,
             solvency_buffer: Amount::ZERO,
             network: Network::Mainnet,
             rpc_url: String::new(),
@@ -407,11 +442,12 @@ mod tests {
             request_timeout: Duration::from_secs(1),
         };
 
-        // 0.1 SOL and 1 SOL both pay the same fixed 0.01 SOL fee.
+        // 0.1 SOL pays 5% = 0.005 SOL, so the 0.01 SOL minimum applies.
         assert_eq!(config.withdrawal_fee(Amount(100_000_000)).get(), 10_000_000);
+        // 1 SOL pays 5% = 0.05 SOL, which beats the minimum.
         assert_eq!(
             config.withdrawal_fee(Amount(1_000_000_000)).get(),
-            10_000_000
+            50_000_000
         );
         // The fee never exceeds the withdrawal amount.
         assert_eq!(config.withdrawal_fee(Amount(150)).get(), 150);

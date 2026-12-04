@@ -11,6 +11,7 @@ export interface ConfigDto {
 	stakeAmount: AmountValue;
 	minWithdrawAmount: AmountValue;
 	withdrawFee: AmountValue;
+	withdrawFeeBps: number;
 	network: NetworkValue;
 	treasuryAddress: string | null;
 	publicRpcUrl: string;

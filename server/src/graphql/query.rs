@@ -41,6 +41,7 @@ impl Query {
             stake_amount: state.config.stake_amount,
             min_withdraw_amount: state.config.min_withdraw_amount,
             withdraw_fee: state.config.withdraw_fee,
+            withdraw_fee_bps: state.config.withdraw_fee_bps as i32,
             network: state.config.network,
             treasury_address: status.address.clone(),
             public_rpc_url: state.config.public_rpc_url.clone(),

@@ -20,9 +20,19 @@
 	const balance = $derived(auth.session?.balanceUnits ?? 0);
 	const decimals = $derived(game.config?.decimals ?? 9);
 	const minWithdrawAmount = $derived(game.config?.minWithdrawAmount ?? 0);
-	const withdrawFee = $derived(game.config?.withdrawFee ?? 0);
+	const minWithdrawFee = $derived(game.config?.withdrawFee ?? 0);
+	const withdrawFeeBps = $derived(game.config?.withdrawFeeBps ?? 0);
 	const parsed = $derived(parseTokenAmount(amount, decimals));
+	const withdrawFee = $derived(withdrawalFee(parsed, withdrawFeeBps, minWithdrawFee));
 	const network = $derived(game.config?.network ?? 'mainnet');
+
+	function withdrawalFee(units: number | null, bps: number, minimum: number): number {
+		if (!units || units <= 0) return Math.max(0, minimum);
+		const proportional = Number(
+			(BigInt(Math.floor(units)) * BigInt(Math.max(0, Math.floor(bps)))) / 10_000n
+		);
+		return Math.min(units, Math.max(proportional, minimum));
+	}
 
 	function maxAmount(): void {
 		amount = formatTokenAmount(balance, decimals, decimals);

@@ -28,6 +28,7 @@ export interface PublicConfig {
 	stakeAmount: number;
 	minWithdrawAmount: number;
 	withdrawFee: number;
+	withdrawFeeBps: number;
 	network: 'mainnet' | 'testnet' | 'devnet' | 'localnet';
 	treasuryAddress: string | null;
 	publicRpcUrl: string;
