@@ -1,9 +1,12 @@
 <script lang="ts">
 	const linkBase =
-		'grid size-9.5 place-items-center rounded-full border border-white/10 bg-panel/50 text-muted-strong transition-colors max-sm:size-8.5 [&_svg]:size-4.5';
+		'grid size-9.5 place-items-center rounded-full border border-white/10 bg-panel/50 text-muted-strong transition-colors max-sm:size-7.5 [&_svg]:size-4.5 max-sm:[&_svg]:size-3.5';
 </script>
 
-<nav class="pointer-events-auto flex items-center gap-2" aria-label="Rollcat social links">
+<nav
+	class="pointer-events-auto flex items-center gap-2 max-sm:gap-1.5"
+	aria-label="Rollcat social links"
+>
 	<a
 		class="{linkBase} hover:border-ice/35 hover:text-ice"
 		href="https://x.com/rollcat_io"

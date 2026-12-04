@@ -32,7 +32,9 @@
 </script>
 
 <div
-	class="pointer-events-none absolute top-[calc(70px+env(safe-area-inset-top,0px))] left-1/2 z-20 flex -translate-x-1/2 flex-col items-center gap-1 text-center max-sm:top-[calc(58px+env(safe-area-inset-top,0px))]"
+	class="pointer-events-none absolute left-1/2 z-20 flex -translate-x-1/2 flex-col items-center gap-1 text-center {game.demoOnly
+		? 'top-[calc(84px+env(safe-area-inset-top,0px))] max-sm:top-[calc(68px+env(safe-area-inset-top,0px))]'
+		: 'top-[calc(132px+env(safe-area-inset-top,0px))] max-sm:top-[calc(102px+env(safe-area-inset-top,0px))]'}"
 >
 	<div class="flex items-center gap-2.5">
 		<span class="sr-only">SOL</span>

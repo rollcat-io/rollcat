@@ -6,7 +6,7 @@
 
 <button
 	type="button"
-	class="grid size-9.5 cursor-pointer place-items-center rounded-full border border-white/10 bg-panel/50 text-muted-strong transition-colors hover:border-neon/35 hover:text-neon max-sm:size-8.5 [&_svg]:size-4.5"
+	class="grid size-9.5 cursor-pointer place-items-center rounded-full border border-white/10 bg-panel/50 text-muted-strong transition-colors hover:border-neon/35 hover:text-neon max-sm:size-7.5 [&_svg]:size-4.5 max-sm:[&_svg]:size-3.5"
 	onclick={() => sound.toggle()}
 	aria-label={sound.enabled ? 'Mute sound' : 'Enable sound'}
 	title={sound.enabled ? 'Mute sound' : 'Enable sound'}

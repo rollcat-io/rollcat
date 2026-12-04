@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onDestroy, onMount } from 'svelte';
 	import { formatTokenAmount, parseTokenAmount } from '#lib/game/economics';
 	import { useGameContext } from '#lib/game/context';
 	import Modal from './Modal.svelte';
@@ -6,7 +7,11 @@
 	import DepositAddress from './deposit/DepositAddress.svelte';
 	import DepositQr from './deposit/DepositQr.svelte';
 	import DepositVerify from './deposit/DepositVerify.svelte';
-	import { sendWalletDeposit, verifyDepositSignature } from './deposit/deposit-api';
+	import {
+		fetchWalletBalance,
+		sendWalletDeposit,
+		verifyDepositSignature
+	} from './deposit/deposit-api';
 
 	const { auth, game } = useGameContext();
 
@@ -18,12 +23,51 @@
 	let error = $state<string | null>(null);
 	let success = $state<{ text: string; amount?: number } | null>(null);
 	let copied = $state(false);
+	let walletBalance = $state<number | null>(null);
+	let walletBalanceLoading = $state(false);
+	let closeTimer: ReturnType<typeof setTimeout> | undefined;
+
+	const FEE_RESERVE = 5000;
+	const CLOSE_DELAY_MS = 1200;
 
 	const address = $derived(game.config?.treasuryAddress ?? '');
 	const decimals = $derived(game.config?.decimals ?? 9);
 	const parsed = $derived(parseTokenAmount(amount, decimals));
 	const canSend = $derived(Boolean(auth.getSigningSigner()));
 	const waiting = $derived(busy || verifying);
+
+	onMount(() => {
+		void loadWalletBalance();
+	});
+
+	onDestroy(() => {
+		if (closeTimer) clearTimeout(closeTimer);
+	});
+
+	async function loadWalletBalance(): Promise<void> {
+		const wallet = auth.session?.wallet;
+		const rpcUrl = game.config?.publicRpcUrl;
+		if (!wallet || !rpcUrl) return;
+		walletBalanceLoading = true;
+		try {
+			walletBalance = await fetchWalletBalance(rpcUrl, wallet);
+		} catch {
+			walletBalance = null;
+		} finally {
+			walletBalanceLoading = false;
+		}
+	}
+
+	function maxAmount(): void {
+		if (walletBalance === null) return;
+		error = null;
+		const max = Math.max(0, walletBalance - FEE_RESERVE);
+		if (max <= 0) {
+			error = 'Not enough SOL in your wallet to cover the network fee';
+			return;
+		}
+		amount = formatTokenAmount(max, decimals, decimals);
+	}
 
 	async function copyAddress(): Promise<void> {
 		if (!address) return;
@@ -45,6 +89,11 @@
 			? { text: 'ALREADY CREDITED' }
 			: { text: 'CREDITED', amount: data.amount ?? 0 };
 		pastedSignature = '';
+		void loadWalletBalance();
+		if (closeTimer) clearTimeout(closeTimer);
+		closeTimer = setTimeout(() => {
+			game.depositOpen = false;
+		}, CLOSE_DELAY_MS);
 	}
 
 	async function verifyPasted(): Promise<void> {
@@ -78,6 +127,10 @@
 		}
 		if (!address) {
 			error = 'Deposits are unavailable';
+			return;
+		}
+		if (walletBalance !== null && parsed > walletBalance - FEE_RESERVE) {
+			error = 'Amount is larger than your available wallet balance';
 			return;
 		}
 		busy = true;
@@ -147,6 +200,22 @@
 			</button>
 		</div>
 
+		<div
+			class="mb-3 flex items-center justify-between gap-3 rounded-lg border border-white/8 bg-white/2 px-3 py-2.5 text-[9.5px] tracking-[0.16em] text-muted"
+		>
+			<span>WALLET BALANCE</span>
+			<span class="font-display text-[13px] font-bold tracking-[0.04em] text-[#f1f5ff]">
+				{#if walletBalanceLoading}
+					…
+				{:else if walletBalance === null}
+					—
+				{:else}
+					{formatTokenAmount(walletBalance, decimals)}
+				{/if}
+				<SolanaMark size={12} />
+			</span>
+		</div>
+
 		<label
 			class="mb-4 flex items-center gap-2 rounded-lg border border-white/10 bg-white/2 px-3 py-2.5 text-[9.5px] tracking-[0.18em] text-muted"
 		>
@@ -157,6 +226,14 @@
 				inputmode="decimal"
 				autocomplete="off"
 			/>
+			<button
+				type="button"
+				class="flex-none cursor-pointer rounded-md border border-violet/35 bg-violet/10 px-2 py-1 text-[8px] tracking-[0.14em] text-[#d9c8ff] transition-colors hover:border-violet/60 disabled:cursor-not-allowed disabled:opacity-40"
+				onclick={maxAmount}
+				disabled={walletBalanceLoading || walletBalance === null || walletBalance <= FEE_RESERVE}
+			>
+				MAX
+			</button>
 			<SolanaMark size={13} />
 		</label>
 

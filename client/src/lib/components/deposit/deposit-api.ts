@@ -64,6 +64,13 @@ export async function verifyDepositSignature(
 	throw new Error('Verification failed');
 }
 
+export async function fetchWalletBalance(rpcUrl: string, wallet: string): Promise<number> {
+	const kit = await import('@solana/kit');
+	const rpc = kit.createSolanaRpc(rpcUrl);
+	const { value } = await rpc.getBalance(kit.address(wallet), { commitment: 'confirmed' }).send();
+	return Number(value);
+}
+
 /** Sends native SOL from the connected wallet to the treasury. */
 export async function sendWalletDeposit(
 	signer: WalletSigner,

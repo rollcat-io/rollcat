@@ -67,7 +67,7 @@
 </script>
 
 <div
-	class="pointer-events-none relative z-40 flex min-h-12 items-center gap-2 border-b border-violet/20 bg-[linear-gradient(90deg,rgba(164,92,255,0.1),rgba(34,232,255,0.06)_50%,rgba(255,46,136,0.08))] px-3 pt-[calc(7px+env(safe-area-inset-top,0px))] pb-1.5 sm:gap-3"
+	class="pointer-events-none relative z-40 flex min-h-12 items-center gap-2 border-b border-violet/20 bg-[linear-gradient(90deg,rgba(164,92,255,0.1),rgba(34,232,255,0.06)_50%,rgba(255,46,136,0.08))] px-3 pt-[calc(7px+env(safe-area-inset-top,0px))] pb-1.5 max-sm:min-h-9 max-sm:gap-1 max-sm:px-2 max-sm:pt-[calc(5px+env(safe-area-inset-top,0px))] max-sm:pb-1 sm:gap-3"
 	aria-label="Live game stats"
 >
 	<div class="flex min-w-0 flex-1 items-center gap-1 sm:gap-3">
@@ -78,7 +78,7 @@
 		>
 			<span class="relative inline-flex" aria-hidden="true">
 				<svg
-					class="size-4 text-muted-strong sm:size-[18px]"
+					class="size-4 text-muted-strong max-sm:size-3.5 sm:size-[18px]"
 					viewBox="0 0 24 24"
 					fill="none"
 					stroke="currentColor"
@@ -90,10 +90,11 @@
 					<path d="M5 20.5c.7-3.6 3.4-5.5 7-5.5s6.3 1.9 7 5.5" />
 				</svg>
 				<span
-					class="absolute -right-0.5 -bottom-0.5 size-1.5 rounded-full bg-neon shadow-[0_0_6px_var(--color-neon)]"
+					class="absolute -right-0.5 -bottom-0.5 size-1.5 rounded-full bg-neon shadow-[0_0_6px_var(--color-neon)] max-sm:size-1"
 				></span>
 			</span>
-			<span class="font-display text-[12px] font-bold text-[#e9ecff] tabular-nums sm:text-[13px]"
+			<span
+				class="font-display text-[12px] font-bold text-[#e9ecff] tabular-nums max-sm:text-[10px] sm:text-[13px]"
 				>{game.onlineCount}</span
 			>
 		</div>
@@ -106,7 +107,7 @@
 			aria-label="House PnL"
 		>
 			<svg
-				class="size-4 text-muted-strong transition-colors group-hover:text-[#e9ecff] sm:size-[18px]"
+				class="size-4 text-muted-strong transition-colors group-hover:text-[#e9ecff] max-sm:size-3.5 sm:size-[18px]"
 				viewBox="0 0 24 24"
 				fill="none"
 				stroke="currentColor"
@@ -120,7 +121,7 @@
 				<path d="M10 20v-5h4v5" />
 			</svg>
 			<span
-				class="font-display text-[12px] font-bold tabular-nums sm:text-[13px] {game.housePnlUnits >
+				class="font-display text-[12px] font-bold tabular-nums max-sm:text-[10px] sm:text-[13px] {game.housePnlUnits >
 				0
 					? 'text-neon'
 					: game.housePnlUnits < 0
@@ -142,7 +143,7 @@
 			aria-label="Winnings available"
 		>
 			<svg
-				class="size-4 text-warn transition-colors group-hover:text-[#ffd28a] sm:size-[18px]"
+				class="size-4 text-warn transition-colors group-hover:text-[#ffd28a] max-sm:size-3.5 sm:size-[18px]"
 				viewBox="0 0 24 24"
 				fill="none"
 				stroke="currentColor"
@@ -157,7 +158,8 @@
 				<path d="M2 9v1c0 1.1.9 2 2 2h1" />
 				<path d="M16 11h.01" />
 			</svg>
-			<span class="font-display text-[12px] font-bold text-[#e9ecff] tabular-nums sm:text-[13px]"
+			<span
+				class="font-display text-[12px] font-bold text-[#e9ecff] tabular-nums max-sm:text-[10px] sm:text-[13px]"
 				>{winningsText}</span
 			>
 			<span
@@ -173,8 +175,12 @@
 			<span class="text-[9px] font-semibold tracking-[0.2em] text-muted-strong max-sm:hidden"
 				>WINRATE</span
 			>
-			<span class="text-[9px] font-semibold tracking-[0.2em] text-muted-strong sm:hidden">W</span>
-			<span class="font-display text-[12px] font-bold text-neon tabular-nums sm:text-[13px]"
+			<span
+				class="text-[9px] font-semibold tracking-[0.2em] text-muted-strong max-sm:text-[8px] sm:hidden"
+				>W</span
+			>
+			<span
+				class="font-display text-[12px] font-bold text-neon tabular-nums max-sm:text-[10px] sm:text-[13px]"
 				>{winRate === null ? '—' : `${winRate}%`}</span
 			>
 		</div>
@@ -186,12 +192,12 @@
 		>
 
 		<div
-			class="flex min-w-0 flex-1 items-center justify-start gap-1 overflow-hidden sm:gap-1.5"
+			class="flex min-w-0 flex-1 items-center justify-start gap-1 overflow-hidden max-sm:gap-0.5 sm:gap-1.5"
 			aria-hidden="true"
 		>
 			{#each moves as item, index (item.id)}
 				<span
-					class="grid size-4 shrink-0 place-items-center rounded-full border font-display text-[11px] leading-none sm:size-7 sm:text-[16px] {badge(
+					class="grid size-4 shrink-0 place-items-center rounded-full border font-display text-[11px] leading-none max-sm:size-3.5 max-sm:text-[9px] sm:size-7 sm:text-[16px] {badge(
 						item.move
 					)} {index > 1 ? 'max-sm:hidden' : ''}">{arrow(item.move)}</span
 				>
@@ -210,14 +216,14 @@
 	</div>
 
 	<div
-		class="h-7 w-[37.5%] shrink-0"
+		class="h-7 w-[37.5%] shrink-0 max-sm:h-5"
 		role="img"
 		aria-label={moveTotal
 			? `Past ${moveTotal} rounds: ${upPct}% up, ${downPct}% down, ${sidePct}% side`
 			: 'No settled rounds yet'}
 	>
 		<div
-			class="flex h-full w-full overflow-hidden rounded-full bg-white/8 text-[9px] font-bold text-ink tabular-nums sm:text-[11px]"
+			class="flex h-full w-full overflow-hidden rounded-full bg-white/8 text-[9px] font-bold text-ink tabular-nums max-sm:text-[8px] sm:text-[11px]"
 		>
 			{#if moveTotal}
 				<span
@@ -226,7 +232,8 @@
 				>
 					{#if upShare >= 0.1}
 						<span class="flex items-center gap-0.5 sm:gap-1">
-							<span class="font-display text-[12px] leading-none sm:text-[15px]">{arrow('up')}</span
+							<span class="font-display text-[12px] leading-none max-sm:text-[10px] sm:text-[15px]"
+								>{arrow('up')}</span
 							>
 							<span>{upPct}%</span>
 						</span>
@@ -238,7 +245,7 @@
 				>
 					{#if downShare >= 0.1}
 						<span class="flex items-center gap-0.5 sm:gap-1">
-							<span class="font-display text-[12px] leading-none sm:text-[15px]"
+							<span class="font-display text-[12px] leading-none max-sm:text-[10px] sm:text-[15px]"
 								>{arrow('down')}</span
 							>
 							<span>{downPct}%</span>
@@ -251,7 +258,7 @@
 				>
 					{#if sideShare >= 0.1}
 						<span class="flex items-center gap-0.5 sm:gap-1">
-							<span class="font-display text-[12px] leading-none sm:text-[15px]"
+							<span class="font-display text-[12px] leading-none max-sm:text-[10px] sm:text-[15px]"
 								>{arrow('side')}</span
 							>
 							<span>{sidePct}%</span>

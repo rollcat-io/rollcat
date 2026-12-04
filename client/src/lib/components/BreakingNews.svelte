@@ -172,23 +172,26 @@
 		role="region"
 		aria-label="Breaking news: recent rolls and headlines"
 	>
-		<div class="flex h-10 items-stretch">
+		<div class="flex h-10 items-stretch max-sm:h-8">
 			<div
-				class="relative flex shrink-0 items-center overflow-hidden bg-[linear-gradient(90deg,#9d0000_0%,#e00000_55%,#ff1a1a_100%)] pr-3 pl-4 text-white"
+				class="relative flex shrink-0 items-center overflow-hidden bg-[linear-gradient(90deg,#9d0000_0%,#e00000_55%,#ff1a1a_100%)] pr-3 pl-4 text-white max-sm:pr-2 max-sm:pl-2.5"
 			>
 				<span
 					class="pointer-events-none absolute inset-y-0 left-0 w-2.5 bg-[repeating-linear-gradient(135deg,rgba(255,255,255,0.9)_0_2px,transparent_2px_5px)]"
 					aria-hidden="true"
 				></span>
 				<span class="flex flex-col justify-center font-sans leading-none uppercase italic">
-					<span class="text-[8px] font-bold tracking-[0.24em] text-white/85">BREAKING</span>
 					<span
-						class="mt-0.5 text-[15px] font-black tracking-[0.02em] drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]"
+						class="text-[8px] font-bold tracking-[0.24em] text-white/85 max-sm:text-[6px] max-sm:tracking-[0.16em]"
+						>BREAKING</span
+					>
+					<span
+						class="mt-0.5 text-[15px] font-black tracking-[0.02em] drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)] max-sm:mt-0 max-sm:text-[11px]"
 						>NEWS</span
 					>
 				</span>
 				<span
-					class="mt-1 ml-2 self-start rounded-[2px] bg-[#ffd400] px-1 py-0.5 font-sans text-[6px] font-black tracking-[0.12em] text-black"
+					class="mt-1 ml-2 self-start rounded-[2px] bg-[#ffd400] px-1 py-0.5 font-sans text-[6px] font-black tracking-[0.12em] text-black max-sm:hidden"
 					>LIVE</span
 				>
 			</div>
