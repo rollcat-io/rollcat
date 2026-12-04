@@ -178,7 +178,7 @@ rate, recent up/down/side rolls, and the settled-round split in the top bar, a m
 breaking-news ticker along the bottom, and other players' bets on the chart while rounds are open.
 
 Mutations: `loginChallenge`, `login`, `play`, `verifyDeposit`, `withdraw`, `setGameEnabled`,
-`heartbeat`.
+`setWithdrawFeeBps`, `heartbeat`.
 
 ## Server environment
 
@@ -198,7 +198,7 @@ defaults live in code.
 | `GAME_DURATION_SECONDS`   | `5`             | Clamped 1–120                                                        |
 | `STAKE_AMOUNT`            | 1 SOL           | Fixed stake per round. `0.1` is SOL; a bare integer is lamports      |
 | `MIN_WITHDRAW_AMOUNT`     | 1 SOL           | Smallest withdrawal. `0.1` is SOL; a bare integer is lamports        |
-| `WITHDRAW_FEE_BPS`        | `500`           | Percentage fee in basis points (`500` = 5%). Clamped 0–10000         |
+| `WITHDRAW_FEE_BPS`        | `500`           | Initial fee seeded on first boot; admins change the live value. Clamped 0–10000 |
 | `WITHDRAW_FEE_AMOUNT`     | 0.01 SOL        | Minimum fee deducted from each withdrawal. `0.01` is SOL; `0` removes it |
 | `TREASURY_ADDRESS`        | —               | Deposit address; derived from the key if omitted                     |
 | `TREASURY_PRIVATE_KEY`    | —               | Base58 secret key or JSON byte array. Required for withdrawals       |
@@ -248,21 +248,25 @@ credited—by design.
 
 ### Withdrawals
 
-`withdraw(amount, destination)` debits the internal balance, withholds a withdrawal fee of 5%
-(`WITHDRAW_FEE_BPS`, default 500 bps) or the fixed minimum (`WITHDRAW_FEE_AMOUNT`, default 0.01 SOL),
-whichever is greater, broadcasts a native SOL transfer of the net amount from the treasury, and
-records the signature. Withholding the fee means the player covers their own on-chain cost instead
-of the treasury: withdrawing `1` SOL sends `0.95` SOL. A broadcast failure is refunded. A
-confirmation timeout is **not** refunded, because the transaction may still land; the admin can
-reconcile it.
+`withdraw(amount, destination)` debits the internal balance, withholds the live withdrawal fee,
+broadcasts a native SOL transfer of the net amount from the treasury, and records the signature.
+The fee is a percentage in basis points stored in the database; `WITHDRAW_FEE_BPS` seeds it on
+first boot and admins change it from `/admin` without a restart. A fixed minimum
+(`WITHDRAW_FEE_AMOUNT`, default 0.01 SOL) applies when the percentage is smaller. Withholding the
+fee means the player covers their own on-chain cost instead of the treasury: withdrawing `1` SOL
+sends `0.95` SOL at 500 bps. A broadcast failure is refunded. A confirmation timeout is **not**
+refunded, because the transaction may still land; the admin can reconcile it.
 
 ## Admin
 
 `/admin` is gated by a signed message from `ADMIN_WALLET`. It shows live/disabled status, pause and
-resume, treasury SOL balance, player liabilities, pending payout exposure, buffer, surplus, signing
-key presence, players, rounds, wagers, payouts, house net, deposits, and withdrawals.
+resume, the live withdrawal fee and its editor, treasury SOL balance, player liabilities, pending
+payout exposure, buffer, surplus, signing key presence, players, rounds, wagers, payouts, house net,
+deposits, and withdrawals.
 
-The corresponding API operations are the `adminOverview` query and the `setGameEnabled` mutation.
+The corresponding API operations are the `adminOverview` query and the `setGameEnabled` and
+`setWithdrawFeeBps` mutations. `setWithdrawFeeBps` accepts 0–10000 basis points and takes effect on
+the next withdrawal without a restart.
 
 When the treasury cannot cover liabilities, live play is disabled for everyone. Demo mode remains
 available.

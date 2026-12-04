@@ -44,6 +44,8 @@ export const load: PageServerLoad = async ({ cookies }) => {
 		treasury,
 		stakeAmount: config.stakeAmount,
 		durationSeconds: config.durationSeconds,
+		withdrawFee: config.withdrawFee,
+		withdrawFeeBps: config.withdrawFeeBps,
 		decimals: config.decimals,
 		serverNow: Date.now()
 	};

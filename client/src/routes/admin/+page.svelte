@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { invalidateAll } from '$app/navigation';
-	import { SET_GAME_ENABLED_MUTATION } from '#lib/api/documents';
+	import { SET_GAME_ENABLED_MUTATION, SET_WITHDRAW_FEE_BPS_MUTATION } from '#lib/api/documents';
 	import { gql } from '#lib/api/graphql';
 	import { untrack } from 'svelte';
 	import type { PageData } from './$types';
@@ -8,6 +8,7 @@
 	import AdminHeader from '#lib/components/admin/AdminHeader.svelte';
 	import AdminStats from '#lib/components/admin/AdminStats.svelte';
 	import ConfigWarnings from '#lib/components/admin/ConfigWarnings.svelte';
+	import FeePanel from '#lib/components/admin/FeePanel.svelte';
 	import RecentActivity from '#lib/components/admin/RecentActivity.svelte';
 	import RecentGames from '#lib/components/admin/RecentGames.svelte';
 	import TreasuryPanel from '#lib/components/admin/TreasuryPanel.svelte';
@@ -23,6 +24,8 @@
 
 	let toggling = $state(false);
 	let toggleError = $state<string | null>(null);
+	let savingFee = $state(false);
+	let feeError = $state<string | null>(null);
 
 	const totals = $derived(data.snapshot?.totals ?? null);
 	const treasury = $derived(data.treasury);
@@ -49,6 +52,19 @@
 			toggleError = error instanceof Error ? error.message : 'Could not update settings';
 		} finally {
 			toggling = false;
+		}
+	}
+
+	async function saveFee(bps: number): Promise<void> {
+		savingFee = true;
+		feeError = null;
+		try {
+			await gql(SET_WITHDRAW_FEE_BPS_MUTATION, { bps });
+			await invalidateAll();
+		} catch (error) {
+			feeError = error instanceof Error ? error.message : 'Could not update the fee';
+		} finally {
+			savingFee = false;
 		}
 	}
 </script>
@@ -78,6 +94,16 @@
 				{toggleError}
 				ontoggle={toggleGame}
 			/>
+			{#key data.withdrawFeeBps}
+				<FeePanel
+					feeBps={data.withdrawFeeBps}
+					minWithdrawFee={data.withdrawFee}
+					decimals={data.decimals}
+					saving={savingFee}
+					error={feeError}
+					onsave={saveFee}
+				/>
+			{/key}
 			{#if data.configWarnings.length}
 				<ConfigWarnings warnings={data.configWarnings} />
 			{/if}

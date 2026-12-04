@@ -10,7 +10,7 @@ use crate::{
     db::{
         self,
         deposits::{self, DepositOutcome},
-        nonces, presence,
+        fees, nonces, presence,
         withdrawals::{self},
     },
     error::{AppError, GqlResult, gql_err},
@@ -197,8 +197,11 @@ impl Mutation {
             .to_string();
 
         // The player pays their own on-chain costs: the fee is withheld from
-        // the withdrawal and only the net amount is transferred.
-        let fee = state.config.withdrawal_fee(amount);
+        // the withdrawal and only the net amount is transferred. The live fee
+        // lives in the database so admins can change it without a restart.
+        let fee_bps =
+            fees::withdraw_fee_bps(&state.db, state.config.initial_withdraw_fee_bps as i32).await?;
+        let fee = state.config.withdrawal_fee(amount, fee_bps);
         let net = amount - fee;
         if net <= Amount::ZERO {
             return gql_err(AppError::bad_request(
@@ -261,6 +264,19 @@ impl Mutation {
         require_admin(state, auth_context(ctx)?).await?;
         let status = crate::treasury::setting_game_enabled(state, enabled).await?;
         Ok(TreasuryStatusView::from(&status))
+    }
+
+    async fn set_withdraw_fee_bps(&self, ctx: &Context<'_>, bps: i32) -> GqlResult<i32> {
+        let state = app_state(ctx)?;
+        require_admin(state, auth_context(ctx)?).await?;
+        if bps < 0 || i128::from(bps) > crate::config::MAX_BPS {
+            return gql_err(AppError::bad_request(format!(
+                "The withdrawal fee must be between 0 and {} basis points",
+                crate::config::MAX_BPS
+            )));
+        }
+        fees::set_withdraw_fee_bps(&state.db, bps).await?;
+        Ok(bps)
     }
 
     async fn heartbeat(&self, ctx: &Context<'_>, visitor_id: String) -> GqlResult<bool> {

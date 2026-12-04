@@ -1,5 +1,6 @@
 pub mod admin;
 pub mod deposits;
+pub mod fees;
 pub mod games;
 pub mod leaderboard;
 pub mod models;

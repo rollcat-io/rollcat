@@ -7,7 +7,7 @@ use crate::{
     amount::Amount,
     auth::{self, AuthContext, require_admin, require_user},
     config::SOL_DECIMALS,
-    db::{self, admin, games, leaderboard, presence, social},
+    db::{self, admin, fees, games, leaderboard, presence, social},
     error::{AppError, AppResult, GqlResult},
     game,
     graphql::types::{
@@ -36,12 +36,14 @@ impl Query {
     async fn config(&self, ctx: &Context<'_>) -> GqlResult<PublicConfig> {
         let state = app_state(ctx)?;
         let status = crate::treasury::status(state, Amount::ZERO).await?;
+        let withdraw_fee_bps =
+            fees::withdraw_fee_bps(&state.db, state.config.initial_withdraw_fee_bps as i32).await?;
         Ok(PublicConfig {
             duration_seconds: state.config.game_duration_seconds as i32,
             stake_amount: state.config.stake_amount,
             min_withdraw_amount: state.config.min_withdraw_amount,
             withdraw_fee: state.config.withdraw_fee,
-            withdraw_fee_bps: state.config.withdraw_fee_bps as i32,
+            withdraw_fee_bps,
             network: state.config.network,
             treasury_address: status.address.clone(),
             public_rpc_url: state.config.public_rpc_url.clone(),

@@ -27,6 +27,10 @@ impl AppState {
             .await
             .context("failed to run database migrations")?;
 
+        crate::db::fees::seed_withdraw_fee_bps(&db, config.initial_withdraw_fee_bps as i32)
+            .await
+            .context("failed to seed the withdrawal fee")?;
+
         let market = PriceFeed::new(config.request_timeout)?;
         market.spawn_ingester();
         let solana = SolanaClient::new(config.rpc_url.clone(), config.request_timeout)?;

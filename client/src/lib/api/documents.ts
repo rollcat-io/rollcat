@@ -298,3 +298,9 @@ export const SET_GAME_ENABLED_MUTATION = `
 	}
 	${TREASURY_FIELDS}
 `;
+
+export const SET_WITHDRAW_FEE_BPS_MUTATION = `
+	mutation SetWithdrawFeeBps($bps: Int!) {
+		setWithdrawFeeBps(bps: $bps)
+	}
+`;
