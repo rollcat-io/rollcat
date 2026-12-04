@@ -29,6 +29,7 @@
 	import WithdrawModal from '#lib/components/WithdrawModal.svelte';
 	import { setGameContext } from '#lib/game/context';
 	import { layoutCutscene, toClipPath, type CutsceneLayout } from '#lib/game/cutscene';
+	import { GraphQLSocket } from '#lib/game/graphql-socket';
 	import { AuthStore } from '#lib/stores/auth.svelte';
 	import { GameStore } from '#lib/stores/game.svelte';
 	import { MarketStore } from '#lib/stores/market.svelte';
@@ -37,9 +38,10 @@
 	let { data }: { data: PageData } = $props();
 
 	const auth = new AuthStore();
-	const market = new MarketStore();
+	const socket = new GraphQLSocket();
+	const market = new MarketStore(socket);
 	const sound = new SoundStore();
-	const game = new GameStore(auth, market, sound);
+	const game = new GameStore(auth, market, sound, socket);
 
 	untrack(() => {
 		auth.hydrate(data.session, data.isAdmin, data.config.network);
@@ -127,6 +129,7 @@
 			auth.destroy();
 			market.stop();
 			game.stopClock();
+			socket.close();
 			sound.destroy();
 		};
 	});

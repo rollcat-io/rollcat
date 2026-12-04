@@ -16,6 +16,7 @@ export function attachLiveGame(store: GameStore, game: GameView): void {
 	store.settling = false;
 	store.pollFailures = 0;
 	store.nextPollAt = 0;
+	store.watchGame(game);
 }
 
 export function tickRound(store: GameStore): void {
@@ -26,7 +27,14 @@ export function tickRound(store: GameStore): void {
 		if (store.now >= endMs + 950) settleDemo(store, bet);
 		return;
 	}
-	if (store.now >= endMs + 1600 && !store.settling && store.now >= store.nextPollAt) {
+	// The subscription is the primary path; this is only a fallback when it
+	// could not stay connected.
+	if (
+		!store.hasGameSubscription &&
+		store.now >= endMs + 1600 &&
+		!store.settling &&
+		store.now >= store.nextPollAt
+	) {
 		void pollLive(store, bet);
 	}
 }

@@ -3,6 +3,8 @@ import { facesFor, type BetFaces } from './faces';
 
 export interface ActiveBet extends BetFaces {
 	id: string;
+	/** Capability token for the live game subscription. */
+	subscriptionToken?: string;
 	mode: GameMode;
 	direction: Direction;
 	stakeUnits: number;
@@ -39,6 +41,7 @@ export function createDemoBet(input: DemoBetInput): ActiveBet {
 export function liveBetFromGame(game: GameView): ActiveBet {
 	return {
 		id: game.id,
+		subscriptionToken: game.subscriptionToken,
 		mode: 'live',
 		direction: game.direction,
 		stakeUnits: game.stakeUnits,

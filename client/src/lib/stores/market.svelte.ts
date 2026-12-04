@@ -1,10 +1,12 @@
 import { browser } from '$app/env';
+import { MARKET_CANDLES_SUBSCRIPTION } from '#lib/api/documents';
 import { requestMarket } from '#lib/api/game';
 import type { Candle } from '#lib/game/types';
 import { MAX_CANDLES, mergeCandles, upsertCandle } from '#lib/game/candles';
-import { MarketSocket } from '#lib/game/market-socket';
+import type { GraphQLSocket } from '#lib/game/graphql-socket';
 
 const POLL_INTERVAL_MS = 1600;
+const SUBSCRIPTION_ID = 'market-candles';
 
 export class MarketStore {
 	candles = $state<Candle[]>([]);
@@ -16,20 +18,18 @@ export class MarketStore {
 	private pollTimer: ReturnType<typeof setTimeout> | null = null;
 	private polling = false;
 
-	private socket = new MarketSocket({
-		onOpen: () => {
-			this.source = 'live';
-			void this.refreshHistory();
-		},
-		onCandle: (candle) => {
-			this.applyCandle(candle);
-			this.source = 'live';
-		},
-		onDown: () => {
-			this.source = 'offline';
-			this.startPolling();
-		}
-	});
+	constructor(private readonly socket: GraphQLSocket) {
+		this.socket.onStatus({
+			onOpen: () => {
+				this.source = 'live';
+				void this.refreshHistory();
+			},
+			onDown: () => {
+				this.source = 'offline';
+				this.startPolling();
+			}
+		});
+	}
 
 	seed(candles: Candle[]): void {
 		if (!candles.length) return;
@@ -41,14 +41,22 @@ export class MarketStore {
 		if (!browser || this.started) return;
 		this.started = true;
 		this.source = 'connecting';
-		this.socket.connect();
+		this.socket.subscribe<Candle>({
+			id: SUBSCRIPTION_ID,
+			query: MARKET_CANDLES_SUBSCRIPTION,
+			field: 'candles',
+			onData: (candle) => {
+				this.applyCandle(candle);
+				this.source = 'live';
+			}
+		});
 		void this.refreshHistory();
 		this.startPolling();
 	}
 
 	stop(): void {
 		this.started = false;
-		this.socket.close();
+		this.socket.unsubscribe(SUBSCRIPTION_ID);
 		if (this.pollTimer) clearTimeout(this.pollTimer);
 		this.pollTimer = null;
 		this.polling = false;

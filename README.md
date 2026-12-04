@@ -22,9 +22,9 @@ flowchart LR
 
 - `client/` — SvelteKit 3 + Svelte 5 (runes), Tailwind, `lightweight-charts`, Wallet Standard.
   Its server routes are a small BFF: they keep the API token in an HttpOnly cookie and proxy
-  GraphQL queries and mutations. The chart consumes live candles from the API's GraphQL
-  subscription and never talks to Binance. The client can be hosted on Node (same EC2 instance)
-  or Cloudflare.
+  GraphQL queries and mutations. A single client WebSocket multiplexes the live candle and social
+  feed subscriptions, so the chart never talks to Binance and the social strip never polls. The
+  client can be hosted on Node (same EC2 instance) or Cloudflare.
 - `server/` — Rust + Axum + `async-graphql` + `sqlx`. All game, wallet, deposit, withdrawal, admin,
   and price-feed logic lives here. It owns the only Binance websocket and fans finalized candles
   out to every connected client over GraphQL subscriptions. This is the only component that talks
@@ -161,8 +161,16 @@ GraphQL errors carry a machine-readable `extensions.code` (`UNAUTHENTICATED`, `C
 Queries: `config`, `me`, `leaderboard`, `recentGames`, `rollStats`, `onlineCount`, `housePnl`,
 `winningsAvailable`, `market`, `pendingGame`, `game(id)`, `adminOverview`, `serverInfo`, `health`.
 
-Subscription: `candles { time open high low close volume }` emits each finalized candle. This is
-the chart's only live price source.
+Subscriptions:
+
+- `candles { time open high low close volume }` emits each finalized candle. This is the chart's
+  only live price source.
+- `socialFeed { rollStats recentGames leaderboard onlineCount housePnl winningsAvailable }` pushes
+  the social proof feed. One server task refreshes the snapshot for every subscriber, so the client
+  no longer polls the leaderboard or social feed.
+- `game(id: ID!, token: String!)` drives one live round to settlement and pushes the pending and
+  final `GameStateResult`. The per-game `subscriptionToken` is returned by the authenticated
+  `play`, `pendingGame`, and `game` responses, so the websocket itself needs no session token.
 
 Every account receives a generated gfycat-style handle (`NobleOtter`) and a DiceBear bottts
 avatar derived from it. The client shows online presence, house PnL, available winnings, the win
@@ -335,8 +343,9 @@ This crops circular WebP faces, encodes Ogg Opus audio, and generates the logo, 
 - `AUTH_SECRET` must be a long random value in production. The fallback is for local development.
 - Browser sessions use signed bearer tokens stored in an HttpOnly cookie by the SvelteKit BFF.
   Programmatic clients send the token as `Authorization: Bearer …`.
-- The browser's only direct API connection is the anonymous candle subscription. It carries no
-  session token and exposes no account data.
+- The browser's direct API connections are the GraphQL subscriptions. Candles and the social feed
+  are anonymous; `game(id, token)` uses a per-game capability token issued only to the authenticated
+  owner and exposes only that round and its owner's balance.
 - Login nonces are single-use and expire in five minutes. Tokens are HMAC-SHA256 signed.
 - The API trusts its configured RPC and price feed. Use dedicated endpoints in production.
   When RPC balance checks fail, live play is disabled but demo mode continues to work.

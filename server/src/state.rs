@@ -3,13 +3,14 @@ use std::sync::Arc;
 use anyhow::{Context, Result};
 use sqlx::{PgPool, postgres::PgPoolOptions};
 
-use crate::{config::Config, market::PriceFeed, solana::SolanaClient};
+use crate::{config::Config, market::PriceFeed, social_feed::SocialFeedHub, solana::SolanaClient};
 
 pub struct AppState {
     pub db: PgPool,
     pub config: Arc<Config>,
     pub market: Arc<PriceFeed>,
     pub solana: Arc<SolanaClient>,
+    pub social_feed: Arc<SocialFeedHub>,
 }
 
 impl AppState {
@@ -29,12 +30,17 @@ impl AppState {
         let market = PriceFeed::new(config.request_timeout)?;
         market.spawn_ingester();
         let solana = SolanaClient::new(config.rpc_url.clone(), config.request_timeout)?;
+        let social_feed = SocialFeedHub::new();
 
-        Ok(Arc::new(Self {
+        let state = Arc::new(Self {
             db,
             config,
             market,
             solana,
-        }))
+            social_feed,
+        });
+        crate::social_feed::spawn(&state);
+
+        Ok(state)
     }
 }

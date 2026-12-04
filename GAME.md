@@ -48,6 +48,8 @@ the latest up/down/side badges, and the settled-round split.
 - Use pyth, coinbase or some reliable price feed with time based lookup. We also need timestamp based verification. For each game, the start and end time should be recorded. For a time T, this pricing API should return the price at that point. Since a game lasts for 5 seconds, we want data for small ticks.
 - Use lightweight charting library.
 - The Rust server owns the single Binance 1-second kline WebSocket and keeps only finalized candles. A round starts on the next finalized candle boundary with a short `STARTING ROUND` lead-in, and settles on the exact end candle, so the chart markers and the settlement price always match. The server fans those candles out to clients over a GraphQL subscription; the browser never talks to Binance.
+- The social proof feed (leaderboard, recent rolls, online count, house PnL, available winnings) is pushed over the same GraphQL subscription socket. One server task refreshes it for all clients, so the browser does not poll.
+- A live round is also a subscription: the server drives settlement at the end candle and pushes the final game state, so the browser does not poll `game(id)`.
 - Latest solana wallet adapter and solana client SDK
 - Network: mainnet, testnet, localnet set using env variable.
 

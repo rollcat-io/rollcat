@@ -16,7 +16,7 @@ use crate::{
     error::{AppError, GqlResult, gql_err},
     game,
     graphql::{
-        query::{app_state, auth_context, now_ms},
+        query::{app_state, auth_context, game_view, now_ms},
         types::{
             AuthPayload, DepositResult, LoginChallenge, PlayResult, TreasuryStatusView,
             WithdrawResult,
@@ -106,7 +106,7 @@ impl Mutation {
 
         let created = game::create_game(state, &user, direction).await?;
         Ok(PlayResult {
-            game: (&created.game).into(),
+            game: game_view(state, &created.game),
             balance: created.balance,
             server_now_ms: now_ms(),
         })

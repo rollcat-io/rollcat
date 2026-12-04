@@ -61,6 +61,8 @@ pub struct PublicConfig {
 #[derive(SimpleObject)]
 pub struct Game {
     pub id: String,
+    /// Capability token for the `game(id)` subscription.
+    pub subscription_token: String,
     pub direction: Direction,
     pub stake: Amount,
     pub debit: Amount,
@@ -89,7 +91,7 @@ pub struct GameStateResult {
     pub retry_after_ms: Option<i32>,
 }
 
-#[derive(SimpleObject)]
+#[derive(SimpleObject, Clone)]
 pub struct LeaderboardEntryView {
     pub wallet: String,
     pub name: String,
@@ -97,7 +99,7 @@ pub struct LeaderboardEntryView {
     pub games: i32,
 }
 
-#[derive(SimpleObject)]
+#[derive(SimpleObject, Clone)]
 pub struct RecentGame {
     pub id: String,
     pub name: String,
@@ -114,7 +116,7 @@ pub struct RecentGame {
     pub settled_at: Option<Timestamp>,
 }
 
-#[derive(SimpleObject)]
+#[derive(SimpleObject, Clone)]
 pub struct RollStatsView {
     pub wins: i32,
     pub losses: i32,
@@ -123,7 +125,17 @@ pub struct RollStatsView {
     pub side: i32,
 }
 
-#[derive(SimpleObject)]
+#[derive(SimpleObject, Clone)]
+pub struct SocialFeed {
+    pub roll_stats: RollStatsView,
+    pub recent_games: Vec<RecentGame>,
+    pub leaderboard: Leaderboard,
+    pub online_count: i32,
+    pub house_pnl: Amount,
+    pub winnings_available: Option<Amount>,
+}
+
+#[derive(SimpleObject, Clone)]
 pub struct Leaderboard {
     pub winners: Vec<LeaderboardEntryView>,
     pub losers: Vec<LeaderboardEntryView>,
@@ -270,10 +282,11 @@ impl From<&UserRow> for SessionUser {
     }
 }
 
-impl From<&GameRow> for Game {
-    fn from(row: &GameRow) -> Self {
+impl Game {
+    pub fn from_row(row: &GameRow, subscription_token: String) -> Self {
         Self {
             id: row.id.to_string(),
+            subscription_token,
             direction: row.direction,
             stake: row.stake,
             debit: row.stake,

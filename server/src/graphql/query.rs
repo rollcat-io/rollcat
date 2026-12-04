@@ -145,7 +145,7 @@ impl Query {
         Ok(db::games::pending_for_user(&state.db, user.id)
             .await?
             .as_ref()
-            .map(Into::into))
+            .map(|row| game_view(state, row)))
     }
 
     async fn game(&self, ctx: &Context<'_>, id: ID) -> GqlResult<GameStateResult> {
@@ -163,7 +163,7 @@ impl Query {
             .unwrap_or(user.balance);
 
         Ok(GameStateResult {
-            game: (&settlement.game).into(),
+            game: game_view(state, &settlement.game),
             balance,
             server_now_ms: now_ms(),
             retry_after_ms: settlement
@@ -186,6 +186,12 @@ impl Query {
             treasury: TreasuryStatusView::from(&treasury),
         })
     }
+}
+
+pub(crate) fn game_view(state: &AppState, row: &db::GameRow) -> Game {
+    let token =
+        auth::token::create_game_subscription_token(&row.id.to_string(), &state.config.auth_secret);
+    Game::from_row(row, token)
 }
 
 pub(crate) fn app_state<'a>(ctx: &'a Context<'_>) -> AppResult<&'a AppState> {

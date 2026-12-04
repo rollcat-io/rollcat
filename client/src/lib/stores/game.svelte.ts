@@ -21,7 +21,19 @@ import type {
 	RollStats,
 	SessionUser
 } from '#lib/game/types';
-import { requestHeartbeat, requestLeaderboard, requestSocialFeed } from '#lib/api/game';
+import { requestHeartbeat } from '#lib/api/game';
+import { GAME_SUBSCRIPTION, SOCIAL_FEED_SUBSCRIPTION } from '#lib/api/documents';
+import type { GameStateDto, SocialFeedDto } from '#lib/api/dto';
+import {
+	mapGame,
+	mapLeaderboard,
+	mapRecentRoll,
+	mapRollStats,
+	optionalUnits,
+	toUnits
+} from '#lib/api/mappers';
+import type { GraphQLSocket } from '#lib/game/graphql-socket';
+import { finishRound } from './game-finish';
 import {
 	CUTSCENES,
 	STOP_IT_BRO_HOLD_MS,
@@ -31,7 +43,10 @@ import {
 	type LossEventId
 } from '#lib/game/cutscene';
 import { getVisitorId } from '#lib/game/visitor';
+import type { AuthStore } from './auth.svelte';
 import { demoStartAmount, DEMO_START_SOL, GameState } from './game-state.svelte';
+import type { MarketStore } from './market.svelte';
+import type { SoundStore } from './sound.svelte';
 
 export { DEMO_START_SOL };
 export type { ActiveBet } from '#lib/game/bet';
@@ -40,9 +55,8 @@ import { attachLiveGame, placeBet, tickRound } from './game-round';
 /** Commands and timers for the game; reactive state lives in GameState. */
 export class GameStore extends GameState {
 	private clock: ReturnType<typeof setInterval> | null = null;
-	private socialClock: ReturnType<typeof setInterval> | null = null;
 	private presenceClock: ReturnType<typeof setInterval> | null = null;
-	private socialLoading = false;
+	private gameSubscriptionId: string | null = null;
 	private resultTimer: ReturnType<typeof setTimeout> | null = null;
 	private errorTimer: ReturnType<typeof setTimeout> | null = null;
 	private cutsceneStartTimer: ReturnType<typeof setTimeout> | null = null;
@@ -64,6 +78,15 @@ export class GameStore extends GameState {
 		...this.enabledCutscenes,
 		...(CUTSCENE_STOP_IT_BRO_ENABLED ? (['stop-it-bro'] as const) : [])
 	];
+
+	constructor(
+		auth: AuthStore,
+		market: MarketStore,
+		sound: SoundStore,
+		private readonly socket: GraphQLSocket
+	) {
+		super(auth, market, sound);
+	}
 
 	hydrate(input: {
 		config: PublicConfig;
@@ -116,8 +139,12 @@ export class GameStore extends GameState {
 
 		if (!this.demoOnly) {
 			this.startPresence();
-			void this.refreshSocial();
-			this.socialClock = setInterval(() => void this.refreshSocial(), 2500);
+			this.socket.subscribe<SocialFeedDto>({
+				id: 'social-feed',
+				query: SOCIAL_FEED_SUBSCRIPTION,
+				field: 'socialFeed',
+				onData: (feed) => this.applySocialFeed(feed)
+			});
 		}
 	}
 
@@ -131,11 +158,11 @@ export class GameStore extends GameState {
 
 	stopClock(): void {
 		if (this.clock) clearInterval(this.clock);
-		if (this.socialClock) clearInterval(this.socialClock);
 		if (this.presenceClock) clearInterval(this.presenceClock);
 		this.clock = null;
-		this.socialClock = null;
 		this.presenceClock = null;
+		this.unwatchGame();
+		this.socket.unsubscribe('social-feed');
 		if (this.resultTimer) clearTimeout(this.resultTimer);
 		if (this.errorTimer) clearTimeout(this.errorTimer);
 		this.resultTimer = null;
@@ -215,26 +242,65 @@ export class GameStore extends GameState {
 		await placeBet(this, direction);
 	}
 
-	async refreshLeaderboard(): Promise<void> {
-		if (this.demoOnly) return;
-		const leaderboard = await requestLeaderboard().catch(() => null);
-		if (leaderboard) this.leaderboard = leaderboard;
+	get hasGameSubscription(): boolean {
+		return this.gameSubscriptionId !== null;
 	}
 
-	async refreshSocial(): Promise<void> {
-		if (this.demoOnly || this.socialLoading) return;
-		this.socialLoading = true;
-		try {
-			const feed = await requestSocialFeed();
-			if (!feed) return;
-			this.recentGames = feed.recentGames;
-			this.rollStats = feed.stats;
-			this.onlineCount = feed.onlineCount;
-			this.housePnlUnits = feed.housePnlUnits;
-			this.winningsAvailableUnits = feed.winningsAvailableUnits;
-		} finally {
-			this.socialLoading = false;
-		}
+	/** Subscribes to a live round so the server drives settlement. */
+	watchGame(game: GameView): void {
+		this.unwatchGame();
+		if (!game.subscriptionToken) return;
+
+		const id = `game:${game.id}`;
+		this.gameSubscriptionId = id;
+		this.socket.subscribe<GameStateDto>({
+			id,
+			query: GAME_SUBSCRIPTION,
+			field: 'game',
+			variables: { id: game.id, token: game.subscriptionToken },
+			retry: false,
+			onData: (data) => this.applyGameState(data),
+			onError: () => this.onGameSubscriptionClosed(id),
+			onComplete: () => this.onGameSubscriptionClosed(id)
+		});
+	}
+
+	unwatchGame(): void {
+		if (!this.gameSubscriptionId) return;
+		const id = this.gameSubscriptionId;
+		this.gameSubscriptionId = null;
+		this.socket.unsubscribe(id);
+	}
+
+	private onGameSubscriptionClosed(id: string): void {
+		if (this.gameSubscriptionId !== id) return;
+		this.gameSubscriptionId = null;
+		// Let the round clock fall back to a one-shot poll after the end buffer.
+		this.nextPollAt = 0;
+	}
+
+	private applyGameState(data: GameStateDto): void {
+		const bet = this.active;
+		if (!bet || bet.mode !== 'live') return;
+
+		const game = mapGame(data.game);
+		if (game.id !== bet.id) return;
+
+		this.auth.updateBalance(toUnits(data.balance));
+		this.serverOffset = data.serverNowMs - Date.now();
+		this.now = data.serverNowMs;
+		if (game.status === 'pending') return;
+
+		finishRound(this, bet, game.status, game.payoutUnits, game.endPrice);
+	}
+
+	private applySocialFeed(feed: SocialFeedDto): void {
+		this.recentGames = feed.recentGames.map(mapRecentRoll);
+		this.rollStats = mapRollStats(feed.rollStats);
+		this.leaderboard = mapLeaderboard(feed.leaderboard);
+		this.onlineCount = feed.onlineCount;
+		this.housePnlUnits = toUnits(feed.housePnl);
+		this.winningsAvailableUnits = optionalUnits(feed.winningsAvailable);
 	}
 
 	/** Presents a settled round and auto-clears the flash. */

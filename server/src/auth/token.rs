@@ -45,6 +45,28 @@ pub fn verify_session_token(token: &str, secret: &str, now_seconds: i64) -> Opti
     Some(payload.w)
 }
 
+/// Capability token for a single game subscription. The game id is already
+/// public through the social feed, so the token proves the caller received the
+/// id from an authenticated `play` / `pendingGame` / `game` response.
+pub fn create_game_subscription_token(game_id: &str, secret: &str) -> String {
+    URL_SAFE_NO_PAD.encode(sign(secret, game_subscription_message(game_id).as_bytes()))
+}
+
+pub fn verify_game_subscription_token(game_id: &str, token: &str, secret: &str) -> bool {
+    let Ok(signature) = URL_SAFE_NO_PAD.decode(token) else {
+        return false;
+    };
+    let Ok(mut mac) = HmacSha256::new_from_slice(secret.as_bytes()) else {
+        return false;
+    };
+    mac.update(game_subscription_message(game_id).as_bytes());
+    mac.verify_slice(&signature).is_ok()
+}
+
+fn game_subscription_message(game_id: &str) -> String {
+    format!("game-subscription:{game_id}")
+}
+
 fn sign(secret: &str, message: &[u8]) -> Vec<u8> {
     let mut mac = HmacSha256::new_from_slice(secret.as_bytes()).expect("HMAC accepts any key size");
     mac.update(message);
@@ -70,6 +92,18 @@ mod tests {
     fn rejects_expired_tokens() {
         let token = create_session_token(WALLET, "secret", 60, 1_000);
         assert_eq!(verify_session_token(&token, "secret", 1_061), None);
+    }
+
+    #[test]
+    fn game_subscription_tokens_are_scoped_to_one_game() {
+        let token = create_game_subscription_token("game-a", "secret");
+        assert!(verify_game_subscription_token("game-a", &token, "secret"));
+        assert!(!verify_game_subscription_token("game-b", &token, "secret"));
+        assert!(!verify_game_subscription_token(
+            "game-a",
+            &token,
+            "other-secret"
+        ));
     }
 
     #[test]

@@ -73,6 +73,7 @@ export function mapSessionUser(dto: SessionUserDto): SessionUser {
 export function mapGame(dto: GameDto): GameView {
 	return {
 		id: dto.id,
+		subscriptionToken: dto.subscriptionToken,
 		direction: dto.direction,
 		stakeUnits: toUnits(dto.stake),
 		debitUnits: toUnits(dto.debit),

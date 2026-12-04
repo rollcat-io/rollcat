@@ -1,40 +1,15 @@
-import type {
-	Candle,
-	Direction,
-	GameView,
-	Leaderboard,
-	RecentRoll,
-	RollStats
-} from '#lib/game/types';
+import type { Candle, Direction, GameView } from '#lib/game/types';
 
 import {
 	GAME_QUERY,
 	HEARTBEAT_MUTATION,
-	LEADERBOARD_QUERY,
 	MARKET_QUERY,
 	PENDING_GAME_QUERY,
-	PLAY_MUTATION,
-	SOCIAL_QUERY
+	PLAY_MUTATION
 } from './documents';
-import type {
-	GameDto,
-	GameStateDto,
-	LeaderboardDto,
-	MarketDto,
-	PlayResultDto,
-	RecentGameDto,
-	RollStatsDto
-} from './dto';
+import type { GameDto, GameStateDto, MarketDto, PlayResultDto } from './dto';
 import { gql } from './graphql';
-import {
-	mapGame,
-	mapLeaderboard,
-	mapMarket,
-	mapRecentRoll,
-	mapRollStats,
-	optionalUnits,
-	toUnits
-} from './mappers';
+import { mapGame, mapMarket, toUnits } from './mappers';
 
 export interface PlayResponse {
 	game: GameView;
@@ -71,44 +46,6 @@ export async function requestGameState(id: string): Promise<GameResponse> {
 		serverNow: data.game.serverNowMs,
 		retryAfterMs: data.game.retryAfterMs ?? undefined
 	};
-}
-
-export async function requestLeaderboard(): Promise<Leaderboard | null> {
-	try {
-		const data = await gql<{ leaderboard: LeaderboardDto }>(LEADERBOARD_QUERY);
-		return mapLeaderboard(data.leaderboard);
-	} catch {
-		return null;
-	}
-}
-
-export interface SocialFeed {
-	recentGames: RecentRoll[];
-	stats: RollStats;
-	onlineCount: number;
-	housePnlUnits: number;
-	winningsAvailableUnits: number | null;
-}
-
-export async function requestSocialFeed(): Promise<SocialFeed | null> {
-	try {
-		const data = await gql<{
-			rollStats: RollStatsDto;
-			recentGames: RecentGameDto[];
-			onlineCount: number;
-			housePnl: string;
-			winningsAvailable: string | null;
-		}>(SOCIAL_QUERY);
-		return {
-			recentGames: data.recentGames.map(mapRecentRoll),
-			stats: mapRollStats(data.rollStats),
-			onlineCount: data.onlineCount,
-			housePnlUnits: toUnits(data.housePnl),
-			winningsAvailableUnits: optionalUnits(data.winningsAvailable)
-		};
-	} catch {
-		return null;
-	}
 }
 
 export async function requestHeartbeat(visitorId: string): Promise<void> {

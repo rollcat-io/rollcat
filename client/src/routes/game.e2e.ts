@@ -35,11 +35,12 @@ test.beforeEach(async ({ page }) => {
 			}
 
 			send(raw: string) {
-				const message = JSON.parse(raw) as { type?: string };
+				const message = JSON.parse(raw) as { type?: string; id?: string };
 				if (message.type === 'connection_init') {
 					setTimeout(() => this.emit({ type: 'connection_ack' }), 0);
 				} else if (message.type === 'subscribe') {
-					this.startFeed();
+					if (message.id === 'market-candles') this.startFeed();
+					else if (message.id === 'social-feed') this.emitSocialFeed();
 				}
 			}
 
@@ -47,6 +48,25 @@ test.beforeEach(async ({ page }) => {
 				if (this.timer) return;
 				this.emitCandle();
 				this.timer = setInterval(() => this.emitCandle(), 300);
+			}
+
+			private emitSocialFeed() {
+				this.emit({
+					id: 'social-feed',
+					type: 'next',
+					payload: {
+						data: {
+							socialFeed: {
+								rollStats: { wins: 0, losses: 0, up: 0, down: 0, side: 0 },
+								recentGames: [],
+								leaderboard: { winners: [], losers: [] },
+								onlineCount: 1,
+								housePnl: '0',
+								winningsAvailable: null
+							}
+						}
+					}
+				});
 			}
 
 			private emitCandle() {

@@ -35,6 +35,7 @@ export interface SessionDto {
 
 export interface GameDto {
 	id: string;
+	subscriptionToken: string;
 	direction: DirectionValue;
 	stake: AmountValue;
 	debit: AmountValue;
@@ -82,6 +83,15 @@ export interface RollStatsDto {
 	up: number;
 	down: number;
 	side: number;
+}
+
+export interface SocialFeedDto {
+	rollStats: RollStatsDto;
+	recentGames: RecentGameDto[];
+	leaderboard: LeaderboardDto;
+	onlineCount: number;
+	housePnl: AmountValue;
+	winningsAvailable: AmountValue | null;
 }
 
 export interface CandleDto {

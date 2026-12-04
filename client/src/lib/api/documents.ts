@@ -1,6 +1,7 @@
 export const GAME_FIELDS = `
 	fragment GameFields on Game {
 		id
+		subscriptionToken
 		direction
 		stake
 		debit
@@ -135,22 +136,19 @@ export const GAME_QUERY = `
 	${GAME_FIELDS}
 `;
 
-export const LEADERBOARD_QUERY = `
-	query Leaderboard {
-		leaderboard {
-			winners { wallet name net games }
-			losers { wallet name net games }
+export const SOCIAL_FEED_SUBSCRIPTION = `
+	subscription SocialFeed {
+		socialFeed {
+			rollStats { wins losses up down side }
+			recentGames { ...SocialFields }
+			leaderboard {
+				winners { wallet name net games }
+				losers { wallet name net games }
+			}
+			onlineCount
+			housePnl
+			winningsAvailable
 		}
-	}
-`;
-
-export const SOCIAL_QUERY = `
-	query SocialFeed {
-		rollStats { wins losses up down side }
-		recentGames(limit: 40) { ...SocialFields }
-		onlineCount
-		housePnl
-		winningsAvailable
 	}
 	${SOCIAL_FIELDS}
 `;
@@ -169,6 +167,24 @@ export const MARKET_QUERY = `
 			serverNowMs
 		}
 	}
+`;
+
+export const MARKET_CANDLES_SUBSCRIPTION = `
+	subscription MarketCandles {
+		candles { time open high low close volume }
+	}
+`;
+
+export const GAME_SUBSCRIPTION = `
+	subscription Game($id: ID!, $token: String!) {
+		game(id: $id, token: $token) {
+			game { ...GameFields }
+			balance
+			serverNowMs
+			retryAfterMs
+		}
+	}
+	${GAME_FIELDS}
 `;
 
 export const LOGIN_CHALLENGE_MUTATION = `

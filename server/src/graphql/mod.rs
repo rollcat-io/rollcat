@@ -23,5 +23,7 @@ mod tests {
         let sdl = build_schema().sdl();
         assert!(sdl.contains("type Subscription"));
         assert!(sdl.contains("candles: CandleView!"));
+        assert!(sdl.contains("socialFeed: SocialFeed!"));
+        assert!(sdl.contains("game(id: ID!, token: String!)"));
     }
 }

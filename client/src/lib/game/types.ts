@@ -38,6 +38,7 @@ export interface PublicConfig {
 
 export interface GameView {
 	id: string;
+	subscriptionToken: string;
 	direction: Direction;
 	stakeUnits: number;
 	debitUnits: number;
