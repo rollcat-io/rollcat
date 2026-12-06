@@ -47,6 +47,11 @@ export const variables = defineEnvVars({
 		description:
 			'Run the game as a wallet-free demo. Skips login, deposits, and withdrawals, and starts a demo round immediately.'
 	},
+	COOKIE_SECURE: {
+		schema: optionalString,
+		description:
+			'Force the session cookie Secure flag. Empty means auto: required outside dev, optional in dev.'
+	},
 	LAST_GAME_OVERLAY_SECONDS: {
 		public: true,
 		schema: overlaySeconds,

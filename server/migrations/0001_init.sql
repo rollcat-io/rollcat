@@ -13,7 +13,8 @@ CREATE TYPE ledger_kind AS ENUM (
     'void_refund',
     'referral',
     'gift_fund',
-    'gift_claim'
+    'gift_claim',
+    'stake'
 );
 
 -- Custom profile pictures are normalized to small JPEGs and stored once by
@@ -107,20 +108,29 @@ CREATE INDEX deposits_user_idx ON deposits (user_id);
 CREATE INDEX deposits_created_at_idx ON deposits (created_at DESC);
 
 CREATE TABLE withdrawals (
-    id          UUID PRIMARY KEY,
-    user_id     BIGINT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-    wallet      TEXT NOT NULL,
-    amount      NUMERIC(39, 0) NOT NULL CHECK (amount > 0),
-    signature   TEXT,
-    status      withdrawal_status NOT NULL DEFAULT 'pending',
-    error       TEXT,
-    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+    id                      UUID PRIMARY KEY,
+    user_id                 BIGINT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    wallet                  TEXT NOT NULL,
+    amount                  NUMERIC(39, 0) NOT NULL CHECK (amount > 0),
+    fee                     NUMERIC(39, 0) NOT NULL DEFAULT 0 CHECK (fee >= 0),
+    net                     NUMERIC(39, 0) NOT NULL DEFAULT 0 CHECK (net >= 0),
+    request_id              TEXT,
+    signature               TEXT,
+    last_valid_block_height BIGINT,
+    status                  withdrawal_status NOT NULL DEFAULT 'pending',
+    error                   TEXT,
+    created_at              TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at              TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT withdrawals_request_id_length
+        CHECK (request_id IS NULL OR char_length(request_id) BETWEEN 1 AND 128)
 );
 
 CREATE INDEX withdrawals_user_idx ON withdrawals (user_id);
 CREATE INDEX withdrawals_status_idx ON withdrawals (status);
 CREATE INDEX withdrawals_created_at_idx ON withdrawals (created_at DESC);
+CREATE UNIQUE INDEX withdrawals_request_id_key
+    ON withdrawals (user_id, request_id)
+    WHERE request_id IS NOT NULL;
 
 CREATE TABLE ledger_entries (
     ref         TEXT PRIMARY KEY,

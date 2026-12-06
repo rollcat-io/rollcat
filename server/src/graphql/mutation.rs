@@ -1,27 +1,35 @@
-use async_graphql::{Context, Object};
+use std::str::FromStr;
+
+use async_graphql::{Context, ID, Object};
+use solana_sdk::pubkey::Pubkey;
+use uuid::Uuid;
 
 use crate::{
     amount::Amount,
     auth::{
-        self, require_admin, require_user, require_wallet,
-        token::create_session_token,
+        self, require_admin, require_registered_wallet, require_user,
+        token::{
+            SessionClaims, SessionSubject, create_guest_session_token, create_user_session_token,
+            create_wallet_session_token,
+        },
         wallet::{is_valid_wallet, verify_signature},
     },
     db::{
-        self,
+        self, WithdrawalRow, WithdrawalStatus,
         deposits::{self, DepositOutcome},
         fees, gifts, nonces, presence, referrals,
-        withdrawals::{self},
+        withdrawals::{self, ReserveOutcome},
     },
     error::{AppError, GqlResult, gql_err},
     game,
     graphql::{
         query::{app_state, auth_context, game_view, now_ms},
         types::{
-            AuthPayload, DepositResult, GiftInviteResult, GiftInviteView, LoginChallenge,
-            PlayResult, SessionUser, TreasuryStatusView, WithdrawResult,
+            AdminWithdrawal, AuthPayload, DepositResult, GiftInviteResult, GiftInviteView,
+            LoginChallenge, PlayResult, SessionUser, TreasuryStatusView, WithdrawResult,
         },
     },
+    solana::BroadcastOutcome,
 };
 
 #[derive(Default)]
@@ -42,7 +50,7 @@ impl Mutation {
             &state.db,
             &wallet,
             &state.config.auth_domain,
-            state.config.session_ttl_seconds,
+            state.config.login_nonce_ttl_seconds,
         )
         .await?;
         Ok(LoginChallenge {
@@ -77,33 +85,58 @@ impl Mutation {
             ));
         }
 
-        let existing = db::users::get_by_wallet(&state.db, &wallet).await?;
-        let referral = match referral_code.as_deref() {
-            Some(code) if existing.is_none() => referrals::resolve(&state.db, code).await?,
-            _ => None,
-        };
-        let user = referrals::login_wallet(&state.db, &wallet, referral).await?;
-        Ok(auth_payload(state, user))
+        if let Some(existing) = db::users::get_by_wallet(&state.db, &wallet).await? {
+            return Ok(user_payload(state, existing));
+        }
+
+        // The admin wallet must be able to reach `/admin` without making a
+        // deposit, so it is the one identity allowed to materialize at login.
+        if state.config.admin_wallet.as_deref() == Some(wallet.as_str()) {
+            let user = referrals::register_wallet(&state.db, &wallet, None).await?;
+            return Ok(user_payload(state, user));
+        }
+
+        let referral = resolve_referral(state, referral_code.as_deref()).await?;
+        if let Some(referral) = referral {
+            if referral.gift_code.is_some() {
+                let user = referrals::login_wallet(&state.db, &wallet, Some(referral)).await?;
+                return Ok(user_payload(state, user));
+            }
+            return Ok(wallet_payload(state, &wallet, Some(referral.referrer_id)));
+        }
+
+        // No users row yet: the wallet session stays unregistered until its
+        // first deposit, so browsing does not create DB rows or avatars.
+        Ok(wallet_payload(state, &wallet, None))
     }
 
-    /// Creates a walletless account so new players can try the game with
-    /// catSOL from a gift invite.
+    /// Creates a walletless session for browsing. No account exists until the
+    /// guest claims a gift; otherwise the identity lives only in the signed
+    /// session token and the client renders a deterministic profile.
     async fn guest(
         &self,
         ctx: &Context<'_>,
         referral_code: Option<String>,
     ) -> GqlResult<AuthPayload> {
         let state = app_state(ctx)?;
-        let referral = match referral_code.as_deref() {
-            Some(code) => referrals::resolve(&state.db, code).await?,
-            None => None,
-        };
-        let user = referrals::create_guest(&state.db, referral).await?;
-        Ok(auth_payload(state, user))
+        let guest_id = Uuid::new_v4().to_string();
+        let referral = resolve_referral(state, referral_code.as_deref()).await?;
+
+        if let Some(referral) = referral {
+            if referral.gift_code.is_some() {
+                let seed = format!("guest:{guest_id}");
+                let user = referrals::create_guest(&state.db, &seed, Some(referral)).await?;
+                return Ok(user_payload(state, user));
+            }
+            return Ok(guest_payload(state, &guest_id, Some(referral.referrer_id)));
+        }
+
+        Ok(guest_payload(state, &guest_id, None))
     }
 
-    /// Links a wallet to the current guest account. The wallet cannot already
-    /// belong to another player.
+    /// Links a wallet to the current guest or wallet-only session. Registered
+    /// guests are updated in Postgres; unregistered guests receive an upgraded
+    /// wallet session with no row created.
     async fn link_wallet(
         &self,
         ctx: &Context<'_>,
@@ -127,9 +160,35 @@ impl Mutation {
             ));
         }
 
-        let user = require_user(state, auth_context(ctx)?).await?;
-        let linked = referrals::link_wallet(&state.db, user.id, &wallet).await?;
-        Ok(auth_payload(state, linked))
+        let auth = auth_context(ctx)?;
+        let claims = auth
+            .claims
+            .as_ref()
+            .ok_or_else(|| AppError::Unauthenticated("Log in to continue".to_string()))?;
+
+        match &claims.subject {
+            SessionSubject::User(id) => {
+                let linked = referrals::link_wallet(&state.db, *id, &wallet).await?;
+                Ok(user_payload(state, linked))
+            }
+            SessionSubject::Guest(_) => {
+                if db::users::get_by_wallet(&state.db, &wallet)
+                    .await?
+                    .is_some()
+                {
+                    return gql_err(AppError::bad_request(
+                        "That wallet already has a ROLLCAT account",
+                    ));
+                }
+                Ok(wallet_payload(state, &wallet, claims.referrer_id))
+            }
+            SessionSubject::Wallet(current) if current == &wallet => {
+                Ok(wallet_payload(state, &wallet, claims.referrer_id))
+            }
+            SessionSubject::Wallet(_) => gql_err(AppError::bad_request(
+                "This session is already linked to a different wallet",
+            )),
+        }
     }
 
     async fn update_profile(
@@ -172,8 +231,7 @@ impl Mutation {
         let state = app_state(ctx)?;
         let user = require_user(state, auth_context(ctx)?).await?;
 
-        let prospective = Amount(state.config.stake_amount.get().saturating_mul(2));
-        let treasury = crate::treasury::status(state, prospective).await?;
+        let treasury = crate::treasury::status(state, Amount::ZERO).await?;
         if !treasury.play_enabled {
             return gql_err(AppError::Disabled(
                 treasury
@@ -181,8 +239,11 @@ impl Mutation {
                     .unwrap_or(crate::treasury::PlayDisabledReason::Paused),
             ));
         }
+        let treasury_balance = treasury.balance.ok_or_else(|| {
+            AppError::Disabled(crate::treasury::PlayDisabledReason::RpcUnavailable)
+        })?;
 
-        let created = game::create_game(state, &user, direction).await?;
+        let created = game::create_game(state, &user, direction, treasury_balance).await?;
         Ok(PlayResult {
             game: game_view(state, &created.game),
             balance: created.balance,
@@ -198,8 +259,25 @@ impl Mutation {
         signature: String,
     ) -> GqlResult<DepositResult> {
         let state = app_state(ctx)?;
-        let user = require_user(state, auth_context(ctx)?).await?;
-        let wallet = require_wallet(&user, "deposit")?.to_string();
+        let auth = auth_context(ctx)?;
+        let claims = auth
+            .claims
+            .as_ref()
+            .ok_or_else(|| AppError::Unauthenticated("Log in to continue".to_string()))?;
+
+        let wallet = match &claims.subject {
+            SessionSubject::Wallet(wallet) => wallet.clone(),
+            SessionSubject::User(id) => {
+                let user = db::users::get_by_id(&state.db, *id).await?.ok_or_else(|| {
+                    AppError::Unauthenticated("Session expired. Log in again.".to_string())
+                })?;
+                auth::require_wallet(&user, "deposit")?.to_string()
+            }
+            SessionSubject::Guest(_) => {
+                return gql_err(AppError::bad_request("Connect a wallet before depositing"));
+            }
+        };
+
         let signature = signature.trim();
         if signature.is_empty() {
             return gql_err(AppError::bad_request("Transaction signature is required"));
@@ -207,6 +285,22 @@ impl Mutation {
 
         let verified =
             crate::solana::verify_deposit(&state.config, &state.solana, signature, &wallet).await?;
+
+        let user = match &claims.subject {
+            SessionSubject::User(id) => {
+                db::users::get_by_id(&state.db, *id).await?.ok_or_else(|| {
+                    AppError::Unauthenticated("Session expired. Log in again.".to_string())
+                })?
+            }
+            SessionSubject::Wallet(wallet) => {
+                if let Some(existing) = db::users::get_by_wallet(&state.db, wallet).await? {
+                    existing
+                } else {
+                    referrals::register_wallet(&state.db, wallet, auth.referral_id()).await?
+                }
+            }
+            SessionSubject::Guest(_) => unreachable!("guest wallets are rejected above"),
+        };
 
         let outcome = deposits::record(
             &state.db,
@@ -223,6 +317,7 @@ impl Mutation {
         let current = db::users::get_by_id(&state.db, user.id)
             .await?
             .unwrap_or(user);
+        let user_view: SessionUser = (&current).into();
 
         Ok(match outcome {
             DepositOutcome::Credited { amount, balance } => DepositResult {
@@ -232,6 +327,7 @@ impl Mutation {
                 sol_balance: balance,
                 cat_balance: current.cat_balance,
                 already_credited: false,
+                user: user_view,
             },
             DepositOutcome::AlreadyCredited { amount, balance } => DepositResult {
                 signature: signature.to_string(),
@@ -240,6 +336,7 @@ impl Mutation {
                 sol_balance: balance,
                 cat_balance: current.cat_balance,
                 already_credited: true,
+                user: user_view,
             },
         })
     }
@@ -249,10 +346,17 @@ impl Mutation {
         ctx: &Context<'_>,
         amount: Amount,
         destination: Option<String>,
+        request_id: Option<String>,
     ) -> GqlResult<WithdrawResult> {
         let state = app_state(ctx)?;
-        let user = require_user(state, auth_context(ctx)?).await?;
-        let wallet = require_wallet(&user, "withdraw")?.to_string();
+        let (user, wallet) =
+            require_registered_wallet(state, auth_context(ctx)?, "withdraw").await?;
+
+        if !crate::treasury::deposits_enabled(&state.config) {
+            return gql_err(AppError::unavailable(
+                "Withdrawals are disabled until the treasury signing key is configured and matches the deposit address",
+            ));
+        }
 
         let minimum = state.config.min_withdraw_amount;
         if amount < minimum {
@@ -266,17 +370,6 @@ impl Mutation {
                 "Withdrawal is larger than your balance",
             ));
         }
-        if state
-            .config
-            .treasury_private_key
-            .as_deref()
-            .and_then(crate::solana::wallet::parse_keypair)
-            .is_none()
-        {
-            return gql_err(AppError::unavailable(
-                "Withdrawals are temporarily unavailable",
-            ));
-        }
 
         let destination = destination
             .as_deref()
@@ -284,10 +377,20 @@ impl Mutation {
             .filter(|destination| !destination.is_empty())
             .unwrap_or(&wallet)
             .to_string();
+        if Pubkey::from_str(&destination).is_err() {
+            return gql_err(AppError::bad_request("Invalid destination wallet"));
+        }
 
-        // The player pays their own on-chain costs: the fee is withheld from
-        // the withdrawal and only the net amount is transferred. The live fee
-        // lives in the database so admins can change it without a restart.
+        let request_id = request_id
+            .as_deref()
+            .map(str::trim)
+            .filter(|request_id| !request_id.is_empty());
+        if let Some(request_id) = request_id
+            && (request_id.len() > 128 || request_id.chars().any(char::is_control))
+        {
+            return gql_err(AppError::bad_request("Invalid withdrawal request id"));
+        }
+
         let fee_bps =
             fees::withdraw_fee_bps(&state.db, state.config.initial_withdraw_fee_bps as i32).await?;
         let fee = state.config.withdrawal_fee(amount, fee_bps);
@@ -298,11 +401,38 @@ impl Mutation {
             ));
         }
 
-        let Some(reserved) = withdrawals::reserve(&state.db, user.id, &destination, amount).await?
-        else {
-            return gql_err(AppError::bad_request(
-                "Not enough balance for that withdrawal",
-            ));
+        let reserved = match withdrawals::reserve(
+            &state.db,
+            user.id,
+            &destination,
+            amount,
+            fee,
+            net,
+            request_id,
+        )
+        .await?
+        {
+            ReserveOutcome::Insufficient => {
+                return gql_err(AppError::bad_request(
+                    "Not enough balance for that withdrawal",
+                ));
+            }
+            ReserveOutcome::Existing(existing) => {
+                if existing.amount != amount || existing.wallet != destination {
+                    return gql_err(AppError::bad_request(
+                        "That withdrawal request id was used with different details",
+                    ));
+                }
+                let current = db::users::get_by_id(&state.db, user.id)
+                    .await?
+                    .unwrap_or(user);
+                return Ok(withdraw_result_from_row(
+                    &existing,
+                    current.balance,
+                    current.cat_balance,
+                ));
+            }
+            ReserveOutcome::Created(reserved) => reserved,
         };
 
         let broadcast = match crate::solana::send_sol_from_treasury(
@@ -320,27 +450,69 @@ impl Mutation {
             }
         };
 
-        if broadcast.failed {
-            let message = "The withdrawal failed on-chain. Your balance was refunded.";
-            refund_or_log(state, user.id, reserved.id, amount, message).await;
-            return gql_err(AppError::unavailable(message));
-        }
+        let signature = Some(broadcast.signature.clone());
+        let last_valid_block_height = broadcast
+            .last_valid_block_height
+            .and_then(|height| i64::try_from(height).ok());
 
-        withdrawals::mark_sent(
-            &state.db,
-            reserved.id,
-            &broadcast.signature,
-            broadcast.confirmed,
-        )
-        .await?;
+        match broadcast.outcome {
+            BroadcastOutcome::Confirmed => {
+                withdrawals::mark_broadcast(
+                    &state.db,
+                    reserved.id,
+                    &broadcast.signature,
+                    true,
+                    last_valid_block_height,
+                    None,
+                )
+                .await?;
+            }
+            BroadcastOutcome::Failed => {
+                let message = "The withdrawal failed on-chain. Your balance was refunded.";
+                refund_or_log(state, user.id, reserved.id, amount, message).await;
+                return gql_err(AppError::unavailable(message));
+            }
+            BroadcastOutcome::Expired => {
+                let message = "The withdrawal transaction expired before confirming. Your balance was refunded.";
+                refund_or_log(state, user.id, reserved.id, amount, message).await;
+                return gql_err(AppError::unavailable(message));
+            }
+            BroadcastOutcome::TimedOut => {
+                withdrawals::mark_broadcast(
+                    &state.db,
+                    reserved.id,
+                    &broadcast.signature,
+                    false,
+                    last_valid_block_height,
+                    Some("Broadcast sent; confirmation has not been observed yet."),
+                )
+                .await?;
+            }
+            BroadcastOutcome::Unknown => {
+                withdrawals::mark_broadcast(
+                    &state.db,
+                    reserved.id,
+                    &broadcast.signature,
+                    false,
+                    last_valid_block_height,
+                    Some("Broadcast outcome unknown; reconcile before refunding."),
+                )
+                .await?;
+            }
+        }
 
         let current = db::users::get_by_id(&state.db, user.id)
             .await?
             .unwrap_or(user);
-
+        let status = if broadcast.outcome == BroadcastOutcome::Confirmed {
+            WithdrawalStatus::Confirmed
+        } else {
+            WithdrawalStatus::Sent
+        };
         Ok(WithdrawResult {
-            signature: broadcast.signature,
-            confirmed: broadcast.confirmed,
+            signature,
+            confirmed: status == WithdrawalStatus::Confirmed,
+            status,
             amount,
             fee,
             net,
@@ -348,6 +520,77 @@ impl Mutation {
             sol_balance: reserved.balance,
             cat_balance: current.cat_balance,
         })
+    }
+
+    /// Admin reconciliation for a withdrawal whose broadcast outcome was
+    /// ambiguous or whose confirmation was not observed by the request.
+    async fn reconcile_withdrawal(&self, ctx: &Context<'_>, id: ID) -> GqlResult<AdminWithdrawal> {
+        let state = app_state(ctx)?;
+        require_admin(state, auth_context(ctx)?).await?;
+        let id = Uuid::parse_str(&id.0).map_err(|_| AppError::not_found("Withdrawal not found"))?;
+        let row = withdrawals::get(&state.db, id)
+            .await?
+            .ok_or_else(|| AppError::not_found("Withdrawal not found"))?;
+
+        match row.status {
+            WithdrawalStatus::Confirmed | WithdrawalStatus::Failed => {
+                return Ok((&row).into());
+            }
+            WithdrawalStatus::Pending | WithdrawalStatus::Sent => {}
+        }
+
+        let Some(signature) = row.signature.as_deref() else {
+            return gql_err(AppError::unavailable(
+                "No broadcast signature was recorded; manual review is required",
+            ));
+        };
+
+        let status = state
+            .solana
+            .signature_status(signature)
+            .await
+            .map_err(|error| {
+                tracing::warn!(%error, %id, "withdrawal reconciliation RPC failed");
+                AppError::unavailable("Could not reach Solana RPC. Try again in a moment.")
+            })?;
+
+        let last_valid_block_height = row
+            .last_valid_block_height
+            .and_then(|height| u64::try_from(height).ok());
+
+        match status {
+            Some(status) if status.confirmed => {
+                withdrawals::mark_broadcast(
+                    &state.db,
+                    id,
+                    signature,
+                    true,
+                    row.last_valid_block_height,
+                    None,
+                )
+                .await?;
+            }
+            Some(status) if status.failed => {
+                let message = "The withdrawal failed on-chain. Your balance was refunded.";
+                refund_or_log(state, row.user_id, id, row.amount, message).await;
+            }
+            Some(_) => {}
+            None => {
+                let expired = match (last_valid_block_height, state.solana.block_height().await) {
+                    (Some(last_valid), Ok(height)) => height > last_valid,
+                    _ => false,
+                };
+                if expired {
+                    let message = "The withdrawal transaction expired before confirming. Your balance was refunded.";
+                    refund_or_log(state, row.user_id, id, row.amount, message).await;
+                }
+            }
+        }
+
+        let updated = withdrawals::get(&state.db, id)
+            .await?
+            .ok_or_else(|| AppError::not_found("Withdrawal not found"))?;
+        Ok((&updated).into())
     }
 
     async fn create_gift_invite(
@@ -420,9 +663,22 @@ impl Mutation {
     }
 }
 
-fn auth_payload(state: &crate::state::AppState, user: db::UserRow) -> AuthPayload {
+async fn resolve_referral(
+    state: &crate::state::AppState,
+    code: Option<&str>,
+) -> GqlResult<Option<referrals::ResolvedReferral>> {
+    let Some(code) = code.map(str::trim).filter(|code| !code.is_empty()) else {
+        return Ok(None);
+    };
+    if code.len() > 64 {
+        return gql_err(AppError::bad_request("That invite code is too long"));
+    }
+    Ok(referrals::resolve(&state.db, code).await?)
+}
+
+fn user_payload(state: &crate::state::AppState, user: db::UserRow) -> AuthPayload {
     let is_admin = auth::is_admin(&state.config, &user);
-    let token = create_session_token(
+    let token = create_user_session_token(
         user.id,
         &state.config.auth_secret,
         state.config.session_ttl_seconds,
@@ -432,6 +688,70 @@ fn auth_payload(state: &crate::state::AppState, user: db::UserRow) -> AuthPayloa
         token,
         user: (&user).into(),
         is_admin,
+    }
+}
+
+fn wallet_payload(
+    state: &crate::state::AppState,
+    wallet: &str,
+    referrer_id: Option<i64>,
+) -> AuthPayload {
+    let claims = SessionClaims {
+        subject: SessionSubject::Wallet(wallet.to_string()),
+        referrer_id,
+    };
+    let token = create_wallet_session_token(
+        wallet,
+        referrer_id,
+        &state.config.auth_secret,
+        state.config.session_ttl_seconds,
+        chrono::Utc::now().timestamp(),
+    );
+    AuthPayload {
+        token,
+        user: SessionUser::unregistered(Some(wallet.to_string()), &auth::display_seed(&claims)),
+        is_admin: false,
+    }
+}
+
+fn guest_payload(
+    state: &crate::state::AppState,
+    guest_id: &str,
+    referrer_id: Option<i64>,
+) -> AuthPayload {
+    let claims = SessionClaims {
+        subject: SessionSubject::Guest(guest_id.to_string()),
+        referrer_id,
+    };
+    let token = create_guest_session_token(
+        guest_id,
+        referrer_id,
+        &state.config.auth_secret,
+        state.config.session_ttl_seconds,
+        chrono::Utc::now().timestamp(),
+    );
+    AuthPayload {
+        token,
+        user: SessionUser::unregistered(None, &auth::display_seed(&claims)),
+        is_admin: false,
+    }
+}
+
+fn withdraw_result_from_row(
+    row: &WithdrawalRow,
+    sol_balance: Amount,
+    cat_balance: Amount,
+) -> WithdrawResult {
+    WithdrawResult {
+        signature: row.signature.clone(),
+        confirmed: row.status == WithdrawalStatus::Confirmed,
+        status: row.status,
+        amount: row.amount,
+        fee: row.fee,
+        net: row.net,
+        balance: sol_balance + cat_balance,
+        sol_balance,
+        cat_balance,
     }
 }
 

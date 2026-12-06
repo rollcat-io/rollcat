@@ -69,8 +69,19 @@ pub async fn resolve(pool: &PgPool, raw: &str) -> AppResult<Option<ResolvedRefer
     }
 }
 
-pub async fn create_guest(pool: &PgPool, referral: Option<ResolvedReferral>) -> AppResult<UserRow> {
-    insert_account(pool, None, referral.as_ref()).await
+pub async fn create_guest(
+    pool: &PgPool,
+    seed: &str,
+    referral: Option<ResolvedReferral>,
+) -> AppResult<UserRow> {
+    let referrer_id = referral.as_ref().map(|referral| referral.referrer_id);
+    let gift = referral.as_ref().and_then(|referral| {
+        referral
+            .gift_code
+            .as_deref()
+            .map(|code| (code, referral.gift_amount))
+    });
+    insert_account(pool, None, seed, referrer_id, gift).await
 }
 
 pub async fn login_wallet(
@@ -81,23 +92,57 @@ pub async fn login_wallet(
     if let Some(existing) = users::get_by_wallet(pool, wallet).await? {
         return Ok(existing);
     }
-    insert_account(pool, Some(wallet), referral.as_ref()).await
+    let referrer_id = referral.as_ref().map(|referral| referral.referrer_id);
+    let gift = referral.as_ref().and_then(|referral| {
+        referral
+            .gift_code
+            .as_deref()
+            .map(|code| (code, referral.gift_amount))
+    });
+    insert_account(
+        pool,
+        Some(wallet),
+        &format!("wallet:{wallet}"),
+        referrer_id,
+        gift,
+    )
+    .await
+}
+
+/// Persists a wallet identity only after its first verified deposit.
+pub async fn register_wallet(
+    pool: &PgPool,
+    wallet: &str,
+    referrer_id: Option<i64>,
+) -> AppResult<UserRow> {
+    if let Some(existing) = users::get_by_wallet(pool, wallet).await? {
+        return Ok(existing);
+    }
+    insert_account(
+        pool,
+        Some(wallet),
+        &format!("wallet:{wallet}"),
+        referrer_id,
+        None,
+    )
+    .await
 }
 
 async fn insert_account(
     pool: &PgPool,
     wallet: Option<&str>,
-    referral: Option<&ResolvedReferral>,
+    seed: &str,
+    referrer_id: Option<i64>,
+    gift: Option<(&str, Amount)>,
 ) -> AppResult<UserRow> {
-    let referrer_id = referral.map(|referral| referral.referrer_id);
-    let gift_code = referral.and_then(|referral| referral.gift_code.as_deref());
-    let gift_amount = referral
-        .filter(|referral| referral.gift_code.is_some())
-        .map(|referral| referral.gift_amount)
-        .unwrap_or(Amount::ZERO);
+    let preferred_name = crate::names::for_identity(seed);
 
-    for _ in 0..8 {
-        let name = crate::names::generate();
+    for attempt in 0..8 {
+        let name = if attempt == 0 {
+            preferred_name.clone()
+        } else {
+            crate::names::generate()
+        };
         let mut tx = pool.begin().await?;
 
         let inserted = sqlx::query_as::<_, UserRow>(
@@ -111,13 +156,13 @@ async fn insert_account(
         .bind(wallet)
         .bind(&name)
         .bind(referrer_id)
-        .bind(gift_amount)
+        .bind(gift.map(|(_, amount)| amount).unwrap_or(Amount::ZERO))
         .fetch_optional(&mut *tx)
         .await;
 
         match inserted {
             Ok(Some(user)) => {
-                if let Some(code) = gift_code {
+                if let Some((code, _)) = gift {
                     let claimed = sqlx::query_scalar::<_, Amount>(
                         r#"
                         UPDATE gift_invites

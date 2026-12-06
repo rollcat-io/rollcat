@@ -235,6 +235,10 @@ export class GameStore extends GameState {
 			this.auth.openModal();
 			return;
 		}
+		if (!this.auth.session.registered) {
+			this.depositOpen = true;
+			return;
+		}
 		this.withdrawOpen = true;
 	}
 

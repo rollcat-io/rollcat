@@ -3,7 +3,12 @@ export type NetworkValue = 'mainnet' | 'devnet' | 'testnet' | 'localnet';
 export type DirectionValue = 'up' | 'down';
 export type GameStatusValue = 'pending' | 'won' | 'lost' | 'void';
 export type PlayDisabledReasonValue =
-	'paused' | 'treasury_unconfigured' | 'treasury_low' | 'rpc_unavailable';
+	| 'paused'
+	| 'treasury_unconfigured'
+	| 'treasury_key_missing'
+	| 'treasury_key_mismatch'
+	| 'treasury_low'
+	| 'rpc_unavailable';
 export type WithdrawalStatusValue = 'pending' | 'sent' | 'confirmed' | 'failed';
 
 export interface ConfigDto {
@@ -25,6 +30,7 @@ export interface SessionUserDto {
 	wallet: string | null;
 	name: string;
 	avatar: string | null;
+	registered: boolean;
 	balance: AmountValue;
 	solBalance: AmountValue;
 	catBalance: AmountValue;
@@ -154,11 +160,13 @@ export interface DepositResultDto {
 	solBalance: AmountValue;
 	catBalance: AmountValue;
 	alreadyCredited: boolean;
+	user: SessionUserDto;
 }
 
 export interface WithdrawResultDto {
-	signature: string;
+	signature: string | null;
 	confirmed: boolean;
+	status: WithdrawalStatusValue;
 	amount: AmountValue;
 	fee: AmountValue;
 	net: AmountValue;
@@ -225,6 +233,10 @@ export interface AdminTotalsDto {
 	depositsUnits: AmountValue;
 	withdrawalsCount: number;
 	pendingWithdrawals: number;
+	withdrawalFees: AmountValue;
+	referralPaidSol: AmountValue;
+	solLedgerDelta: AmountValue;
+	catLedgerDelta: AmountValue;
 	userLiability: AmountValue;
 	pendingPotential: AmountValue;
 }
@@ -254,7 +266,11 @@ export interface AdminWithdrawalDto {
 	id: string;
 	wallet: string;
 	amount: AmountValue;
+	fee: AmountValue;
+	net: AmountValue;
+	requestId: string | null;
 	signature: string | null;
+	lastValidBlockHeight: number | null;
 	status: WithdrawalStatusValue;
 	error: string | null;
 	createdAt: number;

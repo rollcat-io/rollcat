@@ -25,6 +25,8 @@ pub enum AppError {
     #[error("{0}")]
     Unauthenticated(String),
     #[error("{0}")]
+    RegistrationRequired(String),
+    #[error("{0}")]
     Forbidden(String),
     #[error("{0}")]
     NotFound(String),
@@ -78,6 +80,9 @@ impl From<GqlError> for async_graphql::Error {
         let (code, message, game_id) = match &error {
             AppError::BadRequest(message) => ("BAD_USER_INPUT", message.clone(), None),
             AppError::Unauthenticated(message) => ("UNAUTHENTICATED", message.clone(), None),
+            AppError::RegistrationRequired(message) => {
+                ("REGISTRATION_REQUIRED", message.clone(), None)
+            }
             AppError::Forbidden(message) => ("FORBIDDEN", message.clone(), None),
             AppError::NotFound(message) => ("NOT_FOUND", message.clone(), None),
             AppError::Conflict { message, game_id } => ("CONFLICT", message.clone(), *game_id),

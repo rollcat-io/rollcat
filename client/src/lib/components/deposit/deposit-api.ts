@@ -4,7 +4,8 @@ import type { WalletSigner } from '@solana/kit-plugin-wallet';
 import { VERIFY_DEPOSIT_MUTATION } from '#lib/api/documents';
 import type { DepositResultDto } from '#lib/api/dto';
 import { GqlError, gql } from '#lib/api/graphql';
-import { toUnits } from '#lib/api/mappers';
+import { mapSessionUser, toUnits } from '#lib/api/mappers';
+import type { SessionUser } from '#lib/game/types';
 import { formatTokenAmount } from '#lib/game/economics';
 
 export interface DepositCheck {
@@ -13,6 +14,7 @@ export interface DepositCheck {
 	solBalanceUnits?: number;
 	catBalanceUnits?: number;
 	alreadyCredited?: boolean;
+	user: SessionUser;
 }
 
 /** Solana Pay URI for a native SOL transfer. */
@@ -49,7 +51,8 @@ export async function verifyDepositSignature(
 				balanceUnits: toUnits(data.verifyDeposit.balance),
 				solBalanceUnits: toUnits(data.verifyDeposit.solBalance),
 				catBalanceUnits: toUnits(data.verifyDeposit.catBalance),
-				alreadyCredited: data.verifyDeposit.alreadyCredited
+				alreadyCredited: data.verifyDeposit.alreadyCredited,
+				user: mapSessionUser(data.verifyDeposit.user)
 			};
 		} catch (error) {
 			if (error instanceof GqlError && error.code === 'NOT_FOUND' && attempt < attempts - 1) {

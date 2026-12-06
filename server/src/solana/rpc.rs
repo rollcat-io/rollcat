@@ -197,7 +197,14 @@ impl SolanaClient {
             .json(&payload)
             .send()
             .await
-            .with_context(|| format!("Solana RPC {method} request failed"))?;
+            .map_err(|error| {
+                // `without_url` prevents RPC credentials embedded in the URL
+                // from being carried into logs via the error source.
+                anyhow::anyhow!(
+                    "Solana RPC {method} request failed: {}",
+                    error.without_url()
+                )
+            })?;
 
         if !response.status().is_success() {
             anyhow::bail!("Solana RPC {method} returned {}", response.status());

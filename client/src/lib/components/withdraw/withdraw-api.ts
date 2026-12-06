@@ -14,11 +14,12 @@ export function explorerUrl(network: PublicConfig['network'], signature: string)
 }
 
 export interface WithdrawalResult {
-	signature: string;
+	signature: string | null;
 	balanceUnits?: number;
 	solBalanceUnits?: number;
 	catBalanceUnits?: number;
 	confirmed?: boolean;
+	status: 'pending' | 'sent' | 'confirmed' | 'failed';
 	amount?: number;
 	fee?: number;
 	net?: number;
@@ -26,16 +27,19 @@ export interface WithdrawalResult {
 
 export async function submitWithdrawal(
 	amount: number,
-	destination: string
+	destination: string,
+	requestId: string
 ): Promise<WithdrawalResult> {
 	try {
 		const data = await gql<{ withdraw: WithdrawResultDto }>(WITHDRAW_MUTATION, {
 			amount: String(amount),
-			destination: destination.trim() || null
+			destination: destination.trim() || null,
+			requestId
 		});
 		return {
 			signature: data.withdraw.signature,
 			confirmed: data.withdraw.confirmed,
+			status: data.withdraw.status,
 			amount: toUnits(data.withdraw.amount),
 			fee: toUnits(data.withdraw.fee),
 			net: toUnits(data.withdraw.net),

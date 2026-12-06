@@ -90,7 +90,12 @@ impl Subscription {
             return futures_util::stream::empty().boxed();
         };
         let canonical_id = game_id.to_string();
-        if !verify_game_subscription_token(&canonical_id, &token, &state.config.auth_secret) {
+        if !verify_game_subscription_token(
+            &canonical_id,
+            &token,
+            &state.config.auth_secret,
+            chrono::Utc::now().timestamp(),
+        ) {
             return futures_util::stream::empty().boxed();
         }
 

@@ -7,6 +7,10 @@ export function liveDisabledText(config: PublicConfig): string {
 			return 'Live play is paused';
 		case 'treasury_unconfigured':
 			return 'Live play is not configured';
+		case 'treasury_key_missing':
+			return 'Live payouts are disabled — treasury signing key missing';
+		case 'treasury_key_mismatch':
+			return 'Live payouts are disabled — treasury key does not match the deposit address';
 		case 'treasury_low':
 			return 'Live payouts are paused — house balance is low';
 		case 'rpc_unavailable':

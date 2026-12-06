@@ -28,6 +28,12 @@ pub async fn verify_deposit(
     signature: &str,
     sender: &str,
 ) -> AppResult<VerifiedDeposit> {
+    if !crate::treasury::deposits_enabled(config) {
+        return Err(AppError::unavailable(
+            "Deposits are disabled until the treasury signing key is configured and matches the deposit address",
+        ));
+    }
+
     let treasury = resolve_treasury_address(config)
         .ok_or_else(|| AppError::unavailable("Treasury wallet is not configured"))?;
 

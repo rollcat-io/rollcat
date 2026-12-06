@@ -7,7 +7,7 @@ import { TOKEN_COOKIE, sessionCookieOptions } from '#lib/server/auth';
 import { serverGql } from '#lib/server/backend';
 import { errorMessage, errorStatus, noStore, readJson } from '#lib/server/http';
 
-export const POST: RequestHandler = async ({ request, cookies, url }) => {
+export const POST: RequestHandler = async ({ request, cookies }) => {
 	const body = await readJson<{
 		wallet?: string;
 		nonce?: string;
@@ -29,7 +29,7 @@ export const POST: RequestHandler = async ({ request, cookies, url }) => {
 			{ wallet, nonce, signature, referralCode },
 			null
 		);
-		cookies.set(TOKEN_COOKIE, data.login.token, sessionCookieOptions(url.protocol === 'https:'));
+		cookies.set(TOKEN_COOKIE, data.login.token, sessionCookieOptions());
 		return noStore({
 			user: mapSessionUser(data.login.user),
 			isAdmin: data.login.isAdmin

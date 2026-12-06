@@ -89,7 +89,9 @@ The Rust API is still required for the price feed: the browser reads history fro
 query and live candles from its GraphQL subscription.
 
 Live play is disabled unless the treasury can cover all player balances, pending payouts, and the
-configured buffer. Fund the treasury or lower `SOLVENCY_BUFFER_AMOUNT` for local testing.
+configured buffer. Deposits and live play are also disabled if `TREASURY_PRIVATE_KEY` is missing or
+does not match `TREASURY_ADDRESS`, because players could otherwise fund an account that can never
+be withdrawn.
 
 ### Useful commands
 
@@ -185,9 +187,9 @@ up/down/side rolls, and the settled-round split in the top bar, a moving breakin
 the bottom, and other players' bets on the chart while rounds are open.
 
 Mutations: `loginChallenge`, `login`, `guest`, `linkWallet`, `updateProfile`, `play`,
-`verifyDeposit`, `withdraw`, `createGiftInvite`, `setGameEnabled`, `setWithdrawFeeBps`,
-`setReferralFeeBps`, `heartbeat`. Queries include `referralInfo` for the player's invite code,
-referral earnings, and gift invites.
+`verifyDeposit`, `withdraw`, `reconcileWithdrawal`, `createGiftInvite`, `setGameEnabled`,
+`setWithdrawFeeBps`, `setReferralFeeBps`, `heartbeat`. Queries include `referralInfo` for the
+player's invite code, referral earnings, and gift invites.
 
 ## Server environment
 
@@ -200,7 +202,8 @@ defaults live in code.
 | `BIND_ADDR`               | `0.0.0.0:8080`  | Listen address                                                       |
 | `AUTH_SECRET`             | dev fallback    | HMAC secret for bearer tokens. **Set in production**                 |
 | `AUTH_DOMAIN`             | `localhost`     | Domain shown in the signed login message                             |
-| `SESSION_TTL_SECONDS`     | 30 days         | Bearer token lifetime                                                |
+| `SESSION_TTL_SECONDS`      | 30 days         | Bearer token lifetime                                                |
+| `LOGIN_NONCE_TTL_SECONDS` | 300             | Login challenge lifetime. Clamped 60–3600; unused nonces are cleaned up |
 | `SOLANA_NETWORK`          | `mainnet`       | `mainnet`, `devnet`, `testnet`, or `localnet`                        |
 | `RPC_URL`                 | network default | Server-side Solana RPC. Can contain an API key                       |
 | `PUBLIC_RPC_URL`          | network default | Exposed to the browser for wallet-sent deposits                      |
@@ -211,10 +214,10 @@ defaults live in code.
 | `WITHDRAW_FEE_AMOUNT`     | 0.01 SOL        | Minimum fee deducted from each withdrawal. `0.01` is SOL; `0` removes it |
 | `REFERRAL_FEE_BPS`        | `200`           | Initial referrer share of losing stakes, seeded on first boot; admins change the live value |
 | `TREASURY_ADDRESS`        | —               | Deposit address; derived from the key if omitted                     |
-| `TREASURY_PRIVATE_KEY`    | —               | Base58 secret key or JSON byte array. Required for withdrawals       |
+| `TREASURY_PRIVATE_KEY`    | —               | Base58 secret key or JSON byte array. Required for live play, deposits, and withdrawals; must match `TREASURY_ADDRESS` |
 | `ADMIN_WALLET`            | —               | Wallet address allowed into the admin API                            |
 | `SOLVENCY_BUFFER_AMOUNT`  | `0`             | Extra house buffer above liabilities, in lamports                    |
-| `CORS_ORIGINS`            | any             | Comma-separated allowlist; empty allows any origin                   |
+| `CORS_ORIGINS`            | none            | Comma-separated browser-origin allowlist. Empty sends no CORS headers; the BFF is server-side |
 | `MAX_DEPOSIT_AGE_SECONDS` | `604800`        | Deposits older than this are rejected                                |
 | `REQUEST_TIMEOUT_MS`      | `8000`          | Timeout for external RPC/price calls                                 |
 
@@ -225,6 +228,7 @@ defaults live in code.
 | `GRAPHQL_URL`                  | `http://127.0.0.1:8080/graphql` | Absolute URL of the Rust GraphQL API (server-side)                         |
 | `GRAPHQL_WS_URL`               | same-origin `/graphql/ws`       | Absolute `ws://`/`wss://` URL of the Rust GraphQL subscription endpoint    |
 | `DEMO_MODE`                    | `false`                         | Demo-only game: no wallet UI, starts in demo mode                          |
+| `COOKIE_SECURE`                | auto                            | Session cookie Secure flag. Empty = Secure outside dev, optional in dev    |
 | `LAST_GAME_OVERLAY_SECONDS`    | `8`                             | Seconds a newly settled roll stays pinned over the ticker; `0` disables it |
 | `CUTSCENE_CHANCE`              | `30`                            | Percent chance a losing roll opens a cutscene or easter egg; `0` disables  |
 | `CUTSCENE_ICU_ENABLED`         | `true`                          | Include the ICU cutscene in the rotation                                   |
@@ -258,20 +262,27 @@ credited—by design.
 
 ### Withdrawals
 
-`withdraw(amount, destination)` debits the internal balance, withholds the live withdrawal fee,
-broadcasts a native SOL transfer of the net amount from the treasury, and records the signature.
-The fee is a percentage in basis points stored in the database; `WITHDRAW_FEE_BPS` seeds it on
-first boot and admins change it from `/admin` without a restart. A fixed minimum
-(`WITHDRAW_FEE_AMOUNT`, default 0.01 SOL) applies when the percentage is smaller. Withholding the
-fee means the player covers their own on-chain cost instead of the treasury: withdrawing `1` SOL
-sends `0.95` SOL at 500 bps. A broadcast failure is refunded. A confirmation timeout is **not**
-refunded, because the transaction may still land; the admin can reconcile it.
+`withdraw(amount, destination, requestId)` debits the internal balance, withholds the live
+withdrawal fee, broadcasts a native SOL transfer of the net amount from the treasury, and records
+the signature. The `requestId` makes retries idempotent: repeating the same request returns the
+existing withdrawal instead of debiting or broadcasting twice. The row stores `amount`, `fee`,
+`net`, the broadcast signature, and `lastValidBlockHeight` so an admin can reconcile ambiguous
+broadcasts from `/admin`.
+
+A pre-broadcast failure is refunded. A broadcast sent but not yet confirmed is **not** refunded;
+the admin reconciles it, and an expired blockhash with no transaction is refunded safely. This
+avoids the double-pay risk of refunding a transaction that actually landed.
 
 ## Guest accounts, referrals, and catSOL
 
-`guest(referralCode)` creates a walletless session. Guests can play with catSOL but cannot deposit
-or withdraw until they link a wallet with `linkWallet`; a wallet that already belongs to another
-player is rejected. Linking keeps the guest's name, catSOL, and game history.
+`guest(referralCode)` creates a walletless session without writing a user row. The identity lives
+in the signed session token and the client renders a deterministic handle and DiceBear avatar.
+The row is created on the first verified deposit or when the session claims a gift invite. Guests
+can browse and connect a wallet immediately; live play requires a funded account.
+
+A wallet login follows the same rule: no DB row or profile upload is created until the first
+deposit or gift. `linkWallet` upgrades a guest token to a wallet token without touching the DB.
+The first deposit creates the account with the referral attribution captured at signup.
 
 Every player's username is their referral code. The referrer earns the configured share (default
 `REFERRAL_FEE_BPS=200`, or 2%) of a referred player's losing stake, paid in the same currency that
@@ -289,7 +300,10 @@ total; the withdraw modal breaks out SOL, catSOL, and referral earnings.
 `/admin` is gated by a signed message from `ADMIN_WALLET`. It shows live/disabled status, pause and
 resume, the live withdrawal and referral fees and their editors, treasury SOL balance, player
 liabilities, pending payout exposure, buffer, surplus, signing key presence, players, rounds,
-wagers, payouts, house net, deposits, and withdrawals.
+wagers, payouts, house net, ledger deltas, deposits, and withdrawals. Pending/sent withdrawals have
+a reconcile action that checks the recorded signature against Solana and either confirms or refunds
+an expired transaction. The ledger delta cards should both be zero when user balances match the
+ledger.
 
 The corresponding API operations are the `adminOverview` query and the `setGameEnabled`,
 `setWithdrawFeeBps`, and `setReferralFeeBps` mutations. Both fee mutations accept 0–10000 basis
@@ -375,11 +389,21 @@ This crops circular WebP faces, encodes Ogg Opus audio, and generates the logo, 
 - Never commit `.env`, treasury keys, or RPC API keys. Use environment secrets in production.
 - `AUTH_SECRET` must be a long random value in production. The fallback is for local development.
 - Browser sessions use signed bearer tokens stored in an HttpOnly cookie by the SvelteKit BFF.
-  Programmatic clients send the token as `Authorization: Bearer …`.
+  Programmatic clients send the token as `Authorization: Bearer …`. Set `COOKIE_SECURE=true` behind
+  a TLS-terminating proxy that does not expose the scheme correctly.
+- Unregistered wallet and guest identities are token-only. No user row, username, or avatar is
+  written until the first verified deposit or gift claim; the UI renders a deterministic handle and
+  client-side avatar in the meantime.
+- Withdrawals are idempotent by `requestId`. Ambiguous broadcasts remain `sent` and are reconciled
+  by an admin against the recorded signature and `lastValidBlockHeight`; they are not refunded
+  until the transaction is proven failed or expired.
+- Browser cross-origin access to the API is closed unless `CORS_ORIGINS` lists explicit origins.
+  The SvelteKit BFF calls the API server-side, and the public subscriptions do not use CORS.
 - The browser's direct API connections are the GraphQL subscriptions. Candles and the social feed
   are anonymous; `game(id, token)` uses a per-game capability token issued only to the authenticated
   owner and exposes only that round and its owner's balance.
-- Login nonces are single-use and expire in five minutes. Tokens are HMAC-SHA256 signed.
+- Login nonces are single-use and expire after `LOGIN_NONCE_TTL_SECONDS` (default five minutes).
+  Tokens are HMAC-SHA256 signed, and unused/expired nonces are cleaned up.
 - The API trusts its configured RPC and price feed. Use dedicated endpoints in production.
   When RPC balance checks fail, live play is disabled but demo mode continues to work.
 - Payouts are not guaranteed if the house wallet is drained; the game fails closed when solvency

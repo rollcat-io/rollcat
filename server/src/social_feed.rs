@@ -66,9 +66,7 @@ async fn snapshot(state: &AppState) -> AppResult<SocialFeed> {
     )?;
 
     let winnings_available = match treasury::status(state, Amount::ZERO).await {
-        Ok(status) => status
-            .balance
-            .map(|balance| (balance - status.liabilities).max(Amount::ZERO)),
+        Ok(status) => status.surplus,
         Err(error) => {
             tracing::debug!(%error, "social feed treasury status failed");
             None

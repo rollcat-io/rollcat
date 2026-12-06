@@ -82,9 +82,7 @@
 
 	async function verify(signature: string, attempts = 1): Promise<void> {
 		const data = await verifyDepositSignature(signature, attempts);
-		if (typeof data.balanceUnits === 'number') {
-			auth.updateBalance(data.balanceUnits, data.solBalanceUnits, data.catBalanceUnits);
-		}
+		auth.applySession(data.user);
 		success = data.alreadyCredited
 			? { text: 'ALREADY CREDITED' }
 			: { text: 'CREDITED', amount: data.amount ?? 0 };

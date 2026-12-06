@@ -33,6 +33,8 @@ pub struct SessionUser {
     pub wallet: Option<String>,
     pub name: String,
     pub avatar: Option<String>,
+    /// True once the identity has a persisted account (deposit or gift claim).
+    pub registered: bool,
     /// Withdrawable SOL plus catSOL chips.
     pub balance: Amount,
     pub sol_balance: Amount,
@@ -214,12 +216,16 @@ pub struct DepositResult {
     pub sol_balance: Amount,
     pub cat_balance: Amount,
     pub already_credited: bool,
+    pub user: SessionUser,
 }
 
 #[derive(SimpleObject)]
 pub struct WithdrawResult {
-    pub signature: String,
+    /// Present once a transaction was signed, even if its confirmation is pending.
+    pub signature: Option<String>,
     pub confirmed: bool,
+    /// Withdrawal lifecycle state, including `sent`/`pending` cases that need reconciliation.
+    pub status: WithdrawalStatus,
     /// Gross amount debited from the player's balance.
     pub amount: Amount,
     /// Fee retained from the withdrawal.
@@ -271,6 +277,10 @@ pub struct AdminTotalsView {
     pub deposits_units: Amount,
     pub withdrawals_count: i32,
     pub pending_withdrawals: i32,
+    pub withdrawal_fees: Amount,
+    pub referral_paid_sol: Amount,
+    pub sol_ledger_delta: Amount,
+    pub cat_ledger_delta: Amount,
     pub user_liability: Amount,
     pub pending_potential: Amount,
 }
@@ -303,7 +313,11 @@ pub struct AdminWithdrawal {
     pub id: String,
     pub wallet: String,
     pub amount: Amount,
+    pub fee: Amount,
+    pub net: Amount,
+    pub request_id: Option<String>,
     pub signature: Option<String>,
+    pub last_valid_block_height: Option<i64>,
     pub status: WithdrawalStatus,
     pub error: Option<String>,
     pub created_at: Timestamp,
@@ -324,6 +338,7 @@ impl From<&UserRow> for SessionUser {
             wallet: row.wallet.clone(),
             name: row.name.clone(),
             avatar: avatar_url(&row.avatar_id),
+            registered: true,
             balance: row.balance + row.cat_balance,
             sol_balance: row.balance,
             cat_balance: row.cat_balance,
@@ -332,6 +347,25 @@ impl From<&UserRow> for SessionUser {
             referral_sol_earned: row.referral_sol_earned,
             referral_cat_earned: row.referral_cat_earned,
             games_played: clamp_count(row.games_played),
+        }
+    }
+}
+
+impl SessionUser {
+    pub fn unregistered(wallet: Option<String>, seed: &str) -> Self {
+        Self {
+            wallet,
+            name: crate::names::for_identity(seed),
+            avatar: None,
+            registered: false,
+            balance: Amount::ZERO,
+            sol_balance: Amount::ZERO,
+            cat_balance: Amount::ZERO,
+            total_won: Amount::ZERO,
+            total_spent: Amount::ZERO,
+            referral_sol_earned: Amount::ZERO,
+            referral_cat_earned: Amount::ZERO,
+            games_played: 0,
         }
     }
 }
@@ -447,6 +481,10 @@ impl From<&AdminTotals> for AdminTotalsView {
             deposits_units: totals.deposits_units,
             withdrawals_count: clamp_count(totals.withdrawals_count),
             pending_withdrawals: clamp_count(totals.pending_withdrawals),
+            withdrawal_fees: totals.withdrawal_fees,
+            referral_paid_sol: totals.referral_paid_sol,
+            sol_ledger_delta: totals.sol_ledger_delta,
+            cat_ledger_delta: totals.cat_ledger_delta,
             user_liability: totals.user_liability,
             pending_potential: totals.pending_potential,
         }
@@ -488,7 +526,11 @@ impl From<&WithdrawalRow> for AdminWithdrawal {
             id: row.id.to_string(),
             wallet: row.wallet.clone(),
             amount: row.amount,
+            fee: row.fee,
+            net: row.net,
+            request_id: row.request_id.clone(),
             signature: row.signature.clone(),
+            last_valid_block_height: row.last_valid_block_height,
             status: row.status,
             error: row.error.clone(),
             created_at: Timestamp::from(row.created_at),
@@ -525,6 +567,9 @@ fn config_warnings(config: &Config) -> Vec<String> {
     if config.using_default_auth_secret() {
         warnings.push("AUTH_SECRET is using the development fallback.".to_string());
     }
+    if config.auth_domain == "localhost" {
+        warnings.push("AUTH_DOMAIN is still the development default (localhost).".to_string());
+    }
     if config.admin_wallet.is_none() {
         warnings.push("ADMIN_WALLET is not set, so nobody can access the admin panel.".to_string());
     }
@@ -532,7 +577,28 @@ fn config_warnings(config: &Config) -> Vec<String> {
         warnings.push("No treasury address or signing key is configured.".to_string());
     }
     if config.treasury_private_key.is_none() {
-        warnings.push("No treasury signing key, withdrawals are disabled.".to_string());
+        warnings
+            .push("No treasury signing key, deposits and withdrawals are disabled.".to_string());
+    } else if config
+        .treasury_private_key
+        .as_deref()
+        .and_then(crate::solana::parse_keypair)
+        .is_none()
+    {
+        warnings.push(
+            "TREASURY_PRIVATE_KEY is not a valid Solana keypair; live play and deposits are disabled."
+                .to_string(),
+        );
+    } else if crate::solana::treasury_key_matches_address(config) != Some(true) {
+        warnings.push(
+            "TREASURY_PRIVATE_KEY does not match TREASURY_ADDRESS; live play and deposits are disabled."
+                .to_string(),
+        );
+    }
+    if config.cors_origins.is_empty() {
+        warnings.push(
+            "CORS_ORIGINS is empty; browser cross-origin API access is disabled.".to_string(),
+        );
     }
     warnings
 }

@@ -15,6 +15,8 @@ export interface SessionUser {
 	wallet: string | null;
 	name: string;
 	avatar: string | null;
+	/** True once the identity has a persisted account. */
+	registered: boolean;
 	/** Withdrawable SOL plus catSOL chips. */
 	balanceUnits: number;
 	solBalanceUnits: number;
@@ -27,7 +29,13 @@ export interface SessionUser {
 }
 
 export type PlayDisabledReason =
-	'paused' | 'treasury_unconfigured' | 'treasury_low' | 'rpc_unavailable' | null;
+	| 'paused'
+	| 'treasury_unconfigured'
+	| 'treasury_key_missing'
+	| 'treasury_key_mismatch'
+	| 'treasury_low'
+	| 'rpc_unavailable'
+	| null;
 
 export interface PublicConfig {
 	durationSeconds: number;
@@ -195,6 +203,10 @@ export interface AdminTotals {
 	depositsUnits: number;
 	withdrawalsCount: number;
 	pendingWithdrawals: number;
+	withdrawalFeesUnits: number;
+	referralPaidSolUnits: number;
+	solLedgerDeltaUnits: number;
+	catLedgerDeltaUnits: number;
 	userLiabilityUnits: number;
 	pendingPotentialUnits: number;
 }
@@ -224,7 +236,11 @@ export interface AdminWithdrawalRow {
 	id: string;
 	wallet: string;
 	amountUnits: number;
+	feeUnits: number;
+	netUnits: number;
+	requestId: string | null;
 	signature: string | null;
+	lastValidBlockHeight: number | null;
 	status: 'pending' | 'sent' | 'confirmed' | 'failed';
 	error: string | null;
 	createdAt: number;

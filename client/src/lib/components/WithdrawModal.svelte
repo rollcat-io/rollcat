@@ -16,6 +16,8 @@
 	let confirmed = $state(false);
 	let withdrawnAmount = $state(0);
 	let withdrawnFee = $state(0);
+	let requestId = $state('');
+	let requestKey = $state('');
 
 	const balance = $derived(auth.session?.solBalanceUnits ?? 0);
 	const catBalance = $derived(auth.session?.catBalanceUnits ?? 0);
@@ -59,23 +61,48 @@
 			error = 'Enter a destination wallet';
 			return;
 		}
+		const key = `${parsed}:${destination.trim()}`;
+		if (!requestId || requestKey !== key) {
+			requestId = createRequestId();
+			requestKey = key;
+		}
 		busy = true;
 		signature = null;
 		try {
-			const data = await submitWithdrawal(parsed, destination);
+			const data = await submitWithdrawal(parsed, destination, requestId);
+			if (data.solBalanceUnits !== undefined) {
+				auth.updateBalance(data.balanceUnits ?? 0, data.solBalanceUnits, data.catBalanceUnits);
+			}
+			if (!data.signature) {
+				error =
+					data.status === 'pending' || data.status === 'sent'
+						? 'That withdrawal is already being processed. Use the admin reconciliation if it does not confirm.'
+						: 'That withdrawal failed before broadcasting. Try a new request.';
+				if (data.status === 'failed') {
+					requestId = '';
+					requestKey = '';
+				}
+				return;
+			}
 			signature = data.signature;
 			confirmed = Boolean(data.confirmed);
 			withdrawnAmount = data.net ?? data.amount ?? parsed;
 			withdrawnFee = data.fee ?? 0;
-			if (typeof data.balanceUnits === 'number') {
-				auth.updateBalance(data.balanceUnits, data.solBalanceUnits, data.catBalanceUnits);
-			}
 			amount = '';
+			requestId = '';
+			requestKey = '';
 		} catch (err) {
 			error = err instanceof Error ? err.message : 'Withdrawal failed';
 		} finally {
 			busy = false;
 		}
+	}
+
+	function createRequestId(): string {
+		if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+			return crypto.randomUUID();
+		}
+		return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 	}
 </script>
 

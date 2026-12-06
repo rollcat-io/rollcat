@@ -5,12 +5,13 @@ use uuid::Uuid;
 use crate::{
     amount::Amount,
     db::{
-        Direction, GameRow, UserRow,
+        Direction, GameRow, LedgerKind, UserRow,
         games::{self, NewGame},
         users,
     },
     error::{AppError, AppResult},
     state::AppState,
+    treasury::PlayDisabledReason,
 };
 
 pub struct CreatedGame {
@@ -24,6 +25,8 @@ pub struct CreatedGame {
 /// this far away, so the player gets a short, explicit lead-in and the entry
 /// price is a finalized candle close rather than a forming one.
 const START_LEAD_MS: i64 = 300;
+/// Advisory lock key for serializing the house-exposure check with game inserts.
+const PLAY_EXPOSURE_LOCK: i64 = 0x524F4C4C434154;
 
 fn next_start_boundary(now_ms: i64) -> i64 {
     let earliest = now_ms.saturating_add(START_LEAD_MS);
@@ -34,6 +37,7 @@ pub async fn create_game(
     state: &AppState,
     user: &UserRow,
     direction: Direction,
+    treasury_balance: Amount,
 ) -> AppResult<CreatedGame> {
     if let Some(pending) = games::pending_for_user(&state.db, user.id).await? {
         return Err(AppError::conflict(
@@ -64,6 +68,22 @@ pub async fn create_game(
     let id = Uuid::new_v4();
 
     let mut tx = state.db.begin().await?;
+
+    // Serialize exposure checks so two concurrent rounds cannot both pass the
+    // solvency check with the same pending-payout snapshot.
+    sqlx::query("SELECT pg_advisory_xact_lock($1)")
+        .bind(PLAY_EXPOSURE_LOCK)
+        .execute(&mut *tx)
+        .await?;
+    let solvency = crate::db::admin::solvency_conn(&mut tx).await?;
+    let required = solvency.liabilities
+        + solvency.pending_potential
+        + Amount(stake.get().saturating_mul(2))
+        + state.config.solvency_buffer;
+    if treasury_balance < required {
+        return Err(AppError::Disabled(PlayDisabledReason::TreasuryLow));
+    }
+
     let Some(debit) = users::debit_stake_split(&mut tx, user.id, stake).await? else {
         return Err(AppError::bad_request("Not enough balance for that round"));
     };
@@ -98,6 +118,40 @@ pub async fn create_game(
         }
         Err(error) => return Err(error.into()),
     };
+
+    if debit.sol_stake > Amount::ZERO {
+        sqlx::query(
+            r#"
+            INSERT INTO ledger_entries (ref, user_id, kind, amount, game_id, currency)
+            VALUES ($1, $2, $3, $4, $5, 'sol')
+            ON CONFLICT (ref) DO NOTHING
+            "#,
+        )
+        .bind(format!("stake:{id}:sol"))
+        .bind(user.id)
+        .bind(LedgerKind::Stake)
+        .bind(Amount::ZERO - debit.sol_stake)
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+    }
+
+    if debit.cat_stake > Amount::ZERO {
+        sqlx::query(
+            r#"
+            INSERT INTO ledger_entries (ref, user_id, kind, amount, game_id, currency)
+            VALUES ($1, $2, $3, $4, $5, 'cat')
+            ON CONFLICT (ref) DO NOTHING
+            "#,
+        )
+        .bind(format!("stake:{id}:cat"))
+        .bind(user.id)
+        .bind(LedgerKind::Stake)
+        .bind(Amount::ZERO - debit.cat_stake)
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+    }
 
     tx.commit().await?;
     Ok(CreatedGame {

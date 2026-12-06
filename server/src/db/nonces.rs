@@ -22,12 +22,10 @@ pub async fn create(
     let expires_at = issued_at + Duration::seconds(ttl_seconds);
     let message = build_login_message(wallet, &nonce, domain, issued_at, expires_at);
 
-    sqlx::query(
-        "DELETE FROM login_nonces WHERE wallet = $1 AND (used_at IS NOT NULL OR expires_at < now())",
-    )
-    .bind(wallet)
-    .execute(pool)
-    .await?;
+    sqlx::query("DELETE FROM login_nonces WHERE wallet = $1")
+        .bind(wallet)
+        .execute(pool)
+        .await?;
 
     sqlx::query(
         r#"
@@ -47,6 +45,13 @@ pub async fn create(
         message,
         expires_at,
     })
+}
+
+pub async fn cleanup_expired(pool: &PgPool) -> Result<u64, sqlx::Error> {
+    let result = sqlx::query("DELETE FROM login_nonces WHERE expires_at < now()")
+        .execute(pool)
+        .await?;
+    Ok(result.rows_affected())
 }
 
 /// One-time use: the nonce is burned before its signature is checked, so a

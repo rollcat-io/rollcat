@@ -66,6 +66,7 @@ export function mapSessionUser(dto: SessionUserDto): SessionUser {
 		wallet: dto.wallet,
 		name: dto.name,
 		avatar: dto.avatar,
+		registered: dto.registered,
 		balanceUnits: toUnits(dto.balance),
 		solBalanceUnits: toUnits(dto.solBalance),
 		catBalanceUnits: toUnits(dto.catBalance),
@@ -178,6 +179,10 @@ function mapTotals(dto: AdminTotalsDto): AdminTotals {
 		depositsUnits: toUnits(dto.depositsUnits),
 		withdrawalsCount: dto.withdrawalsCount,
 		pendingWithdrawals: dto.pendingWithdrawals,
+		withdrawalFeesUnits: toUnits(dto.withdrawalFees),
+		referralPaidSolUnits: toUnits(dto.referralPaidSol),
+		solLedgerDeltaUnits: toUnits(dto.solLedgerDelta),
+		catLedgerDeltaUnits: toUnits(dto.catLedgerDelta),
 		userLiabilityUnits: toUnits(dto.userLiability),
 		pendingPotentialUnits: toUnits(dto.pendingPotential)
 	};
@@ -213,7 +218,11 @@ function mapAdminWithdrawal(dto: AdminWithdrawalDto): AdminWithdrawalRow {
 		id: dto.id,
 		wallet: dto.wallet,
 		amountUnits: toUnits(dto.amount),
+		feeUnits: toUnits(dto.fee),
+		netUnits: toUnits(dto.net),
+		requestId: dto.requestId,
 		signature: dto.signature,
+		lastValidBlockHeight: dto.lastValidBlockHeight,
 		status: dto.status,
 		error: dto.error,
 		createdAt: dto.createdAt

@@ -48,6 +48,41 @@ impl AppState {
         });
         crate::social_feed::spawn(&state);
 
+        let cleanup_db = state.db.clone();
+        tokio::spawn(async move {
+            let mut interval = tokio::time::interval(std::time::Duration::from_secs(300));
+            interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+            loop {
+                interval.tick().await;
+                match crate::db::nonces::cleanup_expired(&cleanup_db).await {
+                    Ok(0) => {}
+                    Ok(removed) => tracing::debug!(removed, "removed expired login nonces"),
+                    Err(error) => tracing::warn!(%error, "login nonce cleanup failed"),
+                }
+            }
+        });
+
+        let settler_state = Arc::clone(&state);
+        tokio::spawn(async move {
+            let mut interval = tokio::time::interval(std::time::Duration::from_secs(1));
+            interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+            loop {
+                interval.tick().await;
+                match crate::db::games::pending_due(&settler_state.db, 8).await {
+                    Ok(games) => {
+                        for game in games {
+                            if let Err(error) =
+                                crate::game::settle_if_due(&settler_state, game).await
+                            {
+                                tracing::warn!(%error, "background settlement failed");
+                            }
+                        }
+                    }
+                    Err(error) => tracing::warn!(%error, "pending game lookup failed"),
+                }
+            }
+        });
+
         Ok(state)
     }
 }

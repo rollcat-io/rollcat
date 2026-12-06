@@ -39,6 +39,7 @@ export const SESSION_FIELDS = `
 			wallet
 			name
 			avatar
+			registered
 			balance
 			solBalance
 			catBalance
@@ -219,6 +220,7 @@ export const LOGIN_MUTATION = `
 				wallet
 				name
 				avatar
+				registered
 				balance
 				solBalance
 				catBalance
@@ -241,6 +243,7 @@ export const GUEST_MUTATION = `
 				wallet
 				name
 				avatar
+				registered
 				balance
 				solBalance
 				catBalance
@@ -263,6 +266,7 @@ export const LINK_WALLET_MUTATION = `
 				wallet
 				name
 				avatar
+				registered
 				balance
 				solBalance
 				catBalance
@@ -283,6 +287,7 @@ export const UPDATE_PROFILE_MUTATION = `
 			wallet
 			name
 			avatar
+			registered
 			balance
 			solBalance
 			catBalance
@@ -304,15 +309,30 @@ export const VERIFY_DEPOSIT_MUTATION = `
 			solBalance
 			catBalance
 			alreadyCredited
+			user {
+				wallet
+				name
+				avatar
+				registered
+				balance
+				solBalance
+				catBalance
+				totalWon
+				totalSpent
+				referralSolEarned
+				referralCatEarned
+				gamesPlayed
+			}
 		}
 	}
 `;
 
 export const WITHDRAW_MUTATION = `
-	mutation Withdraw($amount: Amount!, $destination: String) {
-		withdraw(amount: $amount, destination: $destination) {
+	mutation Withdraw($amount: Amount!, $destination: String, $requestId: String) {
+		withdraw(amount: $amount, destination: $destination, requestId: $requestId) {
 			signature
 			confirmed
+			status
 			amount
 			fee
 			net
@@ -353,6 +373,10 @@ export const ADMIN_OVERVIEW_QUERY = `
 				depositsUnits
 				withdrawalsCount
 				pendingWithdrawals
+				withdrawalFees
+				referralPaidSol
+				solLedgerDelta
+				catLedgerDelta
 				userLiability
 				pendingPotential
 			}
@@ -369,7 +393,19 @@ export const ADMIN_OVERVIEW_QUERY = `
 				settledAt
 			}
 			recentDeposits { signature wallet amount blockTime createdAt }
-			recentWithdrawals { id wallet amount signature status error createdAt }
+			recentWithdrawals {
+				id
+				wallet
+				amount
+				fee
+				net
+				requestId
+				signature
+				lastValidBlockHeight
+				status
+				error
+				createdAt
+			}
 			treasury { ...TreasuryFields }
 		}
 	}
@@ -392,6 +428,24 @@ export const SET_WITHDRAW_FEE_BPS_MUTATION = `
 export const SET_REFERRAL_FEE_BPS_MUTATION = `
 	mutation SetReferralFeeBps($bps: Int!) {
 		setReferralFeeBps(bps: $bps)
+	}
+`;
+
+export const RECONCILE_WITHDRAWAL_MUTATION = `
+	mutation ReconcileWithdrawal($id: ID!) {
+		reconcileWithdrawal(id: $id) {
+			id
+			wallet
+			amount
+			fee
+			net
+			requestId
+			signature
+			lastValidBlockHeight
+			status
+			error
+			createdAt
+		}
 	}
 `;
 

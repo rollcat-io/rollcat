@@ -39,6 +39,22 @@ pub async fn pending_for_user(pool: &PgPool, user_id: i64) -> Result<Option<Game
     .await
 }
 
+/// Rounds whose end boundary has passed, for the background settler.
+pub async fn pending_due(pool: &PgPool, limit: i64) -> Result<Vec<GameRow>, sqlx::Error> {
+    sqlx::query_as::<_, GameRow>(
+        r#"
+        SELECT * FROM games
+        WHERE status = 'pending' AND end_ts < $1
+        ORDER BY end_ts ASC
+        LIMIT $2
+        "#,
+    )
+    .bind(chrono::Utc::now().timestamp())
+    .bind(limit.clamp(1, 32))
+    .fetch_all(pool)
+    .await
+}
+
 /// Locks a single game row for a settlement transaction.
 pub async fn lock(conn: &mut PgConnection, id: Uuid) -> Result<Option<GameRow>, sqlx::Error> {
     sqlx::query_as::<_, GameRow>("SELECT * FROM games WHERE id = $1 FOR UPDATE")

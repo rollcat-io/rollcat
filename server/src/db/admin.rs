@@ -1,4 +1,4 @@
-use sqlx::PgPool;
+use sqlx::{PgConnection, PgPool};
 
 use crate::amount::Amount;
 
@@ -19,6 +19,13 @@ SELECT
     (SELECT COALESCE(SUM(amount), 0) FROM deposits) AS deposits_units,
     (SELECT COUNT(*) FROM withdrawals) AS withdrawals_count,
     (SELECT COUNT(*) FROM withdrawals WHERE status IN ('pending', 'sent')) AS pending_withdrawals,
+    (SELECT COALESCE(SUM(fee), 0) FROM withdrawals WHERE status = 'confirmed') AS withdrawal_fees,
+    (SELECT COALESCE(SUM(amount), 0) FROM ledger_entries
+        WHERE kind = 'referral' AND currency = 'sol') AS referral_paid_sol,
+    ((SELECT COALESCE(SUM(amount), 0) FROM ledger_entries WHERE currency = 'sol')
+        - (SELECT COALESCE(SUM(balance), 0) FROM users)) AS sol_ledger_delta,
+    ((SELECT COALESCE(SUM(amount), 0) FROM ledger_entries WHERE currency = 'cat')
+        - (SELECT COALESCE(SUM(cat_balance), 0) FROM users)) AS cat_ledger_delta,
     (SELECT COALESCE(SUM(balance + cat_balance), 0) FROM users) AS user_liability,
     (SELECT COALESCE(SUM(stake * 2), 0) FROM games WHERE status = 'pending') AS pending_potential
 "#;
@@ -36,6 +43,10 @@ struct TotalsRow {
     deposits_units: Amount,
     withdrawals_count: i64,
     pending_withdrawals: i64,
+    withdrawal_fees: Amount,
+    referral_paid_sol: Amount,
+    sol_ledger_delta: Amount,
+    cat_ledger_delta: Amount,
     user_liability: Amount,
     pending_potential: Amount,
 }
@@ -71,6 +82,10 @@ pub async fn snapshot(pool: &PgPool) -> Result<AdminSnapshot, sqlx::Error> {
             deposits_units: totals.deposits_units,
             withdrawals_count: totals.withdrawals_count,
             pending_withdrawals: totals.pending_withdrawals,
+            withdrawal_fees: totals.withdrawal_fees,
+            referral_paid_sol: totals.referral_paid_sol,
+            sol_ledger_delta: totals.sol_ledger_delta,
+            cat_ledger_delta: totals.cat_ledger_delta,
             user_liability: totals.user_liability,
             pending_potential: totals.pending_potential,
         },
@@ -87,6 +102,11 @@ struct SolvencyRow {
 }
 
 pub async fn solvency(pool: &PgPool) -> Result<SolvencyNumbers, sqlx::Error> {
+    let mut conn = pool.acquire().await?;
+    solvency_conn(&mut conn).await
+}
+
+pub async fn solvency_conn(conn: &mut PgConnection) -> Result<SolvencyNumbers, sqlx::Error> {
     let row = sqlx::query_as::<_, SolvencyRow>(
         r#"
         SELECT
@@ -94,7 +114,7 @@ pub async fn solvency(pool: &PgPool) -> Result<SolvencyNumbers, sqlx::Error> {
             (SELECT COALESCE(SUM(stake * 2), 0) FROM games WHERE status = 'pending') AS pending_potential
         "#,
     )
-    .fetch_one(pool)
+    .fetch_one(conn)
     .await?;
 
     Ok(SolvencyNumbers {

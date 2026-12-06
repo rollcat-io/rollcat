@@ -26,7 +26,7 @@
 		{
 			label: 'HOUSE NET',
 			value: format(houseNet),
-			hint: 'settled rounds',
+			hint: 'rounds + fees − referrals',
 			tone: netClass(houseNet)
 		},
 		{
@@ -38,8 +38,17 @@
 		{
 			label: 'WITHDRAWALS',
 			value: String(totals.withdrawalsCount),
-			hint: `${totals.pendingWithdrawals} pending`,
+			hint: `${totals.pendingWithdrawals} pending · ${format(totals.withdrawalFeesUnits)} fees`,
 			tone: ''
+		},
+		{
+			label: 'LEDGER DELTA',
+			value: `${format(totals.solLedgerDeltaUnits)} / ${format(totals.catLedgerDeltaUnits)}`,
+			hint: 'SOL / CAT — both should be 0',
+			tone:
+				totals.solLedgerDeltaUnits === 0 && totals.catLedgerDeltaUnits === 0
+					? 'text-neon'
+					: 'text-hot'
 		}
 	]);
 </script>

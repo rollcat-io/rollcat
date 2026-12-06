@@ -59,6 +59,7 @@ pub enum LedgerKind {
     Referral,
     GiftFund,
     GiftClaim,
+    Stake,
 }
 
 #[derive(Debug, Clone, sqlx::FromRow)]
@@ -119,7 +120,11 @@ pub struct WithdrawalRow {
     pub user_id: i64,
     pub wallet: String,
     pub amount: Amount,
+    pub fee: Amount,
+    pub net: Amount,
+    pub request_id: Option<String>,
     pub signature: Option<String>,
+    pub last_valid_block_height: Option<i64>,
     pub status: WithdrawalStatus,
     pub error: Option<String>,
     pub created_at: DateTime<Utc>,
@@ -139,6 +144,10 @@ pub struct AdminTotals {
     pub deposits_units: Amount,
     pub withdrawals_count: i64,
     pub pending_withdrawals: i64,
+    pub withdrawal_fees: Amount,
+    pub referral_paid_sol: Amount,
+    pub sol_ledger_delta: Amount,
+    pub cat_ledger_delta: Amount,
     pub user_liability: Amount,
     pub pending_potential: Amount,
 }

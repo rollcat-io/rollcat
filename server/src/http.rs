@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::{sync::Arc, time::Duration};
 
 use async_graphql::{Data, http::ALL_WEBSOCKET_PROTOCOLS, http::GraphiQLSource};
 use async_graphql_axum::{GraphQLProtocol, GraphQLRequest, GraphQLResponse, GraphQLWebSocket};
@@ -13,11 +13,12 @@ use axum::{
 use serde_json::{Value, json};
 use tower_http::{
     cors::{AllowOrigin, Any, CorsLayer},
+    timeout::TimeoutLayer,
     trace::TraceLayer,
 };
 
 use crate::{
-    auth::{AuthContext, authenticate},
+    auth::authenticate,
     graphql::{ApiSchema, build_schema},
     state::AppState,
 };
@@ -46,6 +47,10 @@ pub fn router(api: Arc<Api>) -> Router {
         .route("/graphql/ws", get(graphql_ws))
         .layer(cors)
         .layer(DefaultBodyLimit::max(1024 * 1024))
+        .layer(TimeoutLayer::with_status_code(
+            StatusCode::REQUEST_TIMEOUT,
+            Duration::from_secs(60),
+        ))
         .layer(TraceLayer::new_for_http())
         .with_state(api)
 }
@@ -113,12 +118,7 @@ async fn graphql(
     request: GraphQLRequest,
 ) -> GraphQLResponse {
     let auth = authenticate(&api.state.config, &headers);
-    let request = request
-        .into_inner()
-        .data(Arc::clone(&api.state))
-        .data(AuthContext {
-            user_id: auth.user_id,
-        });
+    let request = request.into_inner().data(Arc::clone(&api.state)).data(auth);
 
     api.schema.execute(request).await.into()
 }
@@ -134,12 +134,12 @@ async fn graphql_ws(
     let auth = authenticate(&api.state.config, &headers);
     let mut data = Data::default();
     data.insert(Arc::clone(&api.state));
-    data.insert(AuthContext {
-        user_id: auth.user_id,
-    });
+    data.insert(auth);
     let schema = api.schema.clone();
 
     upgrade
+        .max_message_size(256 * 1024)
+        .max_frame_size(256 * 1024)
         .protocols(ALL_WEBSOCKET_PROTOCOLS)
         .on_upgrade(move |stream| async move {
             GraphQLWebSocket::new(stream, schema, protocol)
@@ -153,7 +153,11 @@ async fn graphql_ws(
 fn cors_layer(origins: &[String]) -> CorsLayer {
     let base = CorsLayer::new().allow_methods(Any).allow_headers(Any);
     if origins.is_empty() {
-        base.allow_origin(Any)
+        // No CORS headers by default. The SvelteKit BFF talks to the API
+        // server-side, and browsers only use the public anonymous websocket,
+        // which is not subject to CORS. Programmatic browser clients must
+        // explicitly configure CORS_ORIGINS.
+        base
     } else {
         let allowed: Vec<HeaderValue> = origins
             .iter()

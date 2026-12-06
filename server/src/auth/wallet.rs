@@ -1,6 +1,6 @@
 use base64::{Engine, engine::general_purpose::STANDARD};
 use chrono::{DateTime, SecondsFormat, Utc};
-use ed25519_dalek::{Signature, Verifier, VerifyingKey};
+use ed25519_dalek::{Signature, VerifyingKey};
 
 pub fn is_valid_wallet(wallet: &str) -> bool {
     bs58::decode(wallet)
@@ -26,7 +26,9 @@ pub fn verify_signature(wallet: &str, message: &str, signature_base64: &str) -> 
     let Ok(signature) = Signature::from_slice(&signature_bytes) else {
         return false;
     };
-    verifying_key.verify(message.as_bytes(), &signature).is_ok()
+    verifying_key
+        .verify_strict(message.as_bytes(), &signature)
+        .is_ok()
 }
 
 fn decode_signature(value: &str) -> Option<Vec<u8>> {

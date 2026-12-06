@@ -13,7 +13,7 @@ use crate::{
     graphql::types::{
         AdminOverview, AdminTotalsView, Game, GameStateResult, Health, Leaderboard, Market,
         PublicConfig, RecentGame, ReferralInfoView, RollStatsView, ServerInfo, Session,
-        TreasuryStatusView,
+        SessionUser, TreasuryStatusView,
     },
     state::AppState,
 };
@@ -60,13 +60,28 @@ impl Query {
     async fn me(&self, ctx: &Context<'_>) -> GqlResult<Option<Session>> {
         let state = app_state(ctx)?;
         let auth = auth_context(ctx)?;
-        if auth.user_id.is_none() {
+        let Some(claims) = auth.claims.as_ref() else {
             return Ok(None);
+        };
+        if let Some(user) = auth::resolve_user(state, auth).await? {
+            return Ok(Some(Session {
+                user: (&user).into(),
+                is_admin: auth::is_admin(&state.config, &user),
+            }));
         }
-        let user = require_user(state, auth).await?;
+
+        let (wallet, seed) = match &claims.subject {
+            auth::token::SessionSubject::Wallet(wallet) => {
+                (Some(wallet.clone()), auth::display_seed(claims))
+            }
+            auth::token::SessionSubject::Guest(_) => (None, auth::display_seed(claims)),
+            auth::token::SessionSubject::User(_) => {
+                return Ok(None);
+            }
+        };
         Ok(Some(Session {
-            user: (&user).into(),
-            is_admin: auth::is_admin(&state.config, &user),
+            user: SessionUser::unregistered(wallet, &seed),
+            is_admin: false,
         }))
     }
 
@@ -131,9 +146,7 @@ impl Query {
     async fn winnings_available(&self, ctx: &Context<'_>) -> GqlResult<Option<Amount>> {
         let state = app_state(ctx)?;
         let status = crate::treasury::status(state, Amount::ZERO).await?;
-        Ok(status
-            .balance
-            .map(|balance| (balance - status.liabilities).max(Amount::ZERO)))
+        Ok(status.surplus)
     }
 
     async fn market(&self, ctx: &Context<'_>, limit: Option<i32>) -> GqlResult<Market> {
@@ -159,12 +172,12 @@ impl Query {
     async fn pending_game(&self, ctx: &Context<'_>) -> GqlResult<Option<Game>> {
         let state = app_state(ctx)?;
         let auth = auth_context(ctx)?;
-        // `pendingGame` is nullable and part of the anonymous bootstrap query, so
-        // a logged-out visitor has no pending game rather than an error.
-        if auth.user_id.is_none() {
+        if auth.claims.is_none() {
             return Ok(None);
         }
-        let user = require_user(state, auth).await?;
+        let Some(user) = auth::resolve_user(state, auth).await? else {
+            return Ok(None);
+        };
         Ok(db::games::pending_for_user(&state.db, user.id)
             .await?
             .as_ref()
@@ -213,8 +226,12 @@ impl Query {
 }
 
 pub(crate) fn game_view(state: &AppState, row: &db::GameRow) -> Game {
-    let token =
-        auth::token::create_game_subscription_token(&row.id.to_string(), &state.config.auth_secret);
+    let token = auth::token::create_game_subscription_token(
+        &row.id.to_string(),
+        &state.config.auth_secret,
+        60 * 60 * 24,
+        chrono::Utc::now().timestamp(),
+    );
     Game::from_row(row, token)
 }
 

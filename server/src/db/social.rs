@@ -47,16 +47,25 @@ pub async fn roll_stats(pool: &PgPool) -> Result<RollStats, sqlx::Error> {
     .await
 }
 
-/// House profit from settled rounds: stakes kept on losses minus stakes paid on wins.
+/// House profit from settled rounds and cash-out fees, net of referral
+/// payouts. Cat referral payouts are excluded because catSOL is not SOL.
 pub async fn house_pnl(pool: &PgPool) -> Result<Amount, sqlx::Error> {
     sqlx::query_scalar::<_, Amount>(
         r#"
-        SELECT COALESCE(
-            SUM(CASE WHEN status = 'lost' THEN stake WHEN status = 'won' THEN -stake END),
-            0
-        )
-        FROM games
-        WHERE status IN ('won', 'lost')
+        SELECT
+            COALESCE((
+                SELECT SUM(CASE WHEN status = 'lost' THEN stake
+                                WHEN status = 'won' THEN -stake END)
+                FROM games
+                WHERE status IN ('won', 'lost')
+            ), 0)
+            - COALESCE((
+                SELECT SUM(amount) FROM ledger_entries
+                WHERE kind = 'referral' AND currency = 'sol'
+            ), 0)
+            + COALESCE((
+                SELECT SUM(fee) FROM withdrawals WHERE status = 'confirmed'
+            ), 0)
         "#,
     )
     .fetch_one(pool)

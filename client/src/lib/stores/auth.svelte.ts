@@ -83,7 +83,7 @@ export class AuthStore {
 	}
 
 	openProfile(): void {
-		if (!this.session) return;
+		if (!this.session?.registered) return;
 		this.profileOpen = true;
 	}
 
@@ -92,7 +92,7 @@ export class AuthStore {
 	}
 
 	openInvite(): void {
-		if (!this.session) return;
+		if (!this.session?.registered) return;
 		this.inviteOpen = true;
 		this.profileOpen = false;
 	}
@@ -104,6 +104,11 @@ export class AuthStore {
 	applyProfile(user: SessionUser): void {
 		this.session = user;
 		this.profileOpen = false;
+	}
+
+	/** Used after the first deposit turns a wallet session into a real account. */
+	applySession(user: SessionUser): void {
+		this.session = user;
 	}
 
 	/** Creates a walletless account so a gift invite can be tested immediately. */

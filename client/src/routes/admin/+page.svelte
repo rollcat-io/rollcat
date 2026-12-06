@@ -35,7 +35,14 @@
 
 	const totals = $derived(data.snapshot?.totals ?? null);
 	const treasury = $derived(data.treasury);
-	const houseNet = $derived(totals ? totals.settledStakeUnits - totals.totalPayoutUnits : 0);
+	const houseNet = $derived(
+		totals
+			? totals.settledStakeUnits -
+					totals.totalPayoutUnits -
+					totals.referralPaidSolUnits +
+					totals.withdrawalFeesUnits
+			: 0
+	);
 
 	async function refresh(): Promise<void> {
 		await invalidateAll();

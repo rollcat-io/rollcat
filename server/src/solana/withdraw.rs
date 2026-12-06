@@ -16,16 +16,31 @@ use crate::{
 const CONFIRMATION_TIMEOUT: Duration = Duration::from_secs(30);
 const CONFIRMATION_POLL: Duration = Duration::from_secs(1);
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BroadcastOutcome {
+    Confirmed,
+    Failed,
+    Expired,
+    TimedOut,
+    /// The RPC call errored after the transaction was signed. It may or may not
+    /// have reached the network, so it must be reconciled rather than refunded.
+    Unknown,
+}
+
 #[derive(Debug, Clone)]
 pub struct Broadcast {
     pub signature: String,
-    pub confirmed: bool,
-    pub failed: bool,
+    pub outcome: BroadcastOutcome,
+    pub last_valid_block_height: Option<u64>,
 }
 
 /// Sends `amount` SOL from the treasury to `destination`. `amount` is the net
 /// amount after the withdrawal fee has been withheld; the treasury still signs
 /// and pays the network fee, which the withheld fee covers.
+///
+/// Errors returned before a transaction is signed are safe to refund. Once the
+/// transaction is serialized, ambiguous RPC failures are returned as
+/// [`BroadcastOutcome::Unknown`] and must not be refunded automatically.
 pub async fn send_sol_from_treasury(
     config: &Config,
     client: &SolanaClient,
@@ -80,24 +95,27 @@ pub async fn send_sol_from_treasury(
     })?;
     let encoded = STANDARD.encode(wire);
 
-    let broadcast_signature = client.send_transaction(&encoded).await.map_err(|error| {
-        tracing::error!(%error, "withdrawal broadcast failed");
-        AppError::unavailable("The withdrawal could not be broadcast")
-    })?;
+    let broadcast_signature = match client.send_transaction(&encoded).await {
+        Ok(signature) => signature,
+        Err(error) => {
+            tracing::warn!(%error, signature = %signature, "withdrawal broadcast outcome unknown");
+            client
+                .invalidate_balances(Some(&treasury_address.to_string()))
+                .await;
+            return Ok(Broadcast {
+                signature,
+                outcome: BroadcastOutcome::Unknown,
+                last_valid_block_height: Some(last_valid_block_height),
+            });
+        }
+    };
 
     client
         .invalidate_balances(Some(&treasury_address.to_string()))
         .await;
 
-    let confirmed =
+    let outcome =
         wait_for_confirmation(client, &broadcast_signature, last_valid_block_height).await;
-
-    if confirmed.is_none() {
-        tracing::warn!(
-            signature = %broadcast_signature,
-            "withdrawal broadcast but not confirmed before timeout"
-        );
-    }
 
     Ok(Broadcast {
         signature: if broadcast_signature.is_empty() {
@@ -105,8 +123,8 @@ pub async fn send_sol_from_treasury(
         } else {
             broadcast_signature
         },
-        confirmed: confirmed == Some(true),
-        failed: confirmed == Some(false),
+        outcome,
+        last_valid_block_height: Some(last_valid_block_height),
     })
 }
 
@@ -126,17 +144,16 @@ fn treasury_keypair(config: &Config) -> AppResult<Keypair> {
     Ok(keypair)
 }
 
-/// `Some(true)` confirmed, `Some(false)` failed on-chain, `None` timed out.
 async fn wait_for_confirmation(
     client: &SolanaClient,
     signature: &str,
     last_valid_block_height: u64,
-) -> Option<bool> {
+) -> BroadcastOutcome {
     let deadline = tokio::time::Instant::now() + CONFIRMATION_TIMEOUT;
     while tokio::time::Instant::now() < deadline {
         match client.signature_status(signature).await {
-            Ok(Some(status)) if status.failed => return Some(false),
-            Ok(Some(status)) if status.confirmed => return Some(true),
+            Ok(Some(status)) if status.failed => return BroadcastOutcome::Failed,
+            Ok(Some(status)) if status.confirmed => return BroadcastOutcome::Confirmed,
             Ok(_) => {}
             Err(error) => tracing::warn!(%error, signature, "confirmation poll failed"),
         }
@@ -145,10 +162,10 @@ async fn wait_for_confirmation(
             && let Ok(height) = client.block_height().await
             && height > last_valid_block_height
         {
-            return None;
+            return BroadcastOutcome::Expired;
         }
 
         tokio::time::sleep(CONFIRMATION_POLL).await;
     }
-    None
+    BroadcastOutcome::TimedOut
 }

@@ -77,15 +77,34 @@
 				</div>
 			</div>
 		</div>
+		{#if !session.registered}
+			<div class="mx-2.5 mb-1 text-[8px] leading-[1.5] tracking-[0.14em] text-muted">
+				DEPOSIT SOL OR CLAIM AN INVITE TO CREATE AN ACCOUNT.
+			</div>
+		{/if}
 		{#if !session.wallet}
 			<button type="button" role="menuitem" class={menuItem} onclick={connectWallet}>
 				CONNECT WALLET
 			</button>
 		{/if}
-		<button type="button" role="menuitem" class={menuItem} onclick={editProfile}>
+		<button
+			type="button"
+			role="menuitem"
+			class={menuItem}
+			onclick={editProfile}
+			disabled={!session.registered}
+		>
 			EDIT PROFILE
 		</button>
-		<button type="button" role="menuitem" class={menuItem} onclick={openInvite}> INVITE </button>
+		<button
+			type="button"
+			role="menuitem"
+			class={menuItem}
+			onclick={openInvite}
+			disabled={!session.registered}
+		>
+			INVITE
+		</button>
 		<div class="mx-1.5 my-1 h-px bg-white/7"></div>
 		{#if mode === 'live'}
 			<button type="button" role="menuitem" class={menuItem} onclick={goDemo}>DEMO MODE</button>

@@ -8,6 +8,7 @@ use crate::amount::Amount;
 
 const DEV_AUTH_SECRET: &str = "rollcat-development-secret-do-not-use-in-production";
 const DEFAULT_SESSION_TTL_SECONDS: i64 = 60 * 60 * 24 * 30;
+const DEFAULT_LOGIN_NONCE_TTL_SECONDS: i64 = 5 * 60;
 const DEFAULT_DURATION_SECONDS: i64 = 5;
 /// Minimum withdrawal fee, in lamports (0.01 SOL).
 const DEFAULT_WITHDRAW_FEE_LAMPORTS: i128 = 10_000_000;
@@ -34,12 +35,16 @@ pub enum Network {
 }
 
 impl Network {
-    fn parse(raw: &str) -> Self {
-        match raw.trim().to_ascii_lowercase().as_str() {
-            "devnet" => Self::Devnet,
-            "testnet" => Self::Testnet,
-            "localnet" | "localhost" => Self::Localnet,
-            _ => Self::Mainnet,
+    fn parse(raw: &str) -> Result<Self> {
+        let normalized = raw.trim().to_ascii_lowercase();
+        match normalized.as_str() {
+            "" | "mainnet" => Ok(Self::Mainnet),
+            "devnet" => Ok(Self::Devnet),
+            "testnet" => Ok(Self::Testnet),
+            "localnet" | "localhost" => Ok(Self::Localnet),
+            other => anyhow::bail!(
+                "SOLANA_NETWORK must be mainnet, devnet, testnet, or localnet (got `{other}`)"
+            ),
         }
     }
 
@@ -61,6 +66,7 @@ pub struct Config {
     pub auth_secret: String,
     pub auth_domain: String,
     pub session_ttl_seconds: i64,
+    pub login_nonce_ttl_seconds: i64,
     pub game_duration_seconds: i64,
     pub stake_amount: Amount,
     pub min_withdraw_amount: Amount,
@@ -87,7 +93,7 @@ pub struct Config {
 
 impl Config {
     pub fn from_env() -> Result<Arc<Self>> {
-        let network = Network::parse(&env_string("SOLANA_NETWORK"));
+        let network = Network::parse(&env_string("SOLANA_NETWORK"))?;
 
         let auth_secret = env_string("AUTH_SECRET");
         let using_default_secret = auth_secret.is_empty();
@@ -114,6 +120,12 @@ impl Config {
                 i128::from(DEFAULT_SESSION_TTL_SECONDS),
                 60,
                 60 * 60 * 24 * 365,
+            ) as i64,
+            login_nonce_ttl_seconds: parse_clamped(
+                &env_string("LOGIN_NONCE_TTL_SECONDS"),
+                i128::from(DEFAULT_LOGIN_NONCE_TTL_SECONDS),
+                60,
+                60 * 60,
             ) as i64,
             game_duration_seconds: parse_clamped(
                 &env_string("GAME_DURATION_SECONDS"),
@@ -202,6 +214,7 @@ impl std::fmt::Debug for Config {
             .field("auth_secret", &"<redacted>")
             .field("auth_domain", &self.auth_domain)
             .field("session_ttl_seconds", &self.session_ttl_seconds)
+            .field("login_nonce_ttl_seconds", &self.login_nonce_ttl_seconds)
             .field("game_duration_seconds", &self.game_duration_seconds)
             .field("stake_amount", &self.stake_amount)
             .field("min_withdraw_amount", &self.min_withdraw_amount)
@@ -210,7 +223,7 @@ impl std::fmt::Debug for Config {
             .field("initial_referral_fee_bps", &self.initial_referral_fee_bps)
             .field("solvency_buffer", &self.solvency_buffer)
             .field("network", &self.network)
-            .field("rpc_url", &self.rpc_url)
+            .field("rpc_url", &"<redacted>")
             .field("public_rpc_url", &self.public_rpc_url)
             .field("treasury_address", &self.treasury_address)
             .field("treasury_private_key", &"<redacted>")
@@ -437,6 +450,7 @@ mod tests {
             auth_secret: String::new(),
             auth_domain: String::new(),
             session_ttl_seconds: 0,
+            login_nonce_ttl_seconds: 0,
             game_duration_seconds: 0,
             stake_amount: Amount::ZERO,
             min_withdraw_amount: Amount::ZERO,
@@ -483,12 +497,13 @@ mod tests {
 
     #[test]
     fn network_parses_known_clusters() {
-        assert_eq!(Network::parse("mainnet"), Network::Mainnet);
-        assert_eq!(Network::parse("devnet"), Network::Devnet);
-        assert_eq!(Network::parse(" Devnet "), Network::Devnet);
-        assert_eq!(Network::parse("testnet"), Network::Testnet);
-        assert_eq!(Network::parse("localnet"), Network::Localnet);
-        assert_eq!(Network::parse("localhost"), Network::Localnet);
+        assert_eq!(Network::parse("mainnet").unwrap(), Network::Mainnet);
+        assert_eq!(Network::parse("devnet").unwrap(), Network::Devnet);
+        assert_eq!(Network::parse(" Devnet ").unwrap(), Network::Devnet);
+        assert_eq!(Network::parse("testnet").unwrap(), Network::Testnet);
+        assert_eq!(Network::parse("localnet").unwrap(), Network::Localnet);
+        assert_eq!(Network::parse("localhost").unwrap(), Network::Localnet);
+        assert!(Network::parse("devnett").is_err());
     }
 
     #[test]

@@ -9,9 +9,13 @@ use async_graphql::Schema;
 pub type ApiSchema = Schema<query::Query, mutation::Mutation, subscription::Subscription>;
 
 pub fn build_schema() -> ApiSchema {
-    // Introspection must remain unrestricted: GraphiQL fetches the schema with
-    // a deeply nested query, and the API is documented for programmatic use.
-    Schema::build(query::Query, mutation::Mutation, subscription::Subscription).finish()
+    // Keep introspection available for GraphiQL, but bound abuse from deeply
+    // nested and heavily aliased queries. The limits are intentionally above
+    // the standard introspection query.
+    Schema::build(query::Query, mutation::Mutation, subscription::Subscription)
+        .limit_depth(20)
+        .limit_complexity(10_000)
+        .finish()
 }
 
 #[cfg(test)]
