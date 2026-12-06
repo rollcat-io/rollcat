@@ -6,6 +6,10 @@
 	cursor: grabbing;
 }
 
+.cat-dial.sign-in .cat-pad {
+	cursor: pointer;
+}
+
 .cat-pad:disabled {
 	cursor: default;
 }

@@ -4,7 +4,7 @@
 	import BalanceBubble from './cat/BalanceBubble.svelte';
 	import CatDial from './cat/CatDial.svelte';
 
-	const { game, market } = useGameContext();
+	const { auth, game, market } = useGameContext();
 
 	const active = $derived(game.active);
 	const config = $derived(game.config);
@@ -16,6 +16,7 @@
 	const livePaused = $derived(mode === 'live' && !config?.playEnabled);
 	const waitingForPrice = $derived(market.price === null);
 	const roaming = $derived(game.catRoaming);
+	const signIn = $derived(!game.demoOnly && auth.session === null);
 	const blocked = $derived(game.placing || livePaused || waitingForPrice || roaming);
 	const spinning = $derived(active !== null);
 	let dragging = $state(false);
@@ -37,13 +38,15 @@
 	const secondsLeft = $derived((game.remainingMs / 1000).toFixed(game.remainingMs < 3000 ? 1 : 0));
 
 	const statusLabel = $derived(
-		game.placing
-			? 'STARTING ROUND'
-			: livePaused
-				? 'LIVE PAUSED'
-				: waitingForPrice
-					? 'SYNCING FEED'
-					: null
+		signIn
+			? null
+			: game.placing
+				? 'STARTING ROUND'
+				: livePaused
+					? 'LIVE PAUSED'
+					: waitingForPrice
+						? 'SYNCING FEED'
+						: null
 	);
 
 	const arcColor = $derived(
@@ -66,6 +69,10 @@
 
 	function place(direction: Direction): void {
 		void game.place(direction);
+	}
+
+	function openSignIn(): void {
+		auth.openModal();
 	}
 
 	function clamp(value: number, min: number, max: number): number {
@@ -167,11 +174,13 @@
 	class:cat-roaming={roaming && roamReady}
 	style:left={roaming && roamReady ? `${roamPos.x}px` : undefined}
 	style:top={roaming && roamReady ? `${roamPos.y}px` : undefined}
-	aria-label={roaming
-		? 'The cat is dodging you and says stop it bro'
-		: spinning
-			? `${active?.direction} round in progress`
-			: 'Place a bet'}
+	aria-label={signIn
+		? 'Sign in to play'
+		: roaming
+			? 'The cat is dodging you and says stop it bro'
+			: spinning
+				? `${active?.direction} round in progress`
+				: 'Place a bet'}
 >
 	{#if spinning}
 		<div
@@ -192,14 +201,16 @@
 			{tied}
 			{losing}
 			{blocked}
+			{signIn}
 			{arcColor}
 			{ringRadius}
 			{ringLength}
 			{ringOffset}
 			onPlace={place}
+			onSignIn={openSignIn}
 			onDragChange={(value) => (dragging = value)}
 		/>
-		<!-- During the roam the bubble sits above the cat and tells the player off. -->
+		<!-- The bubble is the cat's voice: a taunt while roaming, a sign-in nudge when signed out. -->
 		<div
 			class="pointer-events-none absolute z-10 {roaming
 				? 'bottom-[calc(50%+30%)] left-1/2 -translate-x-1/2'
@@ -207,6 +218,8 @@
 		>
 			{#if roaming}
 				<div class="roam-bubble">stop it bro</div>
+			{:else if signIn}
+				<BalanceBubble {balance} {decimals} live message="sign in bro" onactivate={openSignIn} />
 			{:else}
 				<BalanceBubble {balance} {decimals} live={mode === 'live'} />
 			{/if}

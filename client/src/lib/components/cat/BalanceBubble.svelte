@@ -6,12 +6,22 @@
 	let {
 		balance,
 		decimals,
-		live = false
-	}: { balance: number; decimals: number; live?: boolean } = $props();
+		live = false,
+		message = null,
+		onactivate = null
+	}: {
+		balance: number;
+		decimals: number;
+		live?: boolean;
+		/** Short prompt shown instead of the balance. */
+		message?: string | null;
+		/** Turns the bubble into a button that runs this action. */
+		onactivate?: (() => void) | null;
+	} = $props();
 
 	const { game } = useGameContext();
 
-	const label = $derived(live ? 'Total balance' : 'Demo SOL balance');
+	const label = $derived(message ?? (live ? 'Total balance' : 'Demo SOL balance'));
 </script>
 
 {#snippet orb()}
@@ -26,12 +36,20 @@
 			<div
 				class="relative flex items-center gap-2 px-5 py-3.5 max-[350px]:px-4 md:px-7 md:py-4 [@media(max-height:720px)]:px-4 [@media(max-height:720px)]:py-3"
 			>
-				<SolanaMark size={20} />
-				<span
-					class="font-display text-[17px] leading-none font-extrabold tracking-[0.01em] text-[#f2fff9] tabular-nums max-[350px]:text-[15px] md:text-[20px] [@media(max-height:720px)]:text-[15px]"
-				>
-					{formatTokenAmount(balance, decimals)}
-				</span>
+				{#if message}
+					<span
+						class="font-display text-[17px] leading-[20px] font-extrabold tracking-[0.01em] whitespace-nowrap text-[#f2fff9] max-[350px]:text-[15px] md:text-[20px] [@media(max-height:720px)]:text-[15px]"
+					>
+						{message}
+					</span>
+				{:else}
+					<SolanaMark size={20} />
+					<span
+						class="font-display text-[17px] leading-none font-extrabold tracking-[0.01em] text-[#f2fff9] tabular-nums max-[350px]:text-[15px] md:text-[20px] [@media(max-height:720px)]:text-[15px]"
+					>
+						{formatTokenAmount(balance, decimals)}
+					</span>
+				{/if}
 			</div>
 		</span>
 
@@ -59,7 +77,18 @@
 {/snippet}
 
 <div class="group pointer-events-auto relative inline-flex motion-safe:animate-bubble-in">
-	{#if live}
+	{#if onactivate}
+		<button
+			type="button"
+			class="pointer-events-auto relative inline-flex cursor-pointer overflow-visible rounded-full border-0 bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-neon/70"
+			aria-label={label}
+			aria-haspopup="dialog"
+			title={label}
+			onclick={onactivate}
+		>
+			{@render orb()}
+		</button>
+	{:else if live}
 		<button
 			type="button"
 			class="pointer-events-auto relative inline-flex cursor-pointer overflow-visible rounded-full border-0 bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-neon/70"

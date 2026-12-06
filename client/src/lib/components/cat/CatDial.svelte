@@ -15,24 +15,29 @@
 		tied,
 		losing,
 		blocked,
+		signIn = false,
 		arcColor,
 		ringRadius,
 		ringLength,
 		ringOffset,
 		onPlace,
-		onDragChange
+		onDragChange,
+		onSignIn
 	}: {
 		active: ActiveBet | null;
 		spinning: boolean;
 		tied: boolean;
 		losing: boolean;
 		blocked: boolean;
+		/** Turns the whole dial into a sign-in trigger instead of a bet pad. */
+		signIn?: boolean;
 		arcColor: string;
 		ringRadius: number;
 		ringLength: number;
 		ringOffset: number;
 		onPlace: (direction: Intent) => void;
 		onDragChange?: (dragging: boolean) => void;
+		onSignIn?: () => void;
 	} = $props();
 
 	const THRESHOLD = 32;
@@ -50,7 +55,8 @@
 	let guideTimer: ReturnType<typeof setTimeout> | null = null;
 
 	const travel = $derived(Math.min(1, Math.abs(dragY) / MAX_TRAVEL));
-	const canPlay = $derived(!spinning && !blocked);
+	const canPlay = $derived(!spinning && !blocked && !signIn);
+	const canSignIn = $derived(signIn && !spinning);
 	const showGuide = $derived(guide && canPlay);
 	const guideBob = $derived(showGuide && Math.abs(dragY) <= GUIDE_MOVE_TOLERANCE);
 
@@ -75,6 +81,10 @@
 		} catch {
 			// Haptics are a bonus, never a requirement.
 		}
+	}
+
+	function onClick(): void {
+		if (signIn) onSignIn?.();
 	}
 
 	function onPointerDown(event: PointerEvent): void {
@@ -155,6 +165,7 @@
 	class="cat-dial relative grid size-[clamp(178px,14vw,212px)] place-items-center max-sm:size-44.5 [@media(max-height:720px)]:size-42"
 	class:dragging
 	class:guide={showGuide}
+	class:sign-in={signIn}
 	class:intent-up={intent === 'up'}
 	class:intent-down={intent === 'down'}
 >
@@ -176,10 +187,13 @@
 	<button
 		type="button"
 		class="cat-pad relative z-10 grid size-[clamp(178px,14vw,212px)] touch-none place-items-center rounded-full border-0 bg-transparent p-0 select-none focus-visible:outline-offset-10 max-sm:size-44.5 [@media(max-height:720px)]:size-42"
-		aria-label={spinning
-			? 'Round in progress'
-			: 'Tap to see the swipe directions, then drag up to bet SOL goes up, or drag down to bet SOL goes down. Arrow keys also work.'}
-		disabled={!canPlay}
+		aria-label={signIn
+			? 'Sign in to play'
+			: spinning
+				? 'Round in progress'
+				: 'Tap to see the swipe directions, then drag up to bet SOL goes up, or drag down to bet SOL goes down. Arrow keys also work.'}
+		disabled={!canPlay && !canSignIn}
+		onclick={onClick}
 		onpointerdown={onPointerDown}
 		onpointermove={onPointerMove}
 		onpointerup={onPointerUp}
