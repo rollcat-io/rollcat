@@ -79,14 +79,15 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173. **Demo** works immediately. Fill `server/.env` with a treasury key and
-`ADMIN_WALLET` to try live mode locally. The API exposes GraphiQL at http://localhost:8080/graphql
-and the SDL at http://localhost:8080/schema.graphql.
+Open http://localhost:5173. Set `DEMO_MODE=true` on the client to play without a wallet or funds.
+Fill `server/.env` with a treasury key and `ADMIN_WALLET` to try live mode locally. The API exposes
+GraphiQL at http://localhost:8080/graphql and the SDL at http://localhost:8080/schema.graphql.
 
 Set `DEMO_MODE=true` on the client to ship a demo-only game: the page starts in demo mode, never
-shows wallet login, deposits, withdrawals, or the mode selector, and the admin route redirects home.
-The Rust API is still required for the price feed: the browser reads history from its `market`
-query and live candles from its GraphQL subscription.
+shows wallet login, deposits, withdrawals, or the demo selector, and the admin route redirects home.
+Live builds (`DEMO_MODE=false`) do not expose demo play at all. The Rust API is still required for
+the price feed: the browser reads history from its `market` query and live candles from its GraphQL
+subscription.
 
 Live play is disabled unless the treasury can cover all player balances, pending payouts, and the
 configured buffer. Deposits and live play are also disabled if `TREASURY_PRIVATE_KEY` is missing or
@@ -286,8 +287,8 @@ The first deposit creates the account with the referral attribution captured at 
 
 Every player's username is their referral code. The referrer earns the configured share (default
 `REFERRAL_FEE_BPS=200`, or 2%) of a referred player's losing stake, paid in the same currency that
-was lost. Accounts without a referrer fall back to the `ADMIN_WALLET` account. Admins change the
-live share from `/admin`.
+was lost. Accounts without a referrer pay no referral fee, so the full losing stake stays in the
+house pool. Admins change the live share from `/admin`.
 
 Gift invites are named codes created with `createGiftInvite(code, amount)`. The creator pays SOL and
 the first account that signs up with the code receives the same amount in catSOL. Each code is
@@ -297,20 +298,21 @@ total; the withdraw modal breaks out SOL, catSOL, and referral earnings.
 
 ## Admin
 
-`/admin` is gated by a signed message from `ADMIN_WALLET`. It shows live/disabled status, pause and
-resume, the live withdrawal and referral fees and their editors, treasury SOL balance, player
-liabilities, pending payout exposure, buffer, surplus, signing key presence, players, rounds,
-wagers, payouts, house net, ledger deltas, deposits, and withdrawals. Pending/sent withdrawals have
-a reconcile action that checks the recorded signature against Solana and either confirms or refunds
-an expired transaction. The ledger delta cards should both be zero when user balances match the
-ledger.
+`/admin` is gated by a signed message from `ADMIN_WALLET`. Admins are redirected from the game to
+`/admin` and cannot start rounds. The console shows live/disabled status, pause and resume, the live
+withdrawal and referral fees and their editors, treasury SOL balance, player liabilities, pending
+payout exposure, buffer, surplus, signing key presence, players, rounds, wagers, payouts, house net,
+ledger deltas, deposits, and withdrawals. Pausing stops new rounds, while rounds already in flight
+still settle. Pending/sent withdrawals have a reconcile action that checks the recorded signature
+against Solana and either confirms or refunds an expired transaction. The ledger delta cards should
+both be zero when user balances match the ledger.
 
 The corresponding API operations are the `adminOverview` query and the `setGameEnabled`,
 `setWithdrawFeeBps`, and `setReferralFeeBps` mutations. Both fee mutations accept 0–10000 basis
 points and take effect without a restart.
 
-When the treasury cannot cover liabilities, live play is disabled for everyone. Demo mode remains
-available.
+When the treasury cannot cover liabilities, live play is disabled for everyone. Pausing live play
+also blocks new rounds in every build.
 
 ## Price feed
 
@@ -405,6 +407,6 @@ This crops circular WebP faces, encodes Ogg Opus audio, and generates the logo, 
 - Login nonces are single-use and expire after `LOGIN_NONCE_TTL_SECONDS` (default five minutes).
   Tokens are HMAC-SHA256 signed, and unused/expired nonces are cleaned up.
 - The API trusts its configured RPC and price feed. Use dedicated endpoints in production.
-  When RPC balance checks fail, live play is disabled but demo mode continues to work.
+  When RPC balance checks fail, live play is disabled.
 - Payouts are not guaranteed if the house wallet is drained; the game fails closed when solvency
   checks fail.

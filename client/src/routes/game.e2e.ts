@@ -114,14 +114,10 @@ test('demo mode runs a complete non-blocking round', async ({ page }) => {
 	test.setTimeout(40_000);
 	await page.goto('/');
 
-	await expect(page).toHaveTitle(/ROLLCAT/);
-	await expect(page.getByRole('button', { name: /DEMO/ })).toBeVisible();
-	await expect(page.getByRole('button', { name: /PLAY/ })).toBeVisible();
+	await expect(page).toHaveTitle(/ROLLCAT/i);
 
-	await page.getByRole('button', { name: /DEMO/ }).click();
 	const pad = page.locator('.cat-pad');
-	await expect(pad).toBeVisible();
-	await expect(pad).toBeEnabled({ timeout: 10_000 });
+	await expect(pad).toBeVisible({ timeout: 10_000 });
 	await expect(page.locator('.cat-pad img[src*="cat-idle"]')).toBeVisible();
 
 	await dragCat(page, 'up');
@@ -143,12 +139,10 @@ test('loss events rotate without repeating', async ({ page }) => {
 	});
 	await page.goto('/');
 
-	// Demo-only deployments start on the cat pad; full deployments need DEMO.
-	const demoButton = page.getByRole('button', { name: /DEMO/ });
-	if (await demoButton.count()) await demoButton.click();
+	// Demo deployments start on the cat pad with no mode selector.
 	const pad = page.locator('.cat-pad');
 	const hud = page.locator(
-		'.icu-hud, .winning-son-hud, .ghost-tv-hud, .ooga-booga-hud, .ourlana-hud'
+		'.icu-hud, .winning-son-hud, .ghost-tv-hud, .ooga-booga-hud, .ourlana-hud, .dubai-hud'
 	);
 	const roaming = page.locator('.stage.cat-roaming');
 	const seen = new Set<string>();
@@ -183,7 +177,9 @@ test('loss events rotate without repeating', async ({ page }) => {
 					? 'ghost-tv'
 					: classes.includes('ourlana-hud')
 						? 'ourlana'
-						: 'ooga-booga';
+						: classes.includes('dubai-hud')
+							? 'dubai'
+							: 'ooga-booga';
 		expect(seen.has(id)).toBe(false);
 		seen.add(id);
 		return id;
@@ -202,9 +198,15 @@ test('loss events rotate without repeating', async ({ page }) => {
 	}
 
 	let current = await loseIntoEvent();
-	expect(['icu', 'winning-son', 'ghost-tv', 'ooga-booga', 'ourlana', 'stop-it-bro']).toContain(
-		current
-	);
+	expect([
+		'icu',
+		'winning-son',
+		'ghost-tv',
+		'ooga-booga',
+		'ourlana',
+		'dubai',
+		'stop-it-bro'
+	]).toContain(current);
 
 	if (current === 'icu') {
 		await expect(page.getByText('DOWN BAD')).toBeVisible();
@@ -215,6 +217,8 @@ test('loss events rotate without repeating', async ({ page }) => {
 		await expect(page.getByText('SEVEN DAYS')).toBeVisible();
 	} else if (current === 'ourlana') {
 		await expect(page.getByText('TOVARISHCH REKT')).toBeVisible();
+	} else if (current === 'dubai') {
+		await expect(page.getByText('HABIBI, COME TO DUBAI')).toBeVisible();
 	} else if (current === 'stop-it-bro') {
 		await expect(page.getByText('stop it bro')).toBeVisible();
 		// The cat easter egg must not zoom the chart into a scene.
@@ -224,12 +228,12 @@ test('loss events rotate without repeating', async ({ page }) => {
 	}
 
 	await dismiss(current);
-	for (let i = 0; i < 5; i += 1) {
+	for (let i = 0; i < 6; i += 1) {
 		current = await loseIntoEvent();
 		await dismiss(current);
 	}
 
-	expect(seen.size).toBe(6);
+	expect(seen.size).toBe(7);
 });
 
 test('the cat dial roams and dodges the cursor', async ({ page }) => {
@@ -239,8 +243,6 @@ test('the cat dial roams and dodges the cursor', async ({ page }) => {
 	});
 	await page.goto('/');
 
-	const demoButton = page.getByRole('button', { name: /DEMO/ });
-	if (await demoButton.count()) await demoButton.click();
 	const pad = page.locator('.cat-pad');
 
 	async function loseRound(): Promise<void> {
@@ -292,7 +294,6 @@ test('a flat price shows FLATLINED on a yellow circle', async ({ page }) => {
 	});
 	await page.goto('/');
 
-	await page.getByRole('button', { name: /DEMO/ }).click();
 	const pad = page.locator('.cat-pad');
 	await expect(pad).toBeEnabled({ timeout: 10_000 });
 	await dragCat(page, 'up');
@@ -310,7 +311,6 @@ test('dragging down calls DOWN', async ({ page }) => {
 	test.setTimeout(20_000);
 	await page.goto('/');
 
-	await page.getByRole('button', { name: /DEMO/ }).click();
 	await expect(page.locator('.cat-pad')).toBeEnabled({ timeout: 10_000 });
 	await dragCat(page, 'down');
 
@@ -322,7 +322,6 @@ test('swipe arrows appear only for taps and long presses', async ({ page }) => {
 	test.setTimeout(20_000);
 	await page.goto('/');
 
-	await page.getByRole('button', { name: /DEMO/ }).click();
 	const pad = page.locator('.cat-pad');
 	await expect(pad).toBeEnabled({ timeout: 10_000 });
 
@@ -353,8 +352,8 @@ test('swipe arrows appear only for taps and long presses', async ({ page }) => {
 	await page.mouse.up();
 });
 
-test('admin console is gated behind wallet auth', async ({ page }) => {
+test('demo deployments redirect the admin route home', async ({ page }) => {
 	await page.goto('/admin');
-	await expect(page.getByText('ADMIN CONSOLE')).toBeVisible();
-	await expect(page.getByRole('button', { name: 'CONNECT WALLET' })).toBeVisible();
+	await expect(page.getByText('ADMIN CONSOLE')).toHaveCount(0);
+	await expect(page.locator('.cat-pad')).toBeVisible({ timeout: 10_000 });
 });

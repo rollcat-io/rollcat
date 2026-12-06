@@ -7,7 +7,7 @@ use crate::{
     db::{
         Direction, GameRow, LedgerKind, UserRow,
         games::{self, NewGame},
-        users,
+        settings, users,
     },
     error::{AppError, AppResult},
     state::AppState,
@@ -62,6 +62,12 @@ pub async fn create_game(
     let end_ts = start_ts + state.config.game_duration_seconds;
     if chrono::Utc::now().timestamp() >= end_ts {
         return Err(AppError::unavailable("Price feed was too slow. Try again."));
+    }
+
+    // The admin may have paused play while this request waited for the candle
+    // boundary. Re-check so a pause always blocks the next new round.
+    if settings::game_paused(&state.db).await? {
+        return Err(AppError::Disabled(PlayDisabledReason::Paused));
     }
 
     let stake = state.config.stake_amount;

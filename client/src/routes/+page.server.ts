@@ -1,3 +1,4 @@
+import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 
 import { DEMO_MODE } from '$app/env/private';
@@ -50,6 +51,9 @@ export const load: PageServerLoad = async ({ cookies, url }) => {
 
 	const token = cookies.get(TOKEN_COOKIE) ?? null;
 	const data = await serverGql<BootstrapDto>(BOOTSTRAP_QUERY, undefined, token);
+
+	// Admins moderate the game and cannot play, so send them straight to the console.
+	if (data.me?.isAdmin) throw redirect(307, '/admin');
 
 	return {
 		demoMode: false,

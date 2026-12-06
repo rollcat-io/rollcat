@@ -7,6 +7,7 @@ export default defineConfig({
 		env: {
 			GRAPHQL_URL: 'http://127.0.0.1:8080/graphql',
 			GRAPHQL_WS_URL: 'ws://127.0.0.1:8080/graphql/ws',
+			DEMO_MODE: 'true',
 			CUTSCENE_CHANCE: '30',
 			CUTSCENE_ICU_ENABLED: 'true',
 			CUTSCENE_WINNING_SON_ENABLED: 'true',

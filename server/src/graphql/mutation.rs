@@ -230,6 +230,9 @@ impl Mutation {
     async fn play(&self, ctx: &Context<'_>, direction: db::Direction) -> GqlResult<PlayResult> {
         let state = app_state(ctx)?;
         let user = require_user(state, auth_context(ctx)?).await?;
+        if auth::is_admin(&state.config, &user) {
+            return gql_err(AppError::Forbidden("Admins cannot play games".to_string()));
+        }
 
         let treasury = crate::treasury::status(state, Amount::ZERO).await?;
         if !treasury.play_enabled {

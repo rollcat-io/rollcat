@@ -76,20 +76,29 @@ pub async fn settle_if_due(state: &AppState, game: GameRow) -> AppResult<Settlem
 
     let status = resolve_outcome(game.direction, &game.start_price, &end_price.price);
     let payout = payout_for(game.stake, status == GameStatus::Won);
+    // The losing stake stays with the house when the player has no referrer.
+    // Only an actual referrer earns a share, so a full 50/50 win rate does not
+    // drain the pool through self-credited referral fees.
     let referral = if status == GameStatus::Lost {
-        let bps =
-            fees::referral_fee_bps(&state.db, state.config.initial_referral_fee_bps as i32).await?;
         let referrer_id =
             sqlx::query_scalar::<_, Option<i64>>("SELECT referrer_id FROM users WHERE id = $1")
                 .bind(game.user_id)
-                .fetch_optional(&state.db)
-                .await?
-                .flatten();
-        let referrer_id = match referrer_id {
-            Some(referrer_id) => Some(referrer_id),
-            None => referrals::default_referrer_id(state).await?,
-        };
-        ReferralTerms { bps, referrer_id }
+                .fetch_one(&state.db)
+                .await?;
+        match referrer_id {
+            Some(referrer_id) => ReferralTerms {
+                bps: fees::referral_fee_bps(
+                    &state.db,
+                    state.config.initial_referral_fee_bps as i32,
+                )
+                .await?,
+                referrer_id: Some(referrer_id),
+            },
+            None => ReferralTerms {
+                bps: 0,
+                referrer_id: None,
+            },
+        }
     } else {
         ReferralTerms {
             bps: 0,
@@ -172,7 +181,8 @@ async fn settle_game(
 }
 
 /// Credits the referrer's share of a losing stake. Accounts without a referrer
-/// fall back to the admin account. Chips are shared in chips and SOL in SOL.
+/// pay nothing, so the whole losing stake remains in the house pool. Chips are
+/// shared in chips and SOL in SOL.
 async fn pay_referral(
     conn: &mut PgConnection,
     game: &GameRow,

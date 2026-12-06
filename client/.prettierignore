@@ -2,6 +2,8 @@
 .output
 build
 .assets-src
+test-results
+playwright-report
 static/og.png
 static/icons
 static/faces

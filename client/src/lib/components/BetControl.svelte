@@ -24,20 +24,22 @@
 >
 	{#if !betting}
 		<div class="pointer-events-auto flex w-[min(620px,100%)] gap-3 max-sm:gap-2.25">
-			<button
-				type="button"
-				class="flex flex-1 cursor-pointer flex-col items-center gap-1.25 rounded-[14px] border border-ice/32 bg-[#080514]/70 px-4.5 py-3.75 shadow-[inset_0_0_30px_rgba(34,232,255,0.05)] transition-[transform,border-color,box-shadow] hover:-translate-y-0.5 hover:border-ice/65 hover:shadow-[0_0_30px_rgba(34,232,255,0.12)] max-sm:px-2.5 max-sm:py-3"
-				onclick={() => game.setMode('demo')}
-			>
-				<span
-					class="font-display text-[19px] font-extrabold tracking-[0.2em] text-[#f2f5ff] max-sm:text-base"
-					>DEMO</span
+			{#if game.demoOnly}
+				<button
+					type="button"
+					class="flex flex-1 cursor-pointer flex-col items-center gap-1.25 rounded-[14px] border border-ice/32 bg-[#080514]/70 px-4.5 py-3.75 shadow-[inset_0_0_30px_rgba(34,232,255,0.05)] transition-[transform,border-color,box-shadow] hover:-translate-y-0.5 hover:border-ice/65 hover:shadow-[0_0_30px_rgba(34,232,255,0.12)] max-sm:px-2.5 max-sm:py-3"
+					onclick={() => game.setMode('demo')}
 				>
-				<span class="inline-flex items-center gap-1 text-[8px] tracking-[0.22em] text-muted"
-					>10
-					<SolanaMark size={9} /> ON THE HOUSE</span
-				>
-			</button>
+					<span
+						class="font-display text-[19px] font-extrabold tracking-[0.2em] text-[#f2f5ff] max-sm:text-base"
+						>DEMO</span
+					>
+					<span class="inline-flex items-center gap-1 text-[8px] tracking-[0.22em] text-muted"
+						>10
+						<SolanaMark size={9} /> ON THE HOUSE</span
+					>
+				</button>
+			{/if}
 			<button
 				type="button"
 				class="flex flex-1 cursor-pointer flex-col items-center gap-1.25 rounded-[14px] border border-neon/32 bg-[#080514]/70 px-4.5 py-3.75 shadow-[inset_0_0_30px_rgba(61,255,192,0.05)] transition-[transform,border-color,box-shadow] hover:-translate-y-0.5 hover:border-neon/65 hover:shadow-[0_0_30px_rgba(61,255,192,0.12)] max-sm:px-2.5 max-sm:py-3"

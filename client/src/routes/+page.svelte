@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import type { PageData } from './$types';
 	import BetControl from '#lib/components/BetControl.svelte';
 	import BreakingNews from '#lib/components/BreakingNews.svelte';
@@ -64,6 +66,14 @@
 	});
 
 	setGameContext({ auth, game, market, sound });
+
+	async function onAuthenticated(): Promise<void> {
+		if (auth.isAdmin) {
+			await goto(resolve('/admin'));
+			return;
+		}
+		game.onAuthenticated();
+	}
 
 	let cutsceneLayout = $state<CutsceneLayout | null>(null);
 	let cutsceneZoomed = $state(false);
@@ -190,7 +200,7 @@
 		{/if}
 
 		{#if auth.modalOpen && !data.demoMode}
-			<LoginModal {auth} onAuthenticated={() => game.onAuthenticated()} />
+			<LoginModal {auth} {onAuthenticated} />
 		{/if}
 		{#if auth.profileOpen && auth.session && !data.demoMode}
 			<ProfileModal session={auth.session} />

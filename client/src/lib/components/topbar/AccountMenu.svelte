@@ -1,18 +1,16 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import type { GameMode, SessionUser } from '#lib/game/types';
+	import type { SessionUser } from '#lib/game/types';
 	import { shortWallet } from '#lib/game/economics';
 	import { useGameContext } from '#lib/game/context';
 	import Avatar from '../Avatar.svelte';
 
 	let {
 		session,
-		mode,
 		isAdmin,
 		onclose
 	}: {
 		session: SessionUser | null;
-		mode: GameMode | null;
 		isAdmin: boolean;
 		onclose: () => void;
 	} = $props();
@@ -30,11 +28,6 @@
 		else auth.openModal();
 	}
 
-	function goDemo(): void {
-		onclose();
-		game.setMode('demo');
-	}
-
 	function editProfile(): void {
 		onclose();
 		auth.openProfile();
@@ -48,11 +41,6 @@
 	function connectWallet(): void {
 		onclose();
 		auth.openModal();
-	}
-
-	function resetDemo(): void {
-		onclose();
-		game.resetDemo();
 	}
 
 	async function logout(): Promise<void> {
@@ -105,14 +93,8 @@
 		>
 			INVITE
 		</button>
-		<div class="mx-1.5 my-1 h-px bg-white/7"></div>
-		{#if mode === 'live'}
-			<button type="button" role="menuitem" class={menuItem} onclick={goDemo}>DEMO MODE</button>
-		{:else}
-			<button type="button" role="menuitem" class={menuItem} onclick={goLive}>GO LIVE</button>
-			<button type="button" role="menuitem" class={menuItem} onclick={resetDemo}>RESET DEMO</button>
-		{/if}
 		{#if isAdmin}
+			<div class="mx-1.5 my-1 h-px bg-white/7"></div>
 			<a role="menuitem" class={menuItem} href={resolve('/admin')} onclick={() => onclose()}
 				>ADMIN</a
 			>
@@ -129,10 +111,5 @@
 		</button>
 	{:else}
 		<button type="button" role="menuitem" class={menuItem} onclick={goLive}>LOG IN</button>
-		{#if mode === 'demo'}
-			<button type="button" role="menuitem" class={menuItem} onclick={resetDemo}>RESET DEMO</button>
-		{:else}
-			<button type="button" role="menuitem" class={menuItem} onclick={goDemo}>DEMO</button>
-		{/if}
 	{/if}
 </div>

@@ -3,7 +3,6 @@ use sqlx::PgPool;
 use crate::{
     amount::Amount,
     error::{AppError, AppResult},
-    state::AppState,
 };
 
 use super::{
@@ -266,14 +265,6 @@ pub async fn link_wallet(pool: &PgPool, user_id: i64, wallet: &str) -> AppResult
 
     tx.commit().await?;
     Ok(updated)
-}
-
-/// Accounts without a referrer fall back to the admin account.
-pub async fn default_referrer_id(state: &AppState) -> AppResult<Option<i64>> {
-    let Some(wallet) = state.config.admin_wallet.as_deref() else {
-        return Ok(None);
-    };
-    Ok(Some(users::get_or_create(&state.db, wallet).await?.id))
 }
 
 /// The referrer's share of a losing stake.

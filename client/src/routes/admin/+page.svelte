@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { invalidateAll } from '$app/navigation';
+	import { goto, invalidateAll } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import {
 		SET_GAME_ENABLED_MUTATION,
 		SET_REFERRAL_FEE_BPS_MUTATION,
@@ -28,6 +29,7 @@
 
 	let toggling = $state(false);
 	let toggleError = $state<string | null>(null);
+	let loggingOut = $state(false);
 	let savingFee = $state(false);
 	let feeError = $state<string | null>(null);
 	let savingReferral = $state(false);
@@ -52,6 +54,17 @@
 		await auth.logout();
 		await invalidateAll();
 		auth.openModal();
+	}
+
+	async function logout(): Promise<void> {
+		if (loggingOut) return;
+		loggingOut = true;
+		try {
+			await auth.logout();
+			await goto(resolve('/'));
+		} finally {
+			loggingOut = false;
+		}
 	}
 
 	async function toggleGame(): Promise<void> {
@@ -98,7 +111,13 @@
 <main
 	class="fixed inset-0 overflow-y-auto bg-ink bg-[radial-gradient(ellipse_at_75%_-10%,rgba(164,92,255,0.13),transparent_55%)] font-sans"
 >
-	<AdminHeader network={data.network} wallet={data.wallet} onrefresh={refresh} />
+	<AdminHeader
+		network={data.network}
+		wallet={data.wallet}
+		onrefresh={refresh}
+		onlogout={logout}
+		{loggingOut}
+	/>
 
 	<div
 		class="mx-auto w-[min(1320px,100%)] px-6 pt-7 pb-15 max-sm:px-3.5 max-sm:pt-4.5 max-sm:pb-12.5"

@@ -4,45 +4,6 @@ use crate::amount::Amount;
 
 use super::models::UserRow;
 
-pub async fn get_or_create(pool: &PgPool, wallet: &str) -> Result<UserRow, sqlx::Error> {
-    if let Some(existing) = get_by_wallet(pool, wallet).await? {
-        return Ok(existing);
-    }
-
-    // Handles are random, so a collision with another player is possible even
-    // though the wallet is new. Retry a few times before giving up.
-    for _ in 0..8 {
-        let name = crate::names::generate();
-        match sqlx::query_as::<_, UserRow>(
-            r#"
-            INSERT INTO users (wallet, name)
-            VALUES ($1, $2)
-            ON CONFLICT DO NOTHING
-            RETURNING *
-            "#,
-        )
-        .bind(wallet)
-        .bind(&name)
-        .fetch_optional(pool)
-        .await
-        {
-            Ok(Some(user)) => return Ok(user),
-            Ok(None) => {
-                // Another request created this wallet first.
-                if let Some(existing) = get_by_wallet(pool, wallet).await? {
-                    return Ok(existing);
-                }
-            }
-            Err(error) if is_unique_violation(&error) => continue,
-            Err(error) => return Err(error),
-        }
-    }
-
-    Err(sqlx::Error::Protocol(
-        "could not allocate a unique player name".to_string(),
-    ))
-}
-
 pub async fn get_by_wallet(pool: &PgPool, wallet: &str) -> Result<Option<UserRow>, sqlx::Error> {
     sqlx::query_as::<_, UserRow>("SELECT * FROM users WHERE wallet = $1")
         .bind(wallet)

@@ -172,6 +172,8 @@ export class GameStore extends GameState {
 
 	setMode(mode: GameMode): void {
 		if (this.demoOnly || this.active) return;
+		// Demo play only exists in demo-only deployments; live builds hide it.
+		if (mode === 'demo' && !this.demoOnly) return;
 		if (mode === 'live' && !this.auth.session) {
 			this.auth.openModal();
 			return;

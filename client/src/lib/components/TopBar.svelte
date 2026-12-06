@@ -11,10 +11,9 @@
 	let menuOpen = $state(false);
 	let wrap = $state<HTMLDivElement | null>(null);
 
-	const mode = $derived(game.mode);
 	const demoOnly = $derived(game.demoOnly);
 	const session = $derived(auth.session);
-	const showAccount = $derived(!demoOnly && (Boolean(session) || mode === 'demo'));
+	const showAccount = $derived(!demoOnly && Boolean(session));
 
 	function toggleMenu(): void {
 		menuOpen = !menuOpen;
@@ -100,12 +99,7 @@
 					{/if}
 
 					{#if menuOpen}
-						<AccountMenu
-							{session}
-							{mode}
-							isAdmin={auth.isAdmin}
-							onclose={() => (menuOpen = false)}
-						/>
+						<AccountMenu {session} isAdmin={auth.isAdmin} onclose={() => (menuOpen = false)} />
 					{/if}
 				</div>
 			{/if}
