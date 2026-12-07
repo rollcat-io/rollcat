@@ -8,6 +8,7 @@
 		decimals,
 		live = false,
 		message = null,
+		hint = null,
 		onactivate = null
 	}: {
 		balance: number;
@@ -15,13 +16,19 @@
 		live?: boolean;
 		/** Short prompt shown instead of the balance. */
 		message?: string | null;
+		/** Small prompt shown underneath the balance. */
+		hint?: string | null;
 		/** Turns the bubble into a button that runs this action. */
 		onactivate?: (() => void) | null;
 	} = $props();
 
 	const { game } = useGameContext();
 
-	const label = $derived(message ?? (live ? 'Total balance' : 'Demo SOL balance'));
+	const displayBalance = $derived(formatTokenAmount(balance, decimals));
+	const label = $derived(
+		message ?? (hint ? `${hint}. Deposit SOL` : live ? 'Total balance' : 'Demo SOL balance')
+	);
+	const actionLabel = $derived(hint ? `${hint}. Balance ${displayBalance}. Deposit SOL` : label);
 </script>
 
 {#snippet orb()}
@@ -42,12 +49,26 @@
 					>
 						{message}
 					</span>
+				{:else if hint}
+					<SolanaMark size={20} />
+					<span class="flex flex-col items-start gap-0.75">
+						<span
+							class="font-display text-[17px] leading-none font-extrabold tracking-[0.01em] text-[#f2fff9] tabular-nums max-[350px]:text-[15px] md:text-[20px] [@media(max-height:720px)]:text-[15px]"
+						>
+							{displayBalance}
+						</span>
+						<span
+							class="font-display text-[9px] leading-none font-bold tracking-[0.06em] whitespace-nowrap text-hot max-[350px]:text-[8px]"
+						>
+							{hint}
+						</span>
+					</span>
 				{:else}
 					<SolanaMark size={20} />
 					<span
 						class="font-display text-[17px] leading-none font-extrabold tracking-[0.01em] text-[#f2fff9] tabular-nums max-[350px]:text-[15px] md:text-[20px] [@media(max-height:720px)]:text-[15px]"
 					>
-						{formatTokenAmount(balance, decimals)}
+						{displayBalance}
 					</span>
 				{/if}
 			</div>
@@ -81,7 +102,7 @@
 		<button
 			type="button"
 			class="pointer-events-auto relative inline-flex cursor-pointer overflow-visible rounded-full border-0 bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-neon/70"
-			aria-label={label}
+			aria-label={actionLabel}
 			aria-haspopup="dialog"
 			title={label}
 			onclick={onactivate}
@@ -92,7 +113,7 @@
 		<button
 			type="button"
 			class="pointer-events-auto relative inline-flex cursor-pointer overflow-visible rounded-full border-0 bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-neon/70"
-			aria-label={`${label}: ${formatTokenAmount(balance, decimals)}. Deposit or withdraw.`}
+			aria-label={`${label}: ${displayBalance}. Deposit or withdraw.`}
 			aria-haspopup="dialog"
 			title={label}
 			onclick={() => game.openFunding()}

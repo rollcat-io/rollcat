@@ -6,7 +6,8 @@
 	cursor: grabbing;
 }
 
-.cat-dial.sign-in .cat-pad {
+.cat-dial.sign-in .cat-pad,
+.cat-dial.broke .cat-pad {
 	cursor: pointer;
 }
 

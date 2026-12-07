@@ -16,13 +16,15 @@
 		losing,
 		blocked,
 		signIn = false,
+		broke = false,
 		arcColor,
 		ringRadius,
 		ringLength,
 		ringOffset,
 		onPlace,
 		onDragChange,
-		onSignIn
+		onSignIn,
+		onDeposit
 	}: {
 		active: ActiveBet | null;
 		spinning: boolean;
@@ -31,6 +33,8 @@
 		blocked: boolean;
 		/** Turns the whole dial into a sign-in trigger instead of a bet pad. */
 		signIn?: boolean;
+		/** Turns the whole dial into a deposit trigger when the balance is too low. */
+		broke?: boolean;
 		arcColor: string;
 		ringRadius: number;
 		ringLength: number;
@@ -38,6 +42,7 @@
 		onPlace: (direction: Intent) => void;
 		onDragChange?: (dragging: boolean) => void;
 		onSignIn?: () => void;
+		onDeposit?: () => void;
 	} = $props();
 
 	const THRESHOLD = 32;
@@ -55,8 +60,10 @@
 	let guideTimer: ReturnType<typeof setTimeout> | null = null;
 
 	const travel = $derived(Math.min(1, Math.abs(dragY) / MAX_TRAVEL));
-	const canPlay = $derived(!spinning && !blocked && !signIn);
+	const canPlay = $derived(!spinning && !blocked && !signIn && !broke);
 	const canSignIn = $derived(signIn && !spinning);
+	const canDeposit = $derived(broke);
+	const interactive = $derived(canPlay || canSignIn || canDeposit);
 	const showGuide = $derived(guide && canPlay);
 	const guideBob = $derived(showGuide && Math.abs(dragY) <= GUIDE_MOVE_TOLERANCE);
 
@@ -84,7 +91,11 @@
 	}
 
 	function onClick(): void {
-		if (signIn) onSignIn?.();
+		if (signIn) {
+			onSignIn?.();
+			return;
+		}
+		if (broke) onDeposit?.();
 	}
 
 	function onPointerDown(event: PointerEvent): void {
@@ -166,6 +177,7 @@
 	class:dragging
 	class:guide={showGuide}
 	class:sign-in={signIn}
+	class:broke
 	class:intent-up={intent === 'up'}
 	class:intent-down={intent === 'down'}
 >
@@ -189,10 +201,12 @@
 		class="cat-pad relative z-10 grid size-[clamp(178px,14vw,212px)] touch-none place-items-center rounded-full border-0 bg-transparent p-0 select-none focus-visible:outline-offset-10 max-sm:size-44.5 [@media(max-height:720px)]:size-42"
 		aria-label={signIn
 			? 'Sign in to play'
-			: spinning
-				? 'Round in progress'
-				: 'Tap to see the swipe directions, then drag up to bet SOL goes up, or drag down to bet SOL goes down. Arrow keys also work.'}
-		disabled={!canPlay && !canSignIn}
+			: broke
+				? 'Broke, add money bro. Open deposit.'
+				: spinning
+					? 'Round in progress'
+					: 'Tap to see the swipe directions, then drag up to bet SOL goes up, or drag down to bet SOL goes down. Arrow keys also work.'}
+		disabled={!interactive}
 		onclick={onClick}
 		onpointerdown={onPointerDown}
 		onpointermove={onPointerMove}

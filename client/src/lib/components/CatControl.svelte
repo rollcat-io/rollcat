@@ -17,6 +17,9 @@
 	const waitingForPrice = $derived(market.price === null);
 	const roaming = $derived(game.catRoaming);
 	const signIn = $derived(!game.demoOnly && auth.session === null);
+	const broke = $derived(
+		mode === 'live' && !signIn && config !== null && balance < config.stakeAmount
+	);
 	const blocked = $derived(game.placing || livePaused || waitingForPrice || roaming);
 	const spinning = $derived(active !== null);
 	let dragging = $state(false);
@@ -73,6 +76,10 @@
 
 	function openSignIn(): void {
 		auth.openModal();
+	}
+
+	function openDeposit(): void {
+		game.openDeposit();
 	}
 
 	function clamp(value: number, min: number, max: number): number {
@@ -178,9 +185,11 @@
 		? 'Sign in to play'
 		: roaming
 			? 'The cat is dodging you and says stop it bro'
-			: spinning
-				? `${active?.direction} round in progress`
-				: 'Place a bet'}
+			: broke
+				? 'Broke, add money bro. Tap to deposit'
+				: spinning
+					? `${active?.direction} round in progress`
+					: 'Place a bet'}
 >
 	{#if spinning}
 		<div
@@ -202,24 +211,36 @@
 			{losing}
 			{blocked}
 			{signIn}
+			{broke}
 			{arcColor}
 			{ringRadius}
 			{ringLength}
 			{ringOffset}
 			onPlace={place}
 			onSignIn={openSignIn}
+			onDeposit={openDeposit}
 			onDragChange={(value) => (dragging = value)}
 		/>
-		<!-- The bubble is the cat's voice: a taunt while roaming, a sign-in nudge when signed out. -->
+		<!-- The bubble is the cat's voice: a taunt while roaming, a sign-in or deposit nudge when needed. -->
 		<div
 			class="pointer-events-none absolute z-10 {roaming
 				? 'bottom-[calc(50%+30%)] left-1/2 -translate-x-1/2'
-				: 'bottom-[calc(50%+25%)] left-[calc(50%+42%)]'}"
+				: broke
+					? 'bottom-[calc(50%+42%)] left-[46%] sm:bottom-[calc(50%+25%)] sm:left-[calc(50%+42%)]'
+					: 'bottom-[calc(50%+25%)] left-[calc(50%+42%)]'}"
 		>
 			{#if roaming}
 				<div class="roam-bubble">stop it bro</div>
 			{:else if signIn}
 				<BalanceBubble {balance} {decimals} live message="sign in bro" onactivate={openSignIn} />
+			{:else if broke}
+				<BalanceBubble
+					{balance}
+					{decimals}
+					live
+					hint="broke, add money bro"
+					onactivate={openDeposit}
+				/>
 			{:else}
 				<BalanceBubble {balance} {decimals} live={mode === 'live'} />
 			{/if}
