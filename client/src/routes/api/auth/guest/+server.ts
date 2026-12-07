@@ -8,11 +8,16 @@ import { serverGql } from '#lib/server/backend';
 import { errorMessage, errorStatus, noStore, readJson } from '#lib/server/http';
 
 export const POST: RequestHandler = async ({ request, cookies }) => {
-	const body = await readJson<{ referralCode?: string }>(request);
+	const body = await readJson<{ referralCode?: string; giftCode?: string }>(request);
 	const referralCode = body?.referralCode?.trim() || null;
+	const giftCode = body?.giftCode?.trim() || null;
 
 	try {
-		const data = await serverGql<{ guest: AuthPayloadDto }>(GUEST_MUTATION, { referralCode }, null);
+		const data = await serverGql<{ guest: AuthPayloadDto }>(
+			GUEST_MUTATION,
+			{ referralCode, giftCode },
+			null
+		);
 		cookies.set(TOKEN_COOKIE, data.guest.token, sessionCookieOptions());
 		return noStore({
 			user: mapSessionUser(data.guest.user),

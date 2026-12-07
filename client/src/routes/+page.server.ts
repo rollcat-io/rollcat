@@ -20,6 +20,7 @@ import { serverGql } from '#lib/server/backend';
 
 export const load: PageServerLoad = async ({ cookies, url }) => {
 	const referralCode = url.searchParams.get('ref')?.trim().slice(0, 64) ?? '';
+	const giftCode = url.searchParams.get('gift')?.trim().slice(0, 64) ?? '';
 
 	if (DEMO_MODE) {
 		// Demo-only deployments do not need accounts or wallets. The API is still
@@ -34,6 +35,7 @@ export const load: PageServerLoad = async ({ cookies, url }) => {
 		return {
 			demoMode: true,
 			referralCode,
+			giftCode,
 			config: data ? mapConfig(data.config) : DEMO_CONFIG,
 			session: null,
 			isAdmin: false,
@@ -58,6 +60,7 @@ export const load: PageServerLoad = async ({ cookies, url }) => {
 	return {
 		demoMode: false,
 		referralCode,
+		giftCode,
 		config: mapConfig(data.config),
 		session: data.me ? mapSessionUser(data.me.user) : null,
 		isAdmin: Boolean(data.me?.isAdmin),

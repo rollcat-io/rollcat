@@ -11,6 +11,7 @@ export interface WalletLoginOptions {
 	/** Attach the wallet to the current guest account instead of logging in. */
 	link?: boolean;
 	referralCode?: string;
+	giftCode?: string;
 }
 
 /** Connects a wallet and authenticates it with a server-issued message. */
@@ -47,7 +48,8 @@ export async function loginWithWallet(
 			wallet: address,
 			nonce: challenge.nonce,
 			signature: bytesToBase64(signatureBytes),
-			referralCode: options.link ? undefined : options.referralCode
+			referralCode: options.link ? undefined : options.referralCode,
+			giftCode: options.link ? undefined : options.giftCode
 		})
 	});
 	const verified = (await verifyResponse.json()) as {

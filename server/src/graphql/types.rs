@@ -265,6 +265,40 @@ pub struct ReferralInfoView {
 }
 
 #[derive(SimpleObject)]
+pub struct GiftPreviewView {
+    pub code: String,
+    pub amount: Amount,
+    pub claimed: bool,
+}
+
+#[derive(SimpleObject)]
+pub struct ReferralPreviewView {
+    pub name: String,
+    pub avatar: Option<String>,
+    pub gift: Option<GiftPreviewView>,
+}
+
+impl From<&crate::db::referrals::GiftPreview> for GiftPreviewView {
+    fn from(gift: &crate::db::referrals::GiftPreview) -> Self {
+        Self {
+            code: gift.code.clone(),
+            amount: gift.amount,
+            claimed: gift.claimed,
+        }
+    }
+}
+
+impl From<crate::db::referrals::ReferralPreview> for ReferralPreviewView {
+    fn from(preview: crate::db::referrals::ReferralPreview) -> Self {
+        Self {
+            name: preview.name,
+            avatar: preview.avatar,
+            gift: preview.gift.as_ref().map(Into::into),
+        }
+    }
+}
+
+#[derive(SimpleObject)]
 pub struct AdminTotalsView {
     pub users: i32,
     pub games: i32,

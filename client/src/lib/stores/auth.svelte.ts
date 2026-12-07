@@ -21,6 +21,7 @@ export class AuthStore {
 	connecting = $state(false);
 	error = $state<string | null>(null);
 	referralCode = $state('');
+	giftCode = $state('');
 	wallets = $state.raw<WalletInfo[]>([]);
 	walletsReady = $state(false);
 
@@ -33,12 +34,14 @@ export class AuthStore {
 		session: SessionUser | null,
 		isAdmin: boolean,
 		network: PublicConfig['network'],
-		referralCode = ''
+		referralCode = '',
+		giftCode = ''
 	): void {
 		this.session = session;
 		this.isAdmin = isAdmin;
 		this.network = network;
 		if (referralCode) this.referralCode = referralCode;
+		if (giftCode) this.giftCode = giftCode;
 	}
 
 	get needsWallet(): boolean {
@@ -120,7 +123,10 @@ export class AuthStore {
 			const response = await fetch('/api/auth/guest', {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ referralCode: this.referralCode.trim() || null })
+				body: JSON.stringify({
+					referralCode: this.referralCode.trim() || null,
+					giftCode: this.giftCode.trim() || null
+				})
 			});
 			const payload = (await response.json()) as {
 				user?: SessionUser;
@@ -159,7 +165,8 @@ export class AuthStore {
 		try {
 			const result = await loginWithWallet(client, wallet, {
 				link: this.needsWallet,
-				referralCode: this.referralCode.trim() || undefined
+				referralCode: this.referralCode.trim() || undefined,
+				giftCode: this.giftCode.trim() || undefined
 			});
 			this.session = result.user;
 			this.isAdmin = result.isAdmin;

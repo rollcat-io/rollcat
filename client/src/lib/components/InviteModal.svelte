@@ -52,8 +52,11 @@
 	}
 
 	async function copyGift(code: string): Promise<void> {
+		if (!info) return;
 		try {
-			await navigator.clipboard.writeText(`${location.origin}/r/${encodeURIComponent(code)}`);
+			await navigator.clipboard.writeText(
+				`${location.origin}/r/${encodeURIComponent(info.code)}/${encodeURIComponent(code)}`
+			);
 			copiedGift = code;
 			setTimeout(() => {
 				if (copiedGift === code) copiedGift = null;

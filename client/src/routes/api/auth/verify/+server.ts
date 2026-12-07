@@ -13,11 +13,13 @@ export const POST: RequestHandler = async ({ request, cookies }) => {
 		nonce?: string;
 		signature?: string;
 		referralCode?: string;
+		giftCode?: string;
 	}>(request);
 	const wallet = body?.wallet?.trim();
 	const nonce = body?.nonce?.trim();
 	const signature = body?.signature?.trim();
 	const referralCode = body?.referralCode?.trim() || null;
+	const giftCode = body?.giftCode?.trim() || null;
 
 	if (!wallet || !nonce || !signature) {
 		return noStore({ error: 'Wallet, nonce, and signature are required' }, 400);
@@ -26,7 +28,7 @@ export const POST: RequestHandler = async ({ request, cookies }) => {
 	try {
 		const data = await serverGql<{ login: AuthPayloadDto }>(
 			LOGIN_MUTATION,
-			{ wallet, nonce, signature, referralCode },
+			{ wallet, nonce, signature, referralCode, giftCode },
 			null
 		);
 		cookies.set(TOKEN_COOKIE, data.login.token, sessionCookieOptions());

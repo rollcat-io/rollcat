@@ -12,8 +12,8 @@ use crate::{
     game,
     graphql::types::{
         AdminOverview, AdminTotalsView, Game, GameStateResult, Health, Leaderboard, Market,
-        PublicConfig, RecentGame, ReferralInfoView, RollStatsView, ServerInfo, Session,
-        SessionUser, TreasuryStatusView,
+        PublicConfig, RecentGame, ReferralInfoView, ReferralPreviewView, RollStatsView, ServerInfo,
+        Session, SessionUser, TreasuryStatusView,
     },
     state::AppState,
 };
@@ -83,6 +83,33 @@ impl Query {
             user: SessionUser::unregistered(wallet, &seed),
             is_admin: false,
         }))
+    }
+
+    /// Public lookup used by the invite landing page and Open Graph images.
+    async fn referral_preview(
+        &self,
+        ctx: &Context<'_>,
+        code: String,
+        gift: Option<String>,
+    ) -> GqlResult<Option<ReferralPreviewView>> {
+        let state = app_state(ctx)?;
+        let code = code.trim();
+        if code.is_empty() {
+            return Ok(None);
+        }
+        if code.len() > 64 {
+            return Err(AppError::bad_request("That invite code is too long").into());
+        }
+        let gift = gift
+            .as_deref()
+            .map(str::trim)
+            .filter(|gift| !gift.is_empty());
+        if gift.is_some_and(|gift| gift.len() > 64) {
+            return Err(AppError::bad_request("That gift code is too long").into());
+        }
+        Ok(referrals::preview(&state.db, code, gift)
+            .await?
+            .map(Into::into))
     }
 
     async fn referral_info(&self, ctx: &Context<'_>) -> GqlResult<ReferralInfoView> {

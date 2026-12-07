@@ -189,8 +189,10 @@ the bottom, and other players' bets on the chart while rounds are open.
 
 Mutations: `loginChallenge`, `login`, `guest`, `linkWallet`, `updateProfile`, `play`,
 `verifyDeposit`, `withdraw`, `reconcileWithdrawal`, `createGiftInvite`, `setGameEnabled`,
-`setWithdrawFeeBps`, `setReferralFeeBps`, `heartbeat`. Queries include `referralInfo` for the
-player's invite code, referral earnings, and gift invites.
+`setWithdrawFeeBps`, `setReferralFeeBps`, `heartbeat`. `login` and `guest` accept both
+`referralCode` and the optional `giftCode`. Queries include `referralInfo` for the player's invite
+code, referral earnings, and gift invites, plus the public `referralPreview(code, gift)` used by
+invite landing pages and Open Graph cards.
 
 ## Server environment
 
@@ -285,14 +287,16 @@ A wallet login follows the same rule: no DB row or profile upload is created unt
 deposit or gift. `linkWallet` upgrades a guest token to a wallet token without touching the DB.
 The first deposit creates the account with the referral attribution captured at signup.
 
-Every player's username is their referral code. The referrer earns the configured share (default
-`REFERRAL_FEE_BPS=200`, or 2%) of a referred player's losing stake, paid in the same currency that
-was lost. Accounts without a referrer pay no referral fee, so the full losing stake stays in the
-house pool. Admins change the live share from `/admin`.
+Every player's username is their referral code. Shared links keep the inviter first:
+`/r/<username>` for a plain invite and `/r/<username>/<gift>` for a gift. The gift must belong to
+that inviter; the referral credit always goes to the inviter. The referrer earns the configured
+share (default `REFERRAL_FEE_BPS=200`, or 2%) of a referred player's losing stake, paid in the same
+currency that was lost. Accounts without a referrer pay no referral fee, so the full losing stake
+stays in the house pool. Admins change the live share from `/admin`.
 
-Gift invites are named codes created with `createGiftInvite(code, amount)`. The creator pays SOL and
-the first account that signs up with the code receives the same amount in catSOL. Each code is
-single-use. catSOL is a non-withdrawable, non-giftable chip: wagers debit catSOL before SOL, and a
+Gift invites are named codes created with `createGiftInvite(code, amount)` and shared as
+`/r/<creator>/<code>`. The creator pays SOL and the first account that signs up with the code
+receives the same amount in catSOL. Each code is single-use. catSOL is a non-withdrawable, non-giftable chip: wagers debit catSOL before SOL, and a
 winning round pays the full 2x stake as withdrawable SOL. The balance bubble shows the combined
 total; the withdraw modal breaks out SOL, catSOL, and referral earnings.
 
@@ -382,8 +386,8 @@ Raw art and audio are read from sibling folders at build time:
 npm run assets
 ```
 
-This crops circular WebP faces, encodes Ogg Opus audio, and generates the logo, PWA icons, and
-`client/static/og.png` with Playwright.
+This crops circular WebP faces, encodes Ogg Opus audio, and generates the logo and PWA icons.
+Open Graph cards are rendered at runtime by the `/og/...` routes (see `client/src/lib/server/og`).
 
 ## Security notes
 

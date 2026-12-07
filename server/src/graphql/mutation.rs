@@ -67,6 +67,7 @@ impl Mutation {
         nonce: String,
         signature: String,
         referral_code: Option<String>,
+        gift_code: Option<String>,
     ) -> GqlResult<AuthPayload> {
         let state = app_state(ctx)?;
         if !is_valid_wallet(&wallet) {
@@ -96,9 +97,10 @@ impl Mutation {
             return Ok(user_payload(state, user));
         }
 
-        let referral = resolve_referral(state, referral_code.as_deref()).await?;
+        let referral =
+            resolve_referral(state, referral_code.as_deref(), gift_code.as_deref()).await?;
         if let Some(referral) = referral {
-            if referral.gift_code.is_some() {
+            if referral.gift.is_some() {
                 let user = referrals::login_wallet(&state.db, &wallet, Some(referral)).await?;
                 return Ok(user_payload(state, user));
             }
@@ -117,13 +119,15 @@ impl Mutation {
         &self,
         ctx: &Context<'_>,
         referral_code: Option<String>,
+        gift_code: Option<String>,
     ) -> GqlResult<AuthPayload> {
         let state = app_state(ctx)?;
         let guest_id = Uuid::new_v4().to_string();
-        let referral = resolve_referral(state, referral_code.as_deref()).await?;
+        let referral =
+            resolve_referral(state, referral_code.as_deref(), gift_code.as_deref()).await?;
 
         if let Some(referral) = referral {
-            if referral.gift_code.is_some() {
+            if referral.gift.is_some() {
                 let seed = format!("guest:{guest_id}");
                 let user = referrals::create_guest(&state.db, &seed, Some(referral)).await?;
                 return Ok(user_payload(state, user));
@@ -669,6 +673,7 @@ impl Mutation {
 async fn resolve_referral(
     state: &crate::state::AppState,
     code: Option<&str>,
+    gift: Option<&str>,
 ) -> GqlResult<Option<referrals::ResolvedReferral>> {
     let Some(code) = code.map(str::trim).filter(|code| !code.is_empty()) else {
         return Ok(None);
@@ -676,7 +681,11 @@ async fn resolve_referral(
     if code.len() > 64 {
         return gql_err(AppError::bad_request("That invite code is too long"));
     }
-    Ok(referrals::resolve(&state.db, code).await?)
+    let gift = gift.map(str::trim).filter(|gift| !gift.is_empty());
+    if gift.is_some_and(|gift| gift.len() > 64) {
+        return gql_err(AppError::bad_request("That gift code is too long"));
+    }
+    Ok(referrals::resolve(&state.db, code, gift).await?)
 }
 
 fn user_payload(state: &crate::state::AppState, user: db::UserRow) -> AuthPayload {

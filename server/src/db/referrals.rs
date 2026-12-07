@@ -12,10 +12,29 @@ use super::{
 };
 
 #[derive(Debug, Clone)]
+pub struct ResolvedGift {
+    pub code: String,
+    pub amount: Amount,
+}
+
+#[derive(Debug, Clone)]
 pub struct ResolvedReferral {
     pub referrer_id: i64,
-    pub gift_code: Option<String>,
-    pub gift_amount: Amount,
+    pub gift: Option<ResolvedGift>,
+}
+
+#[derive(Debug, Clone)]
+pub struct GiftPreview {
+    pub code: String,
+    pub amount: Amount,
+    pub claimed: bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct ReferralPreview {
+    pub name: String,
+    pub avatar: Option<String>,
+    pub gift: Option<GiftPreview>,
 }
 
 #[derive(Debug, Clone)]
@@ -27,45 +46,90 @@ pub struct ReferralInfo {
     pub gift_invites: Vec<GiftInviteSummaryRow>,
 }
 
-/// Resolves an invite code: an unclaimed gift code first, then a username.
-pub async fn resolve(pool: &PgPool, raw: &str) -> AppResult<Option<ResolvedReferral>> {
-    let code = raw.trim();
-    if code.is_empty() {
+/// Resolves `/r/<referrer>` and the optional `/r/<referrer>/<gift>` pair.
+/// A gift only applies when it belongs to the referrer and is still unclaimed;
+/// otherwise the link still works as a plain referral.
+pub async fn resolve(
+    pool: &PgPool,
+    raw_referrer: &str,
+    raw_gift: Option<&str>,
+) -> AppResult<Option<ResolvedReferral>> {
+    let referrer = raw_referrer.trim();
+    if referrer.is_empty() {
         return Ok(None);
-    }
-
-    let gift = sqlx::query_as::<_, GiftInviteRow>(
-        "SELECT * FROM gift_invites WHERE lower(code) = lower($1) LIMIT 1",
-    )
-    .bind(code)
-    .fetch_optional(pool)
-    .await?;
-
-    if let Some(gift) = gift {
-        if gift.claimed_by.is_some() {
-            return Err(AppError::bad_request("That invite was already claimed"));
-        }
-        return Ok(Some(ResolvedReferral {
-            referrer_id: gift.creator_id,
-            gift_code: Some(gift.code),
-            gift_amount: gift.amount,
-        }));
     }
 
     let referrer_id =
         sqlx::query_scalar::<_, i64>("SELECT id FROM users WHERE lower(name) = lower($1) LIMIT 1")
-            .bind(code)
+            .bind(referrer)
             .fetch_optional(pool)
             .await?;
+    let Some(referrer_id) = referrer_id else {
+        return Err(AppError::bad_request("That invite code is invalid"));
+    };
 
-    match referrer_id {
-        Some(referrer_id) => Ok(Some(ResolvedReferral {
-            referrer_id,
-            gift_code: None,
-            gift_amount: Amount::ZERO,
-        })),
-        None => Err(AppError::bad_request("That invite code is invalid")),
+    let gift = match raw_gift.map(str::trim).filter(|code| !code.is_empty()) {
+        Some(code) => sqlx::query_as::<_, GiftInviteRow>(
+            "SELECT * FROM gift_invites WHERE lower(code) = lower($1) AND creator_id = $2 LIMIT 1",
+        )
+        .bind(code)
+        .bind(referrer_id)
+        .fetch_optional(pool)
+        .await?
+        .filter(|gift| gift.claimed_by.is_none())
+        .map(|gift| ResolvedGift {
+            code: gift.code,
+            amount: gift.amount,
+        }),
+        None => None,
+    };
+
+    Ok(Some(ResolvedReferral { referrer_id, gift }))
+}
+
+/// Public data for the invite landing page and Open Graph metadata. Unlike
+/// `resolve`, this keeps claimed gifts visible so the page can explain that the
+/// gift was already taken while still crediting the referrer.
+pub async fn preview(
+    pool: &PgPool,
+    raw_referrer: &str,
+    raw_gift: Option<&str>,
+) -> AppResult<Option<ReferralPreview>> {
+    let referrer = raw_referrer.trim();
+    if referrer.is_empty() {
+        return Ok(None);
     }
+
+    let Some(user) =
+        sqlx::query_as::<_, UserRow>("SELECT * FROM users WHERE lower(name) = lower($1) LIMIT 1")
+            .bind(referrer)
+            .fetch_optional(pool)
+            .await?
+    else {
+        return Ok(None);
+    };
+
+    let gift = match raw_gift.map(str::trim).filter(|code| !code.is_empty()) {
+        Some(code) => sqlx::query_as::<_, GiftInviteRow>(
+            "SELECT * FROM gift_invites WHERE lower(code) = lower($1) AND creator_id = $2 LIMIT 1",
+        )
+        .bind(code)
+        .bind(user.id)
+        .fetch_optional(pool)
+        .await?
+        .map(|gift| GiftPreview {
+            code: gift.code,
+            claimed: gift.claimed_by.is_some(),
+            amount: gift.amount,
+        }),
+        None => None,
+    };
+
+    Ok(Some(ReferralPreview {
+        name: user.name,
+        avatar: user.avatar_id,
+        gift,
+    }))
 }
 
 pub async fn create_guest(
@@ -76,9 +140,9 @@ pub async fn create_guest(
     let referrer_id = referral.as_ref().map(|referral| referral.referrer_id);
     let gift = referral.as_ref().and_then(|referral| {
         referral
-            .gift_code
-            .as_deref()
-            .map(|code| (code, referral.gift_amount))
+            .gift
+            .as_ref()
+            .map(|gift| (gift.code.as_str(), gift.amount))
     });
     insert_account(pool, None, seed, referrer_id, gift).await
 }
@@ -94,9 +158,9 @@ pub async fn login_wallet(
     let referrer_id = referral.as_ref().map(|referral| referral.referrer_id);
     let gift = referral.as_ref().and_then(|referral| {
         referral
-            .gift_code
-            .as_deref()
-            .map(|code| (code, referral.gift_amount))
+            .gift
+            .as_ref()
+            .map(|gift| (gift.code.as_str(), gift.amount))
     });
     insert_account(
         pool,

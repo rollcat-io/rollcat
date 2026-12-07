@@ -2,7 +2,10 @@
 	import { onMount, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import type { PageData } from './$types';
+	import Seo from '#lib/components/Seo.svelte';
+	import { ogImagePath } from '#lib/og/links';
 	import BetControl from '#lib/components/BetControl.svelte';
 	import BreakingNews from '#lib/components/BreakingNews.svelte';
 	import Chart from '#lib/components/Chart.svelte';
@@ -41,6 +44,8 @@
 
 	let { data }: { data: PageData } = $props();
 
+	const ogImage = new URL(ogImagePath('normal'), page.url.origin).href;
+
 	const auth = new AuthStore();
 	const socket = new GraphQLSocket();
 	const market = new MarketStore(socket);
@@ -48,7 +53,7 @@
 	const game = new GameStore(auth, market, sound, socket);
 
 	untrack(() => {
-		auth.hydrate(data.session, data.isAdmin, data.config.network, data.referralCode);
+		auth.hydrate(data.session, data.isAdmin, data.config.network, data.referralCode, data.giftCode);
 		market.seed(data.initialCandles);
 		game.hydrate({
 			config: data.config,
@@ -146,6 +151,13 @@
 		};
 	});
 </script>
+
+<Seo
+	title="ROLLCAT | SOL prediction"
+	description="Roll with the cat. Call SOL up or down in the next 5 seconds. Double your SOL if you are right. Demo mode included. No smart contract."
+	image={ogImage}
+	url={page.url.origin}
+/>
 
 <main
 	class="fixed inset-0 touch-manipulation overflow-hidden bg-ink"

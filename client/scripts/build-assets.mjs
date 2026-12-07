@@ -8,13 +8,13 @@
  *   ../upupgo-sounds   -> music + stingers (legacy folder name)
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import ffmpegPath from 'ffmpeg-static';
-import { chromium } from 'playwright';
+
 import sharp from 'sharp';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -179,9 +179,6 @@ const sounds = [
 		channels: 1
 	}
 ];
-
-const fileToDataUri = (file, mime) =>
-	existsSync(file) ? `data:${mime};base64,${readFileSync(file).toString('base64')}` : '';
 
 const isBackgroundPixel = (r, g, b, a) => {
 	if (a < 16) return true;
@@ -594,120 +591,6 @@ async function buildSounds() {
 	}
 }
 
-function artPage({ width, height }) {
-	const backgroundData = fileToDataUri(
-		path.join(assetDir, 'retro-futuristic-neon-theme.jpg'),
-		'image/jpeg'
-	);
-	const fontData = fileToDataUri(
-		path.join(
-			root,
-			'node_modules/@fontsource-variable/orbitron/files/orbitron-latin-wght-normal.woff2'
-		),
-		'font/woff2'
-	);
-
-	return `<!doctype html>
-<html>
-<head>
-<meta charset="utf-8" />
-<style>
-	@font-face {
-		font-family: 'Orbitron';
-		src: url('${fontData}') format('woff2');
-		font-weight: 100 900;
-		font-display: block;
-	}
-	* { box-sizing: border-box; margin: 0; padding: 0; }
-	html, body { width: ${width}px; height: ${height}px; overflow: hidden; background: #06030f; }
-	body {
-		font-family: 'Orbitron', ui-sans-serif, system-ui, sans-serif;
-		color: #f2f4ff;
-		display: grid;
-		place-items: center;
-		position: relative;
-	}
-	.bg {
-		position: absolute; inset: 0;
-		background-image: ${backgroundData ? `url('${backgroundData}')` : 'none'};
-		background-size: cover;
-		background-position: center 42%;
-		opacity: .52;
-		filter: saturate(1.25) contrast(1.1);
-	}
-	.shade {
-		position: absolute; inset: 0;
-		background:
-			radial-gradient(ellipse at 50% 42%, rgba(6,3,15,.25), rgba(6,3,15,.92) 72%),
-			linear-gradient(180deg, rgba(6,3,15,.75), rgba(6,3,15,.35) 35%, rgba(6,3,15,.96));
-	}
-	.scan {
-		position: absolute; inset: 0; opacity: .12; mix-blend-mode: overlay;
-		background: repeating-linear-gradient(180deg, #fff 0 1px, transparent 1px 4px);
-	}
-	${ogStyles()}
-</style>
-</head>
-<body>
-	<div class="bg"></div>
-	<div class="shade"></div>
-	<div class="scan"></div>
-	${ogMarkup()}
-</body>
-</html>`;
-}
-
-function ogStyles() {
-	return `
-	.sheet { position: relative; width: 100%; height: 100%; padding: 54px 64px 46px; display: flex; flex-direction: column; justify-content: space-between; }
-	.top { display: flex; align-items: center; gap: 20px; }
-	.top .brand-mark { width: 76px; height: 76px; border-radius: 18px; filter: drop-shadow(0 0 22px rgba(61,255,192,.35)); }
-	.wordmark { font-size: 40px; font-weight: 800; letter-spacing: .18em; }
-	.wordmark span { color: #3dffc0; }
-	.wordmark b { color: #ff2e88; font-weight: 800; }
-	.badge {
-		margin-left: auto; font-size: 14px; letter-spacing: .18em; color: #9ef7ff;
-		border: 1px solid rgba(34,232,255,.4); border-radius: 999px; padding: 10px 16px;
-		background: rgba(6,3,15,.45);
-	}
-	.hero { position: relative; }
-	.kicker { font-size: 16px; letter-spacing: .42em; color: #c3b7ff; margin-bottom: 18px; }
-	.title { font-size: 86px; line-height: .98; font-weight: 900; letter-spacing: .02em; }
-	.title .up { color: #3dffc0; text-shadow: 0 0 38px rgba(61,255,192,.45); }
-	.title .or { color: #a89cc9; font-size: 48px; padding: 0 12px; }
-	.title .down { color: #ff2e88; text-shadow: 0 0 38px rgba(255,46,136,.45); }
-	.bottom { display: flex; align-items: flex-end; justify-content: space-between; }
-	.meta { font-size: 17px; letter-spacing: .2em; color: #cfd3ee; display: flex; gap: 18px; align-items: center; }
-	.dot { width: 7px; height: 7px; border-radius: 999px; background: #3dffc0; box-shadow: 0 0 14px #3dffc0; }
-	.line { width: 390px; height: 72px; opacity: .9; }
-	.grid { position: absolute; inset: 0; background-image: linear-gradient(rgba(34,232,255,.08) 1px, transparent 1px), linear-gradient(90deg, rgba(255,46,136,.07) 1px, transparent 1px); background-size: 64px 64px; mask-image: linear-gradient(180deg, transparent 40%, #000 100%); }
-	`;
-}
-
-function ogMarkup() {
-	return `
-	<div class="sheet">
-		<div class="grid"></div>
-		<div class="top">
-			<img class="brand-mark" src="${fileToDataUri(brandIconPath, 'image/png')}" alt="" />
-			<div class="wordmark"><span>ROLL</span><b>CAT</b></div>
-			<div class="badge">5 SECOND ROUNDS</div>
-		</div>
-		<div class="hero">
-			<div class="kicker">CALL THE NEXT MOVE</div>
-			<div class="title">SOL GOES <span class="up">UP</span><span class="or">/</span><span class="down">DOWN</span></div>
-		</div>
-		<div class="bottom">
-			<div class="meta"><span class="dot"></span> 2X PAYOUT <span>·</span> NO FEE <span>·</span> INSTANT</div>
-			<svg class="line" viewBox="0 0 390 72" fill="none">
-				<path d="M2 58 L42 48 L72 53 L101 33 L132 40 L161 22 L195 29 L225 15 L254 23 L283 10 L318 17 L352 5 L388 12" stroke="#3dffc0" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-				<path d="M2 58 L42 48 L72 53 L101 33 L132 40 L161 22 L195 29 L225 15 L254 23 L283 10 L318 17 L352 5 L388 12 L388 72 L2 72Z" fill="url(#chartFade)"/>
-				<defs><linearGradient id="chartFade" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#3dffc0" stop-opacity=".25"/><stop offset="1" stop-color="#3dffc0" stop-opacity="0"/></linearGradient></defs>
-			</svg>
-		</div>
-	</div>`;
-}
-
 /**
  * Wrap a raster mark in an SVG so the existing favicon.svg/logo.svg links keep
  * working. The image is embedded, so the file stays self-contained.
@@ -726,19 +609,6 @@ async function buildArt() {
 		return;
 	}
 	await mkdir(iconsDir, { recursive: true });
-
-	const browser = await chromium.launch();
-	try {
-		const page = await browser.newPage({
-			viewport: { width: 1200, height: 630 },
-			deviceScaleFactor: 1
-		});
-		await page.setContent(artPage({ width: 1200, height: 630 }), { waitUntil: 'load' });
-		await page.evaluate(() => document.fonts.ready);
-		await page.screenshot({ path: path.join(staticDir, 'og.png'), type: 'png' });
-	} finally {
-		await browser.close();
-	}
 
 	for (const size of [512, 192, 180, 32]) {
 		await sharp(brandIconPath)

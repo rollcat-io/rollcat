@@ -213,8 +213,20 @@ export const LOGIN_CHALLENGE_MUTATION = `
 `;
 
 export const LOGIN_MUTATION = `
-	mutation Login($wallet: String!, $nonce: String!, $signature: String!, $referralCode: String) {
-		login(wallet: $wallet, nonce: $nonce, signature: $signature, referralCode: $referralCode) {
+	mutation Login(
+		$wallet: String!
+		$nonce: String!
+		$signature: String!
+		$referralCode: String
+		$giftCode: String
+	) {
+		login(
+			wallet: $wallet
+			nonce: $nonce
+			signature: $signature
+			referralCode: $referralCode
+			giftCode: $giftCode
+		) {
 			token
 			user {
 				wallet
@@ -236,8 +248,8 @@ export const LOGIN_MUTATION = `
 `;
 
 export const GUEST_MUTATION = `
-	mutation Guest($referralCode: String) {
-		guest(referralCode: $referralCode) {
+	mutation Guest($referralCode: String, $giftCode: String) {
+		guest(referralCode: $referralCode, giftCode: $giftCode) {
 			token
 			user {
 				wallet
@@ -445,6 +457,20 @@ export const RECONCILE_WITHDRAWAL_MUTATION = `
 			status
 			error
 			createdAt
+		}
+	}
+`;
+
+export const REFERRAL_PREVIEW_QUERY = `
+	query ReferralPreview($code: String!, $gift: String) {
+		referralPreview(code: $code, gift: $gift) {
+			name
+			avatar
+			gift {
+				code
+				amount
+				claimed
+			}
 		}
 	}
 `;

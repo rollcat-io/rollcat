@@ -199,6 +199,18 @@ export interface ReferralInfoDto {
 	giftInvites: GiftInviteDto[];
 }
 
+export interface GiftPreviewDto {
+	code: string;
+	amount: AmountValue;
+	claimed: boolean;
+}
+
+export interface ReferralPreviewDto {
+	name: string;
+	avatar: string | null;
+	gift: GiftPreviewDto | null;
+}
+
 export interface TreasuryStatusDto {
 	address: string | null;
 	balance: AmountValue | null;

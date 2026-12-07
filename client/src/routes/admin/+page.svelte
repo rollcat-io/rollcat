@@ -108,6 +108,11 @@
 	}
 </script>
 
+<svelte:head>
+	<title>ROLLCAT ADMIN</title>
+	<meta name="robots" content="noindex" />
+</svelte:head>
+
 <main
 	class="fixed inset-0 overflow-y-auto bg-ink bg-[radial-gradient(ellipse_at_75%_-10%,rgba(164,92,255,0.13),transparent_55%)] font-sans"
 >
