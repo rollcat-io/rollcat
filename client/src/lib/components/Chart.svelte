@@ -95,7 +95,7 @@
 				win: roll.status === 'won',
 				flat,
 				pending: !settled,
-				labelLift: index % 2 === 0 ? 38 : 48,
+				labelLift: index % 2 === 0 ? 42 : 52,
 				endLabelLift: index % 2 === 0 ? 30 : 40
 			});
 		}
@@ -236,13 +236,13 @@
 			<div class="absolute z-10" style:left={`${marker.startX}px`} style:top={`${marker.startY}px`}>
 				<div class="absolute -translate-x-1/2 -translate-y-1/2">
 					<div
-						class="relative grid place-items-center rounded-full bg-ink/75 p-0.5 ring-1 backdrop-blur-sm {marker.pending
+						class="relative grid place-items-center rounded-full bg-ink/75 ring-1 backdrop-blur-sm {marker.pending
 							? 'ring-ice/55'
 							: marker.direction === 'up'
 								? 'ring-neon/45'
 								: 'ring-hot/45'}"
 					>
-						<Avatar seed={marker.name} avatar={marker.avatar} size={32} />
+						<Avatar seed={marker.name} avatar={marker.avatar} size={40} />
 						{#if marker.pending}
 							<span
 								class="absolute inset-0 animate-ping rounded-full border border-ice/40 motion-reduce:hidden"

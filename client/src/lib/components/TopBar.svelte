@@ -72,14 +72,8 @@
 							<Avatar
 								seed={session.name}
 								avatar={session.avatar}
-								size={32}
-								class="ring-1 ring-violet/45 max-sm:hidden"
-							/>
-							<Avatar
-								seed={session.name}
-								avatar={session.avatar}
-								size={30}
-								class="ring-1 ring-violet/45 sm:hidden"
+								size={36}
+								class="ring-1 ring-violet/45"
 							/>
 							<span
 								class="max-w-28 truncate font-display text-[11px] tracking-[0.08em] max-sm:hidden"

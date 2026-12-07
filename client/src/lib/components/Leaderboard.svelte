@@ -34,7 +34,7 @@
 							<Avatar
 								seed={entry.name}
 								avatar={entry.avatar}
-								size={15}
+								size={20}
 								class="ring-1 ring-white/10"
 							/>
 							<span class="truncate font-display tracking-[0.02em]">{entry.name}</span>
@@ -61,7 +61,7 @@
 							<Avatar
 								seed={entry.name}
 								avatar={entry.avatar}
-								size={15}
+								size={20}
 								class="ring-1 ring-white/10"
 							/>
 							<span class="truncate font-display tracking-[0.02em]">{entry.name}</span>

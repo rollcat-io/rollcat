@@ -16,7 +16,7 @@ function fallback(name: string): Promise<Image> {
 	return pending;
 }
 
-/** Loads a content-addressed avatar, falling back to the DiceBear handle. */
+/** Loads a content-addressed avatar, falling back to the Croodles handle. */
 export async function loadAvatarImage(
 	avatarId: string | null | undefined,
 	name: string,

@@ -55,7 +55,7 @@
 >
 	{#if session}
 		<div class="mb-1 flex items-center gap-2 border-b border-white/7 px-2.5 pt-2 pb-2.5">
-			<Avatar seed={session.name} avatar={session.avatar} size={22} class="ring-1 ring-white/12" />
+			<Avatar seed={session.name} avatar={session.avatar} size={28} class="ring-1 ring-white/12" />
 			<div class="min-w-0">
 				<div class="truncate font-display text-[11px] tracking-[0.04em] text-[#e9ecff]">
 					{session.name}

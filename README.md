@@ -176,7 +176,7 @@ Subscriptions:
   final `GameStateResult`. The per-game `subscriptionToken` is returned by the authenticated
   `play`, `pendingGame`, and `game` responses, so the websocket itself needs no session token.
 
-Every account starts with a generated gfycat-style handle (`NobleOtter`) and a DiceBear bottts
+Every account starts with a generated gfycat-style handle (`NobleOtter`) and a DiceBear croodles
 avatar. Players can rename themselves and upload a custom profile picture from the account menu.
 Uploads are converted in the browser to a square image no larger than 256px and 128 KiB, encoded
 as whichever of WEBP, JPEG, or PNG is smallest. The API validates the final format, dimensions, and
@@ -279,7 +279,7 @@ avoids the double-pay risk of refunding a transaction that actually landed.
 ## Guest accounts, referrals, and catSOL
 
 `guest(referralCode)` creates a walletless session without writing a user row. The identity lives
-in the signed session token and the client renders a deterministic handle and DiceBear avatar.
+in the signed session token and the client renders a deterministic handle and DiceBear croodles avatar.
 The row is created on the first verified deposit or when the session claims a gift invite. Guests
 can browse and connect a wallet immediately; live play requires a funded account.
 
