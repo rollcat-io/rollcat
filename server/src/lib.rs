@@ -9,6 +9,7 @@ pub mod http;
 pub mod market;
 pub mod names;
 pub mod profile;
+pub mod reconcile;
 pub mod social_feed;
 pub mod solana;
 pub mod state;

@@ -29,7 +29,7 @@ use crate::{
             LoginChallenge, PlayResult, SessionUser, TreasuryStatusView, WithdrawResult,
         },
     },
-    solana::BroadcastOutcome,
+    solana::{BroadcastOutcome, prepare_transfer, send_transfer},
 };
 
 #[derive(Default)]
@@ -398,6 +398,26 @@ impl Mutation {
             return gql_err(AppError::bad_request("Invalid withdrawal request id"));
         }
 
+        // Idempotent retry: return the original row before doing any RPC work.
+        if let Some(request_id) = request_id
+            && let Some(existing) =
+                withdrawals::find_by_request_id(&state.db, user.id, request_id).await?
+        {
+            if existing.amount != amount || existing.wallet != destination {
+                return gql_err(AppError::bad_request(
+                    "That withdrawal request id was used with different details",
+                ));
+            }
+            let current = db::users::get_by_id(&state.db, user.id)
+                .await?
+                .unwrap_or(user);
+            return Ok(withdraw_result_from_row(
+                &existing,
+                current.balance,
+                current.cat_balance,
+            ));
+        }
+
         let fee_bps =
             fees::withdraw_fee_bps(&state.db, state.config.initial_withdraw_fee_bps as i32).await?;
         let fee = state.config.withdrawal_fee(amount, fee_bps);
@@ -408,6 +428,15 @@ impl Mutation {
             ));
         }
 
+        // Sign and validate before touching the balance, so a failure here costs
+        // the player nothing and leaves no row behind.
+        let prepared = match prepare_transfer(&state.config, &state.solana, &destination, net).await
+        {
+            Ok(prepared) => prepared,
+            Err(error) => return gql_err(error),
+        };
+        let last_valid_block_height = i64::try_from(prepared.last_valid_block_height).ok();
+
         let reserved = match withdrawals::reserve(
             &state.db,
             user.id,
@@ -416,6 +445,9 @@ impl Mutation {
             fee,
             net,
             request_id,
+            &prepared.signature,
+            &prepared.wire,
+            last_valid_block_height,
         )
         .await?
         {
@@ -442,67 +474,53 @@ impl Mutation {
             ReserveOutcome::Created(reserved) => reserved,
         };
 
-        let broadcast = match crate::solana::send_sol_from_treasury(
-            &state.config,
-            &state.solana,
-            &destination,
-            net,
-        )
-        .await
-        {
-            Ok(broadcast) => broadcast,
-            Err(error) => {
-                refund_or_log(state, user.id, reserved.id, amount, &error.to_string()).await;
-                return gql_err(error);
-            }
-        };
-
-        let signature = Some(broadcast.signature.clone());
-        let last_valid_block_height = broadcast
-            .last_valid_block_height
-            .and_then(|height| i64::try_from(height).ok());
+        let broadcast = send_transfer(&state.solana, &prepared).await;
 
         match broadcast.outcome {
             BroadcastOutcome::Confirmed => {
-                withdrawals::mark_broadcast(
-                    &state.db,
-                    reserved.id,
-                    &broadcast.signature,
-                    true,
-                    last_valid_block_height,
-                    None,
-                )
-                .await?;
+                withdrawals::mark_status(&state.db, reserved.id, WithdrawalStatus::Confirmed, None)
+                    .await?;
+            }
+            BroadcastOutcome::Rejected => {
+                let message =
+                    "The withdrawal was rejected by the network. Your balance was refunded.";
+                let note = broadcast
+                    .note
+                    .as_deref()
+                    .unwrap_or("The RPC rejected the transaction during preflight.");
+                refund_or_log(state, user.id, reserved.id, amount, note).await;
+                return gql_err(AppError::unavailable(message));
             }
             BroadcastOutcome::Failed => {
                 let message = "The withdrawal failed on-chain. Your balance was refunded.";
-                refund_or_log(state, user.id, reserved.id, amount, message).await;
+                let note = broadcast
+                    .note
+                    .as_deref()
+                    .unwrap_or("The transaction failed on-chain.");
+                refund_or_log(state, user.id, reserved.id, amount, note).await;
                 return gql_err(AppError::unavailable(message));
             }
             BroadcastOutcome::Expired => {
                 let message = "The withdrawal transaction expired before confirming. Your balance was refunded.";
-                refund_or_log(state, user.id, reserved.id, amount, message).await;
+                refund_or_log(
+                    state,
+                    user.id,
+                    reserved.id,
+                    amount,
+                    "The transaction blockhash expired before it confirmed.",
+                )
+                .await;
                 return gql_err(AppError::unavailable(message));
             }
-            BroadcastOutcome::TimedOut => {
-                withdrawals::mark_broadcast(
+            BroadcastOutcome::TimedOut | BroadcastOutcome::Unknown => {
+                let note = broadcast.note.as_deref().unwrap_or(
+                    "Broadcast sent; confirmation is still pending. The server will keep reconciling it.",
+                );
+                withdrawals::mark_status(
                     &state.db,
                     reserved.id,
-                    &broadcast.signature,
-                    false,
-                    last_valid_block_height,
-                    Some("Broadcast sent; confirmation has not been observed yet."),
-                )
-                .await?;
-            }
-            BroadcastOutcome::Unknown => {
-                withdrawals::mark_broadcast(
-                    &state.db,
-                    reserved.id,
-                    &broadcast.signature,
-                    false,
-                    last_valid_block_height,
-                    Some("Broadcast outcome unknown; reconcile before refunding."),
+                    WithdrawalStatus::Sent,
+                    Some(note),
                 )
                 .await?;
             }
@@ -517,7 +535,7 @@ impl Mutation {
             WithdrawalStatus::Sent
         };
         Ok(WithdrawResult {
-            signature,
+            signature: Some(prepared.signature),
             confirmed: status == WithdrawalStatus::Confirmed,
             status,
             amount,
@@ -539,60 +557,7 @@ impl Mutation {
             .await?
             .ok_or_else(|| AppError::not_found("Withdrawal not found"))?;
 
-        match row.status {
-            WithdrawalStatus::Confirmed | WithdrawalStatus::Failed => {
-                return Ok((&row).into());
-            }
-            WithdrawalStatus::Pending | WithdrawalStatus::Sent => {}
-        }
-
-        let Some(signature) = row.signature.as_deref() else {
-            return gql_err(AppError::unavailable(
-                "No broadcast signature was recorded; manual review is required",
-            ));
-        };
-
-        let status = state
-            .solana
-            .signature_status(signature)
-            .await
-            .map_err(|error| {
-                tracing::warn!(%error, %id, "withdrawal reconciliation RPC failed");
-                AppError::unavailable("Could not reach Solana RPC. Try again in a moment.")
-            })?;
-
-        let last_valid_block_height = row
-            .last_valid_block_height
-            .and_then(|height| u64::try_from(height).ok());
-
-        match status {
-            Some(status) if status.confirmed => {
-                withdrawals::mark_broadcast(
-                    &state.db,
-                    id,
-                    signature,
-                    true,
-                    row.last_valid_block_height,
-                    None,
-                )
-                .await?;
-            }
-            Some(status) if status.failed => {
-                let message = "The withdrawal failed on-chain. Your balance was refunded.";
-                refund_or_log(state, row.user_id, id, row.amount, message).await;
-            }
-            Some(_) => {}
-            None => {
-                let expired = match (last_valid_block_height, state.solana.block_height().await) {
-                    (Some(last_valid), Ok(height)) => height > last_valid,
-                    _ => false,
-                };
-                if expired {
-                    let message = "The withdrawal transaction expired before confirming. Your balance was refunded.";
-                    refund_or_log(state, row.user_id, id, row.amount, message).await;
-                }
-            }
-        }
+        crate::reconcile::reconcile_one(state, &row).await?;
 
         let updated = withdrawals::get(&state.db, id)
             .await?

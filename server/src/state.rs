@@ -83,6 +83,40 @@ impl AppState {
             }
         });
 
+        // Confirms, rebroadcasts, or refunds withdrawals that outlive the request
+        // that created them. Without this, a dropped broadcast leaves the player
+        // debited until an admin reconciles manually.
+        let reconcile_state = Arc::clone(&state);
+        tokio::spawn(async move {
+            let mut interval = tokio::time::interval(std::time::Duration::from_secs(5));
+            interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+            loop {
+                interval.tick().await;
+                if let Err(error) = crate::reconcile::sweep(&reconcile_state).await {
+                    tracing::warn!(%error, "withdrawal reconciliation sweep failed");
+                }
+            }
+        });
+
+        // Catch a devnet RPC paired with SOLANA_NETWORK=mainnet, which would sign
+        // mainnet-shaped transactions the endpoint silently accepts elsewhere.
+        let cluster_state = Arc::clone(&state);
+        tokio::spawn(async move {
+            if let Some(expected) = cluster_state.config.network.genesis_hash() {
+                match cluster_state.solana.genesis_hash().await {
+                    Ok(actual) if actual != expected => tracing::error!(
+                        expected,
+                        %actual,
+                        "SOLANA RPC endpoint does not belong to SOLANA_NETWORK"
+                    ),
+                    Ok(_) => {}
+                    Err(error) => {
+                        tracing::warn!(%error, "could not verify the Solana RPC cluster")
+                    }
+                }
+            }
+        });
+
         Ok(state)
     }
 }

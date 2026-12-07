@@ -116,6 +116,10 @@ CREATE TABLE withdrawals (
     net                     NUMERIC(39, 0) NOT NULL DEFAULT 0 CHECK (net >= 0),
     request_id              TEXT,
     signature               TEXT,
+    -- The signed, base64-encoded wire transaction. It is recorded before the
+    -- first broadcast so the reconciler can keep re-sending the exact same
+    -- transaction until its blockhash expires.
+    raw_transaction         TEXT,
     last_valid_block_height BIGINT,
     status                  withdrawal_status NOT NULL DEFAULT 'pending',
     error                   TEXT,
@@ -128,6 +132,10 @@ CREATE TABLE withdrawals (
 CREATE INDEX withdrawals_user_idx ON withdrawals (user_id);
 CREATE INDEX withdrawals_status_idx ON withdrawals (status);
 CREATE INDEX withdrawals_created_at_idx ON withdrawals (created_at DESC);
+-- The background reconciler scans only unresolved rows.
+CREATE INDEX withdrawals_unresolved_idx
+    ON withdrawals (created_at)
+    WHERE status IN ('pending', 'sent');
 CREATE UNIQUE INDEX withdrawals_request_id_key
     ON withdrawals (user_id, request_id)
     WHERE request_id IS NOT NULL;

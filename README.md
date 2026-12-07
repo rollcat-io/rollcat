@@ -223,6 +223,7 @@ defaults live in code.
 | `CORS_ORIGINS`            | none            | Comma-separated browser-origin allowlist. Empty sends no CORS headers; the BFF is server-side |
 | `MAX_DEPOSIT_AGE_SECONDS` | `604800`        | Deposits older than this are rejected                                |
 | `REQUEST_TIMEOUT_MS`      | `8000`          | Timeout for external RPC/price calls                                 |
+| `PRIORITY_FEE_MICRO_LAMPORTS` | `10000`     | Priority fee per compute unit for treasury transfers. `0` disables it |
 
 ## Client environment
 
@@ -265,16 +266,18 @@ credited—by design.
 
 ### Withdrawals
 
-`withdraw(amount, destination, requestId)` debits the internal balance, withholds the live
-withdrawal fee, broadcasts a native SOL transfer of the net amount from the treasury, and records
-the signature. The `requestId` makes retries idempotent: repeating the same request returns the
-existing withdrawal instead of debiting or broadcasting twice. The row stores `amount`, `fee`,
-`net`, the broadcast signature, and `lastValidBlockHeight` so an admin can reconcile ambiguous
-broadcasts from `/admin`.
+`withdraw(amount, destination, requestId)` signs a native SOL transfer of the net amount from the
+treasury, then debits the internal balance and records the signed wire transaction atomically, then
+broadcasts it with a priority fee. The `requestId` makes retries idempotent: repeating the same
+request returns the existing withdrawal instead of debiting or broadcasting twice. The row stores
+`amount`, `fee`, `net`, the signature, the raw signed transaction, and `lastValidBlockHeight`.
 
-A pre-broadcast failure is refunded. A broadcast sent but not yet confirmed is **not** refunded;
-the admin reconciles it, and an expired blockhash with no transaction is refunded safely. This
-avoids the double-pay risk of refunding a transaction that actually landed.
+A transaction the node rejects during preflight is refunded immediately, since it was never
+forwarded. A broadcast that is still unconfirmed after a short wait is returned as `sent` and
+handed to a background reconciler: it rebroadcasts the recorded wire transaction while the blockhash
+is valid, confirms it once observed, and refunds it if the blockhash expires without landing. Admins
+can also trigger the same reconciliation from `/admin`. This keeps the withdraw request fast while
+never refunding a transaction that may still land.
 
 ## Guest accounts, referrals, and catSOL
 

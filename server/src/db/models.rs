@@ -124,6 +124,7 @@ pub struct WithdrawalRow {
     pub net: Amount,
     pub request_id: Option<String>,
     pub signature: Option<String>,
+    pub raw_transaction: Option<String>,
     pub last_valid_block_height: Option<i64>,
     pub status: WithdrawalStatus,
     pub error: Option<String>,

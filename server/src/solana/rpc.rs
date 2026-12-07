@@ -22,6 +22,20 @@ pub struct SignatureStatus {
     pub confirmed: bool,
 }
 
+/// Result of submitting a signed transaction.
+#[derive(Debug, Clone)]
+pub enum SendResult {
+    /// The RPC accepted and forwarded the transaction.
+    Accepted(String),
+    /// The RPC definitively rejected the transaction (preflight/simulation
+    /// failure or invalid parameters). It was not forwarded and is safe to
+    /// refund without reconciliation.
+    Rejected(String),
+    /// The request failed in a way that leaves it unknown whether the node saw
+    /// the transaction. It must be treated as possibly-broadcast.
+    Ambiguous(String),
+}
+
 pub struct SolanaClient {
     http: Client,
     rpc_url: String,
@@ -136,9 +150,20 @@ impl SolanaClient {
         })
     }
 
-    pub async fn send_transaction(&self, encoded_transaction: &str) -> Result<String> {
-        let result = self
-            .call(
+    pub async fn genesis_hash(&self) -> Result<String> {
+        let result = self.call("getGenesisHash", json!([])).await?;
+        result
+            .as_str()
+            .map(str::to_string)
+            .context("missing genesis hash")
+    }
+
+    /// Submits a signed transaction and classifies any failure. A preflight or
+    /// simulation rejection is definitive: the node never forwarded it, so the
+    /// caller can refund. Transport errors stay ambiguous.
+    pub async fn send_transaction(&self, encoded_transaction: &str) -> Result<SendResult> {
+        let body = self
+            .call_body(
                 "sendTransaction",
                 json!([
                     encoded_transaction,
@@ -146,10 +171,25 @@ impl SolanaClient {
                 ]),
             )
             .await?;
-        result
-            .as_str()
-            .map(str::to_string)
-            .context("missing transaction signature")
+
+        if let Some(error) = body.get("error").filter(|error| !error.is_null()) {
+            let message = error
+                .get("message")
+                .and_then(Value::as_str)
+                .unwrap_or("unknown RPC error");
+            let detail = format!("{message}: {error}");
+            return Ok(if is_definitive_rejection(error) {
+                SendResult::Rejected(detail)
+            } else {
+                SendResult::Ambiguous(detail)
+            });
+        }
+
+        let signature = body
+            .get("result")
+            .and_then(Value::as_str)
+            .context("missing transaction signature")?;
+        Ok(SendResult::Accepted(signature.to_string()))
     }
 
     pub async fn signature_status(&self, signature: &str) -> Result<Option<SignatureStatus>> {
@@ -184,6 +224,18 @@ impl SolanaClient {
     }
 
     async fn call(&self, method: &str, params: Value) -> Result<Value> {
+        let body = self.call_body(method, params).await?;
+
+        if let Some(error) = body.get("error").filter(|error| !error.is_null()) {
+            anyhow::bail!("Solana RPC {method} error: {error}");
+        }
+
+        Ok(body.get("result").cloned().unwrap_or(Value::Null))
+    }
+
+    /// Returns the full JSON-RPC envelope so callers can inspect the `error`
+    /// object instead of receiving a flattened string.
+    async fn call_body(&self, method: &str, params: Value) -> Result<Value> {
         let payload = json!({
             "jsonrpc": "2.0",
             "id": 1,
@@ -206,21 +258,40 @@ impl SolanaClient {
                 )
             })?;
 
-        if !response.status().is_success() {
-            anyhow::bail!("Solana RPC {method} returned {}", response.status());
-        }
-
-        let body: Value = response
-            .json()
+        let status = response.status();
+        let text = response
+            .text()
             .await
-            .with_context(|| format!("Solana RPC {method} returned invalid JSON"))?;
+            .with_context(|| format!("Solana RPC {method} response could not be read"))?;
+        let body: Value = serde_json::from_str(&text)
+            .with_context(|| format!("Solana RPC {method} returned {status} with invalid JSON"))?;
 
-        if let Some(error) = body.get("error").filter(|error| !error.is_null()) {
-            anyhow::bail!("Solana RPC {method} error: {error}");
+        if !status.is_success() && body.get("error").is_none() {
+            anyhow::bail!("Solana RPC {method} returned {status}");
         }
 
-        Ok(body.get("result").cloned().unwrap_or(Value::Null))
+        Ok(body)
     }
+}
+
+/// Errors that mean the transaction was never forwarded to the network.
+fn is_definitive_rejection(error: &Value) -> bool {
+    let code = error.get("code").and_then(Value::as_i64);
+    // -32002: transaction simulation failed. -32602: invalid params.
+    if matches!(code, Some(-32002) | Some(-32602)) {
+        return true;
+    }
+
+    if let Some(message) = error.get("message").and_then(Value::as_str)
+        && message.to_ascii_lowercase().contains("simulation failed")
+    {
+        return true;
+    }
+
+    error
+        .get("data")
+        .and_then(|data| data.get("err"))
+        .is_some_and(|err| !err.is_null())
 }
 
 pub fn parse_amount(value: &Value) -> Option<Amount> {
@@ -238,4 +309,34 @@ fn now_ms() -> u64 {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|duration| duration.as_millis() as u64)
         .unwrap_or(0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn simulation_failures_are_definitive_rejections() {
+        assert!(is_definitive_rejection(&json!({
+            "code": -32002,
+            "message": "Transaction simulation failed: Blockhash not found"
+        })));
+        assert!(is_definitive_rejection(&json!({
+            "code": 0,
+            "message": "write transaction",
+            "data": {"err": {"InstructionError": [0, "Custom"]}}
+        })));
+    }
+
+    #[test]
+    fn rate_limits_and_transport_errors_stay_ambiguous() {
+        assert!(!is_definitive_rejection(&json!({
+            "code": 429,
+            "message": "Too many requests"
+        })));
+        assert!(!is_definitive_rejection(&json!({
+            "code": -32005,
+            "message": "Node is unhealthy"
+        })));
+    }
 }

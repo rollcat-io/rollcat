@@ -11,10 +11,35 @@ use crate::config::Config;
 
 const SYSTEM_PROGRAM: &str = "11111111111111111111111111111111";
 const TRANSFER_IX: u32 = 2;
+const COMPUTE_BUDGET_PROGRAM: &str = "ComputeBudget111111111111111111111111111111";
+/// Borsh discriminant of `ComputeBudgetInstruction::SetComputeUnitPrice`.
+const SET_COMPUTE_UNIT_PRICE_IX: u8 = 3;
 
 fn system_program() -> Pubkey {
     static PROGRAM: OnceLock<Pubkey> = OnceLock::new();
     *PROGRAM.get_or_init(|| Pubkey::from_str(SYSTEM_PROGRAM).expect("valid system program id"))
+}
+
+fn compute_budget_program() -> Pubkey {
+    static PROGRAM: OnceLock<Pubkey> = OnceLock::new();
+    *PROGRAM.get_or_init(|| {
+        Pubkey::from_str(COMPUTE_BUDGET_PROGRAM).expect("valid compute budget program id")
+    })
+}
+
+/// Sets the priority fee paid per compute unit, in micro-lamports. Without
+/// this, a mainnet transfer can miss its short blockhash window during
+/// congestion and be dropped.
+pub fn set_compute_unit_price_instruction(micro_lamports: u64) -> Instruction {
+    let mut data = Vec::with_capacity(9);
+    data.push(SET_COMPUTE_UNIT_PRICE_IX);
+    data.extend_from_slice(&micro_lamports.to_le_bytes());
+
+    Instruction {
+        program_id: compute_budget_program(),
+        accounts: Vec::new(),
+        data,
+    }
 }
 
 /// Native SOL transfer from `from` to `to`. The source signs the transaction.
@@ -99,5 +124,14 @@ mod tests {
         assert!(instruction.accounts[0].is_writable);
         assert!(!instruction.accounts[1].is_signer);
         assert!(instruction.accounts[1].is_writable);
+    }
+
+    #[test]
+    fn builds_a_priority_fee_instruction() {
+        let instruction = set_compute_unit_price_instruction(10_000);
+
+        assert_eq!(instruction.program_id.to_string(), COMPUTE_BUDGET_PROGRAM);
+        assert_eq!(instruction.data, vec![3, 0x10, 0x27, 0, 0, 0, 0, 0, 0]);
+        assert!(instruction.accounts.is_empty());
     }
 }

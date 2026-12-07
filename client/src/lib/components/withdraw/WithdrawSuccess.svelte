@@ -25,7 +25,7 @@
 	<div
 		class="font-display text-[22px] font-extrabold tracking-[0.2em] text-neon [text-shadow:0_0_24px_rgba(61,255,192,0.4)]"
 	>
-		SENT
+		{confirmed ? 'SENT' : 'PENDING'}
 	</div>
 	<div class="mt-1.5 font-display text-base text-[#edfff8]">
 		{formatTokenAmount(amount, decimals)}
@@ -38,7 +38,9 @@
 		</div>
 	{/if}
 	<div class="mt-2.5 text-[9px] text-muted">
-		{confirmed ? 'Confirmed on-chain.' : 'Broadcast. Confirmation is still pending.'}
+		{confirmed
+			? 'Confirmed on-chain.'
+			: 'Broadcast. The server keeps retrying until it confirms or expires.'}
 	</div>
 	<!-- eslint-disable svelte/no-navigation-without-resolve -->
 	<a

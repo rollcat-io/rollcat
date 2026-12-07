@@ -16,6 +16,10 @@ const DEFAULT_WITHDRAW_FEE_LAMPORTS: i128 = 10_000_000;
 const DEFAULT_WITHDRAW_FEE_BPS: i128 = 500;
 /// Initial referral share of losing stakes, in basis points (2%).
 const DEFAULT_REFERRAL_FEE_BPS: i128 = 200;
+/// Default priority fee for outbound treasury transfers, in micro-lamports per
+/// compute unit. Zero would make withdrawals liable to be dropped during
+/// congestion.
+const DEFAULT_PRIORITY_FEE_MICRO_LAMPORTS: i128 = 10_000;
 pub const MAX_BPS: i128 = 10_000;
 
 /// Native SOL precision. All amounts are lamports.
@@ -56,6 +60,17 @@ impl Network {
             Self::Localnet => "http://127.0.0.1:8899",
         }
     }
+
+    /// Genesis hash used to verify that `RPC_URL` really points at this
+    /// cluster. `None` skips the check (localnet has no canonical value).
+    pub fn genesis_hash(self) -> Option<&'static str> {
+        match self {
+            Self::Mainnet => Some("5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d"),
+            Self::Devnet => Some("EtWTRABZaYq6iMfeYKouRu166VU2xqa1"),
+            Self::Testnet => Some("4uhcVJyU9pJkvQyS88uRDiswHXSCkY3zQawwpjk2NsNY"),
+            Self::Localnet => None,
+        }
+    }
 }
 
 /// Runtime configuration. Everything is read once at boot; changing it requires
@@ -89,6 +104,8 @@ pub struct Config {
     pub cors_origins: Vec<String>,
     pub max_deposit_age_seconds: i64,
     pub request_timeout: Duration,
+    /// Priority fee for treasury transfers, in micro-lamports per compute unit.
+    pub priority_fee_micro_lamports: u64,
 }
 
 impl Config {
@@ -188,6 +205,12 @@ impl Config {
                 500,
                 60_000,
             ) as u64),
+            priority_fee_micro_lamports: parse_clamped(
+                &env_string("PRIORITY_FEE_MICRO_LAMPORTS"),
+                DEFAULT_PRIORITY_FEE_MICRO_LAMPORTS,
+                0,
+                1_000_000,
+            ) as u64,
         }))
     }
 
@@ -231,6 +254,10 @@ impl std::fmt::Debug for Config {
             .field("cors_origins", &self.cors_origins)
             .field("max_deposit_age_seconds", &self.max_deposit_age_seconds)
             .field("request_timeout", &self.request_timeout)
+            .field(
+                "priority_fee_micro_lamports",
+                &self.priority_fee_micro_lamports,
+            )
             .finish()
     }
 }
@@ -467,6 +494,7 @@ mod tests {
             cors_origins: Vec::new(),
             max_deposit_age_seconds: 0,
             request_timeout: Duration::from_secs(1),
+            priority_fee_micro_lamports: DEFAULT_PRIORITY_FEE_MICRO_LAMPORTS as u64,
         };
 
         // 0.1 SOL pays 5% = 0.005 SOL, so the 0.01 SOL minimum applies.
